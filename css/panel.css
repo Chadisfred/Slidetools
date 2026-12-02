@@ -148,18 +148,18 @@ svg { display: block; }
 .launcher { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .launch-group { grid-column: 1 / -1; font-size: 12px; font-weight: 600; color: var(--muted); padding: 6px 2px 0; }
 .launch-group:first-child { padding-top: 0; }
-/* With a tool open: one row of icons, names in the tooltip */
-.launcher.compact { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; padding: 3px; background: var(--card); border-radius: 10px; box-shadow: 0 0 0 1px var(--line); }
-.launcher.compact::-webkit-scrollbar { display: none; }
-.launcher.compact.more-right { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
-.launcher.compact .launch-btn { flex: 0 0 34px; width: 34px; height: 34px; padding: 0; place-items: center; border-color: transparent; background: transparent; border-radius: 7px; box-shadow: none; }
+/* With a tool open: two slim rows of icons, every tool showing at once, names in the tooltip.
+   Placing shapes fill the first row; Text and colour, then Content, the second. */
+.launcher.compact { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; padding: 3px; background: var(--card); border-radius: 10px; box-shadow: 0 0 0 1px var(--line); }
+.launcher.compact .launch-btn { height: 30px; padding: 0; place-items: center; border-color: transparent; background: transparent; border-radius: 7px; box-shadow: none; min-width: 0; }
 .launcher.compact .launch-btn:hover { background: var(--hover); }
 .launcher.compact .launch-btn.on { background: var(--accent); border-color: var(--accent); }
 .launcher.compact .launch-btn.on .launch-icon { color: var(--on-accent); }
 .launcher.compact .launch-btn.pinned:not(.on) { background: var(--accent-soft); }
 .launcher.compact .launch-name { display: none; }
-.launcher.compact .group-start { margin-left: 9px; position: relative; overflow: visible; }
-.launcher.compact .group-start::before { content: ""; position: absolute; left: -6px; top: 8px; bottom: 8px; width: 1px; background: var(--line); }
+.launcher.compact .row-start { grid-column-start: 1; }
+.launcher.compact .group-start { position: relative; overflow: visible; }
+.launcher.compact .group-start::before { content: ""; position: absolute; left: -2px; top: 7px; bottom: 7px; width: 1px; background: var(--line); }
 .launcher[hidden] { display: none; }
 .launch-btn {
   position: relative; display: grid; justify-items: center; gap: 3px; min-width: 0;
