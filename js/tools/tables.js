@@ -20,7 +20,8 @@
   var defaults = { tblRows: "6", tblCols: "4", tblColW: "", tblRowH: "" };
   ST.addDefaults(defaults);
 
-  var ICON = '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 4.5h14" stroke-width="2"/><path d="M2 8.5h14M2 12h14" stroke-width="0.9"/><path d="M2 15.5h14" stroke-width="2"/><rect x="7" y="5.5" width="4" height="9.5" fill="currentColor" fill-opacity="0.22" stroke="none"/></svg>';
+  // Lucide icon "table" (ISC licence, see THIRD-PARTY-NOTICES.md)
+  var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18" /><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M3 9h18" /><path d="M3 15h18" /></svg>';
   var EDIT_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 2.5l3 3L6 13H3v-3l7.5-7.5z"/></svg>';
 
   var styles = [], stylesLoaded = false, editing = null, busy = false;

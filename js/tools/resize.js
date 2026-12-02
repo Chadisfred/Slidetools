@@ -10,7 +10,8 @@
   ST.addDefaults(defaults);
   ST.addDefaults({ recentFormulas: [] });
 
-  var ICON = '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="10" height="10" rx="1.5"/><path d="M9 2h7v7"/><path d="M16 2l-6 6"/></svg>';
+  // Lucide icon "scaling" (ISC licence, see THIRD-PARTY-NOTICES.md)
+  var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M14 15H9v-5" /><path d="M16 3h5v5" /><path d="M21 3 9 15" /></svg>';
   var ANCHOR_NAMES = ["top left", "top", "top right", "left", "centre", "right", "bottom left", "bottom", "bottom right"];
 
   var MARKUP =

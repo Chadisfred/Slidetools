@@ -170,7 +170,7 @@
     el.hidden = !!layout.stacked;
     if (layout.stacked) return;
     el.innerHTML = "";
-    // With a tool open the buttons shrink to two slim rows of icons, every tool showing at once.
+    // With a tool open the buttons shrink to two even rows of icons, every tool showing at once.
     // With nothing open they show their names, under a heading for each job.
     var compact = layout.order.some(function (id) { return !layout.hidden[id] && shown(id); });
     el.classList.toggle("compact", compact);
@@ -180,12 +180,10 @@
       var t = tool(id), b = document.createElement("button"), grp = GROUP_OF[id] || "other";
       if (grp !== lastGroup) {
         if (!compact) { var h = document.createElement("div"); h.className = "launch-group"; h.textContent = GROUP_NAMES[grp] || ""; el.appendChild(h); }
-        // In the strip, Text and colour starts the second row, and Content gets a divider
-        else if (grp === "text") b.classList.add("row-start");
-        else if (lastGroup !== null) b.classList.add("group-start");
+
         lastGroup = grp;
       }
-      b.className = "launch-btn" + (b.classList.contains("group-start") ? " group-start" : "") + (b.classList.contains("row-start") ? " row-start" : "");
+      b.className = "launch-btn";
       b.setAttribute("aria-label", t.title);
       b.setAttribute("data-tool", id);
       b.title = t.title + (t.tip ? ". " + t.tip.what : "");

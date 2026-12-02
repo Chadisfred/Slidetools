@@ -10,7 +10,8 @@ All notable changes to Slide Tools are listed here, newest first. Version number
 2. Readouts under the boxes in Size, Copies, Position and Tables show their numbers in the mono face and their words in the interface type, so figures line up like a ruler and messages read like sentences.
 3. Tool headers leave out the icon while the icon strip is showing, so longer names such as Typography and Select similar fit.
 4. The first section in a tool no longer starts with a dashed rule right under the header.
-5. With a tool open, the tool icons sit in two slim rows, Placing shapes on the first and Text and colour then Content on the second, so every tool shows at once with no scrolling sideways.
+5. With a tool open, the tool icons sit in two even rows of seven, so every tool shows at once with no scrolling sideways.
+6. New tool icons from the free Lucide set, chosen so each one says what its tool does: columns for Grid, an align icon for Position, a resize arrow for Size, a rounded corner for Corners, a dashed selection for Similar, and so on. The licence is in THIRD-PARTY-NOTICES.md.
 
 ## [4.0.0] 2026-12-02
 

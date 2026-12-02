@@ -8,7 +8,8 @@
   var ST = window.ST, $ = ST.$;
   var R = ST.rebuild, NS_P = R.NS_P, NS_A = R.NS_A, kid = R.kid, kids = R.kids, make = R.make;
   var NS_R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-  var ICON = '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="2.5" y="3.5" width="13" height="11" rx="2"/><circle cx="6.5" cy="7.5" r="1.3"/><path d="M3 13l3.8-3.6 2.7 2.4 2.2-2 3.3 3.2"/></svg>';
+  // Lucide icon "image" (ISC licence, see THIRD-PARTY-NOTICES.md)
+  var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></svg>';
   var NAMES = ["top left", "top middle", "top right", "middle left", "centre", "middle right", "bottom left", "bottom middle", "bottom right"];
   var SHAPES = ["GeometricShape", "TextBox", "Placeholder", "Callout", "Freeform", "Image"];
   var KEEP = { png: 1, jpeg: 1, gif: 1, bmp: 1 };

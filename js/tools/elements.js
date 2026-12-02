@@ -10,7 +10,8 @@
   var ST = window.ST, $ = ST.$, R = ST.rebuild, PT = ST.PT;
   var NS_P = R.NS_P, NS_A = R.NS_A;
   var SHAPE_KINDS = ["sp", "pic", "grpSp", "cxnSp", "graphicFrame"];
-  var ICON = '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="3" y="2.5" width="12" height="4" rx="1" fill="currentColor" fill-opacity="0.25"/><rect x="3" y="7.5" width="12" height="5" rx="1"/><rect x="3" y="13.5" width="12" height="2.5" rx="1"/></svg>';
+  // Lucide icon "layout-template" (ISC licence, see THIRD-PARTY-NOTICES.md)
+  var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="7" x="3" y="3" rx="1" /><rect width="9" height="7" x="3" y="14" rx="1" /><rect width="5" height="7" x="16" y="14" rx="1" /></svg>';
 
   var defaults = {
     elKind: "", elColor: "accent1", elColTab: "", elPlace: "selection", elW: "3col", elH: "",

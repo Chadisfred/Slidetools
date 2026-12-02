@@ -26,7 +26,8 @@
   // Saved presets are kept out of the tool defaults so Reset doesn't delete them.
   ST.addDefaults({ customPresets: [] });
 
-  var ICON = '<svg viewBox="0 0 18 18" fill="currentColor"><rect x="1.5" y="2.5" width="6.5" height="5.5" rx="1.3"/><rect x="10" y="2.5" width="6.5" height="5.5" rx="1.3"/><rect x="1.5" y="10" width="15" height="5.5" rx="1.3"/></svg>';
+  // Lucide icon "columns-3" (ISC licence, see THIRD-PARTY-NOTICES.md)
+  var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M9 3v18" /><path d="M15 3v18" /></svg>';
 
   var MARKUP =
     '<div class="chips" id="chips"></div>' +

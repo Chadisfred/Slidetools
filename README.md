@@ -60,7 +60,7 @@ Ask IT to deploy `slidetools-manifest.xml` from the Microsoft 365 admin center u
 
 Under the title, a ruler shows the selected shape's size in inches and in steps of g, such as `2.778 × 1.389 in` and `≈6.61g × ≈3.31g`, over tick marks spaced at g. With several shapes selected it shows how many.
 
-With no tool open, the tool buttons are shown with their names, under a heading for each job. Once a tool is open, they shrink to two slim rows of icons, with each name in its tooltip: Placing shapes on the first row, Text and colour then Content on the second. Every tool shows at once, with no scrolling, and the tool starts near the top of the panel:
+With no tool open, the tool buttons are shown with their names, under a heading for each job. Once a tool is open, they shrink to two even rows of seven icons, with each name in its tooltip. Every tool shows at once, with no scrolling, and the tool starts near the top of the panel. The icons come from Lucide (see THIRD-PARTY-NOTICES.md):
 
 | Group | Tools |
 | --- | --- |
