@@ -2,6 +2,16 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.0.0] 2026-12-02
+
+### Changed
+
+1. A new look built around precise layout: a cool grey board, white tool sheets, ink-navy text and a deeper blue for actions, with matching dark colours. Headings use Segoe UI Variable's display cut.
+2. A live ruler under the title shows the selection's size in inches and in steps of g, over tick marks spaced at g. It replaces the small selection pill, which cut the size off.
+3. With a tool open, the tool buttons shrink to one row of icons, grouped by job, so the tool starts near the top of the panel. With nothing open they show their names under Placing shapes, Text and colour, and Content.
+4. Grid and other previews sit on graph paper, and sections start with a light dashed rule.
+5. Accessibility: every button shows a clear focus ring from the keyboard, text is at least 12 px, and motion is turned off when the system asks for reduced motion.
+
 ## [3.13.0] 2026-12-02
 
 ### Added

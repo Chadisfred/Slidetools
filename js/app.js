@@ -12,16 +12,25 @@
   }
   if (window.Office && Office.onReady) Office.onReady(function (info) { startOnce(info || { host: null }); });
 
+  // The live ruler under the title: the selection's size in inches and in steps of g, over
+  // tick marks spaced at g. The pill stays as a hidden text copy for anything that reads it.
   function setPill() {
-    var pill = $("selPill"), sel = ST.selection;
-    if (!ST.inOffice) { pill.textContent = "Preview mode"; pill.className = "pill"; return; }
-    if (!sel.count) { pill.textContent = "Nothing selected"; pill.className = "pill"; return; }
-    pill.textContent = sel.count === 1
-      ? "1 shape  " + ST.nice(sel.w) + " x " + ST.nice(sel.h) + " in"
-      : sel.count + " shapes selected";
-    pill.className = "pill on";
+    var pill = $("selPill"), ruler = $("ruler"), sel = ST.selection, text, html;
+    var g = 0; try { g = ST.calculate().spacing || 0; } catch (e) { g = 0; }
+    var gx = function (inches) { return g > 0 ? ST.gText(inches).replace(/^about /, "\u2248") : ""; };
+    if (!ST.inOffice) { text = "Preview mode"; html = '<span class="ruler-note">Preview mode. Open the panel in PowerPoint to measure shapes.</span>'; }
+    else if (!sel.count) { text = "Nothing selected"; html = '<span class="ruler-note">Select a shape to measure it</span>'; }
+    else if (sel.count === 1) {
+      text = "1 shape  " + ST.nice(sel.w) + " x " + ST.nice(sel.h) + " in";
+      html = '<span class="ruler-in"><b>' + ST.nice(sel.w) + '</b> \u00d7 <b>' + ST.nice(sel.h) + '</b> in</span>' + (g > 0 ? '<span class="ruler-g">' + gx(sel.w) + " \u00d7 " + gx(sel.h) + "</span>" : "");
+    } else { text = sel.count + " shapes selected"; html = '<span class="ruler-in"><b>' + sel.count + '</b> shapes selected</span>'; }
+    pill.textContent = text; pill.className = "pill" + (sel.count ? " on" : "");
+    if (ruler) {
+      ruler.innerHTML = html;
+      ruler.style.setProperty("--tick", Math.max(6, Math.min(24, (g || 0.42) * 24)) + "px");
+      ruler.setAttribute("aria-label", text);
+    }
   }
-
   // Follows PowerPoint's dark themes when Office tells us the colours.
   function applyTheme() {
     var dark = false;
@@ -59,6 +68,7 @@
   ST.loadState();
   try { ST.buildPanels(); } catch (e) { if (window.console) console.error(e); }
   ST.on("selection", setPill);
+  ST.on("change", setPill); // a new grid spacing changes the g readout and the ticks
   try { ST.changed(); } catch (e) { if (window.console) console.error(e); }
   applyTheme();
   built = true;
