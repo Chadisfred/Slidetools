@@ -17,7 +17,7 @@
     '<div class="arr-guides" data-min="2"><div class="help" id="arrGuideInfo" data-snap="info"></div>' +
       '<div class="btn-row"><button class="btn small" id="arrGuideRead" data-snap="read" title="Read the guides from this slide\'s layout and master again">Read again</button>' +
       '<button class="btn small" id="arrGuideUse" data-snap="use" title="Set the grid spacing and the grid area\'s left and top from the guides">Use for grid</button></div></div>' +
-    '<button class="btn primary" id="arrSnap" data-snap="go">Snap</button>';
+    '<button class="btn snap-go" id="arrSnap" data-snap="go">Snap</button>';
 
   // ---------- Snap ----------
   function nearest(list, v) {

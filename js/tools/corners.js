@@ -13,7 +13,7 @@
   var MARKUP =
     '<div class="inline">' +
       '<label class="field"><span class="label-row">Radius (pt)' + ST.info("Works on rounded rectangles only. Square rectangles can't be rounded from the panel.", "About corners") + '</span><input type="text" id="radius" inputmode="decimal"></label>' +
-      '<button class="btn" id="round">Round selection</button>' +
+      '<button class="btn primary" id="round">Round selection</button>' +
     '</div>' +
     '<div class="mini-chips" id="radiusChips" data-min="3"></div>' +
     '<button class="btn small" id="readRadius" data-min="3" title="Set the radius box from the selected rounded rectangle">Read radius from selection</button>';

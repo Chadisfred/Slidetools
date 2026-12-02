@@ -2,6 +2,15 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.1.0] 2026-12-02
+
+### Changed
+
+1. One main button per tool. Snap is a plain button inside Grid, Position and Size, beside each tool's own main action, and Round selection is the main button in Corners.
+2. Readouts under the boxes in Size, Copies, Position and Tables show their numbers in the mono face and their words in the interface type, so figures line up like a ruler and messages read like sentences.
+3. Tool headers leave out the icon while the icon strip is showing, so longer names such as Typography and Select similar fit.
+4. The first section in a tool no longer starts with a dashed rule right under the header.
+
 ## [4.0.0] 2026-12-02
 
 ### Changed

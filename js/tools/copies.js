@@ -74,13 +74,13 @@
     if (bad) calc.removeAttribute("data-min"); else calc.setAttribute("data-min", "2");
     calc.className = bad ? "calc bad" : "calc";
     $("cpGo").disabled = !!bad;
-    if (bad) { calc.textContent = bad; prev.innerHTML = ""; return; }
+    if (bad) { ST.readout(calc, bad); prev.innerHTML = ""; return; }
     var t = c.t, F = ST.clone.frameOf({ left: 0, top: 0, width: w * PT, height: h * PT }), list = [F].concat(ST.clone.gridFrames(F, t, n, rows));
     var parts = [rows > 1 ? (n + 1) + " across x " + rows + " rows, " + copiesText(totalCopies(n, rows)) : copiesText(n)];
     if (t.mh !== null || t.mv !== null) parts.push((t.gap ? "gaps " : "moves ") + [t.mh !== null ? ST.nice(t.mh / PT) + " in across" : "", t.mv !== null ? ST.nice(t.mv / PT) + " in down" : ""].filter(Boolean).join(", "));
     if (t.sx !== 1 || t.sy !== 1) parts.push("scaled " + ST.nice(t.sx * 100) + (t.sx !== t.sy ? " x " + ST.nice(t.sy * 100) : "") + "%");
     if (t.angle) parts.push("turned " + ST.nice(t.angle) + " degrees");
-    calc.textContent = parts.join(", ") + (sel.count ? "" : ". Preview uses a sample shape.");
+    ST.readout(calc, parts.join(", ") + (sel.count ? "" : ". Preview uses a sample shape."));
     // Preview: outlines of the original and its copies
     var pts = [];
     list.forEach(function (G) { pts = pts.concat(ST.clone.corners(G)); });

@@ -107,7 +107,7 @@
         : "Selected: " + ST.nice(sel.w) + " x " + ST.nice(sel.h) + " in (" + ST.gText(sel.w) + " x " + ST.gText(sel.h) + ")");
     }
     var calc = $("calc");
-    calc.textContent = parts.join("     ");
+    ST.readout(calc, parts.join("   "));
     // A problem shows at every level, so the reason is visible before clicking Resize
     if (bad) calc.removeAttribute("data-min"); else calc.setAttribute("data-min", "2");
     calc.className = bad ? "calc bad" : "calc";

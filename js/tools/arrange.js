@@ -248,7 +248,7 @@
     var el = $("arrGapCalc");
     if (!el) return;
     var v = amount("arrGap");
-    el.textContent = String(ST.state.arrGap || "").trim() ? (v === null ? "Gap: check the formula" : "Gap = " + ST.exact(v / PT) + " in") : "";
+    ST.readout(el, String(ST.state.arrGap || "").trim() ? (v === null ? "Gap: check the formula" : "Gap = " + ST.exact(v / PT) + " in") : "");
     el.className = v === null ? "calc bad" : "calc";
   }
 

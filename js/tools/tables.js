@@ -992,9 +992,9 @@
       box.appendChild(b);
     })(i);
     var items = picked(D), text = String(ST.state[D.key] || "").trim();
-    if (!items.length) { calc.textContent = "Click " + D.word + "s to choose them."; return; }
+    if (!items.length) { ST.readout(calc, "Click " + D.word + "s to choose them."); return; }
     var r = text ? plannedSizes(D, "set", text, items, list) : null;
-    calc.textContent = !r ? ST.plural(items.length, D.word) + " chosen." : r.bad ? r.bad : describeSizes(D, items, r.sizes).replace(/^./, function (ch) { return ch.toUpperCase(); });
+    ST.readout(calc, !r ? ST.plural(items.length, D.word) + " chosen." : r.bad ? r.bad : describeSizes(D, items, r.sizes).replace(/^./, function (ch) { return ch.toUpperCase(); }));
   }
   function markSize(D) {
     var el = $(D.key), t = String(ST.state[D.key] || "").trim();
