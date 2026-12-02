@@ -11,7 +11,8 @@
   var ANCHOR_NAMES = ["top left", "top", "top right", "left", "centre", "right", "bottom left", "bottom", "bottom right"];
   var copied = null; // { left, top, width, height } in points, for this session only
 
-  var ICON = '<svg viewBox="0 0 18 18" fill="currentColor"><rect x="2" y="2" width="1.6" height="14" rx="0.8"/><rect x="5" y="4" width="10" height="4" rx="1.2"/><rect x="5" y="10" width="6" height="4" rx="1.2" opacity="0.6"/></svg>';
+  // Lucide icon "align-start-vertical" (ISC licence, see THIRD-PARTY-NOTICES.md)
+  var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="9" height="6" x="6" y="14" rx="2" /><rect width="16" height="6" x="6" y="4" rx="2" /><path d="M2 2v20" /></svg>';
 
   function svg(paths) { return '<svg viewBox="0 0 16 16" fill="currentColor">' + paths + "</svg>"; }
   function hint(id) { return ST.shortcuts ? ST.shortcuts.hint(id) : ""; }
@@ -248,7 +249,7 @@
     var el = $("arrGapCalc");
     if (!el) return;
     var v = amount("arrGap");
-    el.textContent = String(ST.state.arrGap || "").trim() ? (v === null ? "Gap: check the formula" : "Gap = " + ST.exact(v / PT) + " in") : "";
+    ST.readout(el, String(ST.state.arrGap || "").trim() ? (v === null ? "Gap: check the formula" : "Gap = " + ST.exact(v / PT) + " in") : "");
     el.className = v === null ? "calc bad" : "calc";
   }
 

@@ -10,7 +10,8 @@
   var ST = window.ST, $ = ST.$, R = ST.rebuild, A = ST.anim;
   var STORE_KEY = "SLIDETOOLS_ANIMPRESETS", PART_SIZE = 2000;
   var SHAPE_KINDS = ["sp", "pic", "grpSp", "cxnSp", "graphicFrame"];
-  var ICON = '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="5" width="7" height="8" rx="1.5"/><path d="M2 6h4M3 9h4M2 12h4"/></svg>';
+  // Lucide icon "clapperboard" (ISC licence, see THIRD-PARTY-NOTICES.md)
+  var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12.296 3.464 3.02 3.956" /><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z" /><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><path d="m6.18 5.276 3.1 3.899" /></svg>';
 
   var defaults = {
     anKind: "entr", anFade: true, anMove: true, anDir: "up", anDist: "20", anScale: false, anScaleVal: "90", anRotate: false, anRotVal: "-12",

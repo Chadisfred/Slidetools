@@ -162,6 +162,13 @@
   ST.nice = function (x) { return String(Math.round(x * 1000) / 1000); };
   // Five decimal places, enough that 30 pt (0.41667 in) steps don't drift across a slide.
   ST.exact = function (x) { return String(Math.round(x * 100000) / 100000); };
+  // A readout line: words in the interface type, measurements (numbers with their units and
+  // steps of g) in the mono face, so figures read like a ruler and messages read like sentences.
+  ST.readout = function (el, text) {
+    if (!el) return;
+    var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+    el.innerHTML = esc(text || "").replace(/(≈|about )?-?\d[\d.,]*(?:\s?(?:in|pt|cm|mm|g|%|s))?(?:\s?[x×]\s?(?:≈|about )?-?\d[\d.,]*(?:\s?(?:in|pt|cm|mm|g|%|s))?)*/g, function (m) { return '<span class="num">' + m + "</span>"; });
+  };
   ST.plural = function (n, word) { return n + " " + word + (n === 1 ? "" : "s"); };
 
   // ---------- Grid maths ----------

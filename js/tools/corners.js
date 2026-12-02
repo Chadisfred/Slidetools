@@ -8,12 +8,13 @@
   var defaults = { radius: "8" };
   ST.addDefaults(defaults);
 
-  var ICON = '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 16V9a6 6 0 0 1 6-6h7"/></svg>';
+  // Lucide icon "square-round-corner" (ISC licence, see THIRD-PARTY-NOTICES.md)
+  var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11a8 8 0 0 0-8-8" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /></svg>';
 
   var MARKUP =
     '<div class="inline">' +
       '<label class="field"><span class="label-row">Radius (pt)' + ST.info("Works on rounded rectangles only. Square rectangles can't be rounded from the panel.", "About corners") + '</span><input type="text" id="radius" inputmode="decimal"></label>' +
-      '<button class="btn" id="round">Round selection</button>' +
+      '<button class="btn primary" id="round">Round selection</button>' +
     '</div>' +
     '<div class="mini-chips" id="radiusChips" data-min="3"></div>' +
     '<button class="btn small" id="readRadius" data-min="3" title="Set the radius box from the selected rounded rectangle">Read radius from selection</button>';

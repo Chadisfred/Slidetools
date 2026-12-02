@@ -148,18 +148,14 @@ svg { display: block; }
 .launcher { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .launch-group { grid-column: 1 / -1; font-size: 12px; font-weight: 600; color: var(--muted); padding: 6px 2px 0; }
 .launch-group:first-child { padding-top: 0; }
-/* With a tool open: one row of icons, names in the tooltip */
-.launcher.compact { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; padding: 3px; background: var(--card); border-radius: 10px; box-shadow: 0 0 0 1px var(--line); }
-.launcher.compact::-webkit-scrollbar { display: none; }
-.launcher.compact.more-right { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
-.launcher.compact .launch-btn { flex: 0 0 34px; width: 34px; height: 34px; padding: 0; place-items: center; border-color: transparent; background: transparent; border-radius: 7px; box-shadow: none; }
+/* With a tool open: two even rows of icons, every tool showing at once, names in the tooltip */
+.launcher.compact { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding: 3px; background: var(--card); border-radius: 10px; box-shadow: 0 0 0 1px var(--line); }
+.launcher.compact .launch-btn { height: 30px; padding: 0; place-items: center; border-color: transparent; background: transparent; border-radius: 7px; box-shadow: none; min-width: 0; }
 .launcher.compact .launch-btn:hover { background: var(--hover); }
 .launcher.compact .launch-btn.on { background: var(--accent); border-color: var(--accent); }
 .launcher.compact .launch-btn.on .launch-icon { color: var(--on-accent); }
 .launcher.compact .launch-btn.pinned:not(.on) { background: var(--accent-soft); }
 .launcher.compact .launch-name { display: none; }
-.launcher.compact .group-start { margin-left: 9px; position: relative; overflow: visible; }
-.launcher.compact .group-start::before { content: ""; position: absolute; left: -6px; top: 8px; bottom: 8px; width: 1px; background: var(--line); }
 .launcher[hidden] { display: none; }
 .launch-btn {
   position: relative; display: grid; justify-items: center; gap: 3px; min-width: 0;
@@ -210,9 +206,12 @@ body:not(.stacked) .fold-btn .close-x { display: block; }
 .grip:active { cursor: grabbing; }
 .grip svg { width: 10px; height: 16px; }
 .tool-icon { width: 16px; height: 16px; color: var(--muted); flex: none; }
+/* With the icon strip showing, the header leaves the icon out so the tool's name has room */
+body:not(.stacked) .tool-icon { display: none; }
+body:not(.stacked) .tool-head { padding-left: 2px; }
 .tool-title {
   flex: 1; min-width: 0; border: none; background: transparent; text-align: left; cursor: pointer;
-  font-family: var(--display); font-size: 15px; font-weight: 600; letter-spacing: -0.01em; padding: 4px; border-radius: 6px;
+  font-family: var(--display); font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; padding: 4px; border-radius: 6px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .level-btn {
@@ -245,6 +244,7 @@ body:not(.stacked) .fold-btn .close-x { display: block; }
 /* Section labels: 16px from the group above, 8px to their own controls */
 /* A section starts with a light dashed rule, like a fold line on a drawing */
 .group-label { font-size: 13px; font-weight: 600; color: var(--text); margin-top: 6px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.tool-body > .group-label:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .group-label + * { margin-top: -4px; }
 
 /* ---------- Preview ---------- */
@@ -339,7 +339,10 @@ input.err, input[type=text].err, input[type=text].err:focus { border-color: var(
 .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .inline { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
 
-.calc { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 12px; color: var(--text); min-height: 16px; }
+.calc { font-family: var(--ui); font-variant-numeric: tabular-nums; font-size: 12px; color: var(--text); min-height: 16px; line-height: 1.5; }
+.calc .num { font-family: var(--mono); }
+/* Snap is a section action inside Grid, Position and Size, so it is a plain button beside each tool's main one */
+.snap-go { width: 100%; }
 .calc.bad { color: var(--danger); }
 .help { font-size: 12px; color: var(--muted); line-height: 1.5; }
 .help code { background: var(--page); border-radius: 4px; padding: 0 4px; color: var(--text); }

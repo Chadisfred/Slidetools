@@ -21,7 +21,8 @@
   var SCAN_BATCH = 1000; // font reads per round trip when scanning; reads are small, so fewer trips is faster
   var TEXT_TYPES = ["GeometricShape", "TextBox", "Placeholder", "Callout", "Freeform"];
 
-  var ICON = '<svg viewBox="0 0 18 18" fill="currentColor"><path d="M2.2 15L6.3 3.5h1.6L12 15h-1.9l-1-3H5l-1 3H2.2zm3.4-4.6h3L7.1 6 5.6 10.4z"/><rect x="12.6" y="9" width="3.6" height="6" rx="0.8" opacity="0.55"/></svg>';
+  // Lucide icon "letter-text" (ISC licence, see THIRD-PARTY-NOTICES.md)
+  var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5h6" /><path d="M15 12h6" /><path d="M3 19h18" /><path d="m3 12 3.553-7.724a.5.5 0 0 1 .894 0L11 12" /><path d="M3.92 10h6.16" /></svg>';
   var EDIT_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 2.5l3 3L6 13H3v-3l7.5-7.5z"/></svg>';
 
   var styles = [];        // [{ id, name, font, applied }]
