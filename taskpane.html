@@ -6,7 +6,7 @@
 <meta http-equiv="X-UA-Compatible" content="IE=Edge">
 <title>Slide Tools</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-<link rel="stylesheet" href="css/panel.css?v=3.13.0">
+<link rel="stylesheet" href="css/panel.css?v=4.0.0">
 </head>
 <body>
 <div class="topbar">
@@ -18,6 +18,7 @@
   <button class="icon-btn" id="settingsBtn" title="Show, hide and arrange tools, and other settings" aria-label="Panel settings">
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 4h7M13 4h1M2 8h2M8 8h6M2 12h8M14 12h0"/><circle cx="11" cy="4" r="1.6"/><circle cx="6" cy="8" r="1.6"/><circle cx="12" cy="12" r="1.6"/></svg>
   </button>
+  <div class="ruler" id="ruler" role="status" aria-live="polite"></div>
 </div>
 
 <div class="wrap">
@@ -30,31 +31,31 @@
 <div class="toast" id="toast"></div>
 
 <!-- Load order matters: core, then the panel framework, then each tool, then the starter. -->
-<script src="js/core.js?v=3.13.0" defer></script>
-<script src="js/panels.js?v=3.13.0" defer></script>
-<script src="js/rebuild.js?v=3.13.0" defer></script>
-<script src="js/animcore.js?v=3.13.0" defer></script>
-<script src="js/crop.js?v=3.13.0" defer></script>
-<script src="js/share.js?v=3.13.0" defer></script>
-<script src="js/clone.js?v=3.13.0" defer></script>
-<script src="js/shortcuts.js?v=3.13.0" defer></script>
-<script src="js/startup.js?v=3.13.0" defer></script>
-<script src="js/update.js?v=3.13.0" defer></script>
-<script src="js/tools/snap.js?v=3.13.0" defer></script>
-<script src="js/tools/layout.js?v=3.13.0" defer></script>
-<script src="js/tools/resize.js?v=3.13.0" defer></script>
-<script src="js/tools/copies.js?v=3.13.0" defer></script>
-<script src="js/tools/animate.js?v=3.13.0" defer></script>
-<script src="js/tools/elements.js?v=3.13.0" defer></script>
-<script src="js/tools/images.js?v=3.13.0" defer></script>
-<script src="js/tools/typography.js?v=3.13.0" defer></script>
-<script src="js/tools/corners.js?v=3.13.0" defer></script>
-<script src="js/tools/arrange.js?v=3.13.0" defer></script>
-<script src="js/tools/match.js?v=3.13.0" defer></script>
-<script src="js/tools/styles.js?v=3.13.0" defer></script>
-<script src="js/tools/shapestyles.js?v=3.13.0" defer></script>
-<script src="js/tools/tables.js?v=3.13.0" defer></script>
-<script src="js/tools/colours.js?v=3.13.0" defer></script>
-<script src="js/app.js?v=3.13.0" defer></script>
+<script src="js/core.js?v=4.0.0" defer></script>
+<script src="js/panels.js?v=4.0.0" defer></script>
+<script src="js/rebuild.js?v=4.0.0" defer></script>
+<script src="js/animcore.js?v=4.0.0" defer></script>
+<script src="js/crop.js?v=4.0.0" defer></script>
+<script src="js/share.js?v=4.0.0" defer></script>
+<script src="js/clone.js?v=4.0.0" defer></script>
+<script src="js/shortcuts.js?v=4.0.0" defer></script>
+<script src="js/startup.js?v=4.0.0" defer></script>
+<script src="js/update.js?v=4.0.0" defer></script>
+<script src="js/tools/snap.js?v=4.0.0" defer></script>
+<script src="js/tools/layout.js?v=4.0.0" defer></script>
+<script src="js/tools/resize.js?v=4.0.0" defer></script>
+<script src="js/tools/copies.js?v=4.0.0" defer></script>
+<script src="js/tools/animate.js?v=4.0.0" defer></script>
+<script src="js/tools/elements.js?v=4.0.0" defer></script>
+<script src="js/tools/images.js?v=4.0.0" defer></script>
+<script src="js/tools/typography.js?v=4.0.0" defer></script>
+<script src="js/tools/corners.js?v=4.0.0" defer></script>
+<script src="js/tools/arrange.js?v=4.0.0" defer></script>
+<script src="js/tools/match.js?v=4.0.0" defer></script>
+<script src="js/tools/styles.js?v=4.0.0" defer></script>
+<script src="js/tools/shapestyles.js?v=4.0.0" defer></script>
+<script src="js/tools/tables.js?v=4.0.0" defer></script>
+<script src="js/tools/colours.js?v=4.0.0" defer></script>
+<script src="js/app.js?v=4.0.0" defer></script>
 </body>
 </html>

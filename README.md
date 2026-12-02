@@ -58,9 +58,11 @@ Ask IT to deploy `slidetools-manifest.xml` from the Microsoft 365 admin center u
 
 ## Using the panel
 
-A grid of tool buttons sits at the top of the panel, grouped by job:
+Under the title, a ruler shows the selected shape's size in inches and in steps of g, such as `2.778 × 1.389 in` and `≈6.61g × ≈3.31g`, over tick marks spaced at g. With several shapes selected it shows how many.
 
-| Row | Tools |
+With no tool open, the tool buttons are shown with their names, under a heading for each job. Once a tool is open, they shrink to one row of icons, with each name in its tooltip, so the tool starts near the top of the panel:
+
+| Group | Tools |
 | --- | --- |
 | Placing shapes | Grid, Position, Size, Copies, Animation, Elements |
 | Text and colour | Typography, Colours, Text styles, Shape styles |
