@@ -2,6 +2,12 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [3.13.0] 2026-12-02
+
+### Added
+
+1. Size now includes Snap, the same as in Grid and Position. All three share their settings.
+
 ## [3.12.0] 2026-11-26
 
 ### Added

@@ -153,12 +153,12 @@ Tips:
 
 ### Size
 
-Sets the width and height of every selected shape, using plain numbers or formulas, and matches sizes.
+Sets the width and height of every selected shape, using plain numbers or formulas, snaps shapes to the grid or your template's guides, and matches sizes.
 
 | Level | Shows |
 | --- | --- |
-| Basic | Width, Height, Resize |
-| More | Live result, lock aspect ratio, reference point, Use selection, match to largest or smallest |
+| Basic | Width, Height, Resize, Snap with a choice of Guides, Columns or Steps |
+| More | Live result, lock aspect ratio, reference point, Use selection, snap options, template guide report, match to largest or smallest |
 | Full | Recent formulas |
 
 Hover over the small i in the tool's header, or tab to it, to read how formulas work.
@@ -172,7 +172,8 @@ Tips:
 5. Recent formulas keeps your last six. Click one to put it back in the boxes.
 6. At More, the line under the boxes shows the selected shape's size in inches and in steps of g, such as `6g x 2.5g`. Sizes that land on whole, half, quarter or eighth steps show exactly, such as `3.375g`, and others as about, for example `about 3.33g`.
 7. Lines are resized by length, whichever box you type in. Horizontal, vertical and diagonal lines keep their direction.
-8. With Crop pictures to fit on (in Images), a picture whose frame changes shape is cropped to fill it instead of being stretched. PowerPoint add-ins can't crop directly, so the slide is swapped for an identical copy with the new crop. This happens in memory inside the panel and nothing is sent anywhere. Slide comments may not carry over, and Undo takes more than one step. Turn it off to keep pictures in proportion instead.
+8. Snap is the same as in [Grid](#grid) and [Position](#position), and all three share their settings. Resize to the cells it covers and Snap all four edges size shapes to the grid as they snap.
+9. With Crop pictures to fit on (in Images), a picture whose frame changes shape is cropped to fill it instead of being stretched. PowerPoint add-ins can't crop directly, so the slide is swapped for an identical copy with the new crop. This happens in memory inside the panel and nothing is sent anywhere. Slide comments may not carry over, and Undo takes more than one step. Turn it off to keep pictures in proportion instead.
 
 ### Copies
 
