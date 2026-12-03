@@ -371,8 +371,10 @@
 
   // ---------- Help ----------
   // A small i icon with a hover tip, for explaining one setting. text may contain simple HTML.
+  // The Lucide info icon, drawn at the text size of its label.
+  ST.INFO_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>';
   ST.info = function (text, label) {
-    return '<span class="info inline" tabindex="0" role="button" aria-label="' + (label || "More about this") + '">i' +
+    return '<span class="info inline" tabindex="0" role="button" aria-label="' + (label || "More about this") + '">' + ST.INFO_ICON +
       '<span class="tip" role="tooltip">' + text + "</span></span>";
   };
   // Opens the user manual at a section, in the system browser where Office allows it.

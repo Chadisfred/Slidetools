@@ -87,7 +87,7 @@
     // A tool's i tip lives in its header, so it never covers the tool's first row. Tools
     // describe it as { what: "one line", steps: ["...", "..."] }.
     if (t.tip && !body.querySelector(".res-info")) {
-      body.insertAdjacentHTML("afterbegin", '<span class="info res-info" tabindex="0" role="button" aria-label="What ' + t.title + ' does">i' +
+      body.insertAdjacentHTML("afterbegin", '<span class="info res-info" tabindex="0" role="button" aria-label="What ' + t.title + ' does">' + ST.INFO_ICON +
         '<span class="tip" role="tooltip"><b class="tip-what"></b><ol class="tip-steps"></ol></span></span>');
       var tipBox = body.querySelector(".res-info .tip");
       tipBox.querySelector(".tip-what").textContent = t.tip.what;

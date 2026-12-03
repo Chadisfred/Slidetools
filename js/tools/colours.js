@@ -404,7 +404,9 @@
       var v = b.getAttribute("data-v");
       b.hidden = !tabs[v]; b.classList.toggle("on", v === tab);
     });
-    $("colTabs").style.gridTemplateColumns = "repeat(" + Object.keys(tabs).filter(function (k) { return tabs[k]; }).length + ", 1fr)";
+    var tabCount = Object.keys(tabs).filter(function (k) { return tabs[k]; }).length;
+    $("colTabs").style.gridTemplateColumns = "repeat(" + tabCount + ", 1fr)";
+    $("colTabs").hidden = tabCount < 2;
     $("colThemeWrap").hidden = tab !== "theme";
     $("colTemplateWrap").hidden = tab !== "template";
     $("colMineWrap").hidden = tab !== "mine";
