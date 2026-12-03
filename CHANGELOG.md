@@ -2,6 +2,16 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.2.1] 2026-12-03
+
+### Fixed
+
+1. The active tool in the icon strip is a pale blue tile with a blue icon, so each tool's main button and preview stand out more than the strip. Pinned tools keep their dot.
+2. Info buttons use the Lucide info icon, drawn cleanly at every size, instead of a small letter i.
+3. Titles no longer have tightened letter spacing, and the style status badge is 12 px like the rest of the small text.
+4. Corners and gaps follow a 4 px rhythm, and corners inside rounded boxes match the box around them.
+5. Colours hides its tab row when only one set of colours is available, instead of showing a single tab.
+
 ## [4.2.0] 2026-12-03
 
 ### Added
