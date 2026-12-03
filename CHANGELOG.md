@@ -2,6 +2,17 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.2.0] 2026-12-03
+
+### Added
+
+1. Image fade in Elements: a picture with a colour fading over it, from solid to clear, and a headline in the solid part. Choose, drop or paste a picture, or use one selected on the slide. Pick the side or corner the fade starts from on a compass, or type any angle, where it stays solid and where it is clear, and whether the headline is dark, white or picked from the colour.
+2. White and Light 2 in the Theme tab of the Elements colour picker, for light fades.
+
+### Changed
+
+1. Sizes in steps of g that fall between steps read ≈3.33g instead of about 3.33g, in Size, Copies, Position, Elements and Tables, matching the ruler.
+
 ## [4.1.0] 2026-12-02
 
 ### Changed

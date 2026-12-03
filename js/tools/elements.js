@@ -18,16 +18,18 @@
     elStTitle: "Region name", elStValue: "+5.0%", elStArrow: true, elStSub: "Short summary of the change",
     elStBullets: "First point about the result\nSecond point", elStFootB: "120 units", elStFootN: "(15%)",
     elPtTitle: "Key insight", elPtBullets: "First point\nSecond point\nThird point", elPtLabel: "Action needed:", elPtFoot: "Next step",
-    elBnNum: "75%", elBnLabel: "What the number measures", elBnNote: "A short note about where it comes from"
+    elBnNum: "75%", elBnLabel: "What the number measures", elBnNote: "A short note about where it comes from",
+    elFdTitle: "Your headline here", elFdDir: "top", elFdAng: "0", elFdFrom: "25", elFdTo: "70", elFdText: "auto"
   };
   ST.addDefaults(defaults);
 
   var KINDS = [
     { id: "stat", name: "Stat card", tip: "A bordered card: a coloured header with a title and a value with an up or down arrow, a summary band, bullets and a footer figure." },
     { id: "pointer", name: "Pointer card", tip: "A dark header, a band of bullets and a light footer, joined by small pointers." },
-    { id: "bignum", name: "Big number", tip: "A large figure in the theme colour with a label and a note, beside a colour bar." }
+    { id: "bignum", name: "Big number", tip: "A large figure in the theme colour with a label and a note, beside a colour bar." },
+    { id: "fade", name: "Image fade", tip: "A picture with your colour fading over it, from solid to clear, and a headline in the solid part." }
   ];
-  var COLORS = [["accent1", "Accent 1"], ["accent2", "Accent 2"], ["accent3", "Accent 3"], ["accent4", "Accent 4"], ["accent5", "Accent 5"], ["accent6", "Accent 6"], ["tx2", "Dark 2"]];
+  var COLORS = [["accent1", "Accent 1"], ["accent2", "Accent 2"], ["accent3", "Accent 3"], ["accent4", "Accent 4"], ["accent5", "Accent 5"], ["accent6", "Accent 6"], ["tx2", "Dark 2"], ["bg2", "Light 2"], ["#FFFFFF", "White"]];
   var themeHex = {}; // slot: "#RRGGBB", read from the presentation's theme for the chips
 
   // ---------- XML pieces (pure) ----------
@@ -37,7 +39,7 @@
   // slot: a theme slot such as accent1, or a colour such as #C00000 from the template or your colours.
   // Darker and lighter variants use the same lumMod and lumOff for both, like PowerPoint's own tints.
   function clr(slot, mod, off, alpha) {
-    var fx = (mod ? '<a:lumMod val="' + mod + '"/>' : "") + (off ? '<a:lumOff val="' + off + '"/>' : "") + (alpha ? '<a:alpha val="' + alpha + '"/>' : "");
+    var fx = (mod ? '<a:lumMod val="' + mod + '"/>' : "") + (off ? '<a:lumOff val="' + off + '"/>' : "") + (alpha !== null && alpha !== undefined ? '<a:alpha val="' + alpha + '"/>' : "");
     if (/^#[0-9a-f]{6}$/i.test(slot)) return '<a:srgbClr val="' + slot.slice(1).toUpperCase() + '">' + fx + "</a:srgbClr>";
     return '<a:schemeClr val="' + slot + '">' + fx + "</a:schemeClr>";
   }
@@ -71,7 +73,7 @@
   function sp(id, name, b, o) {
     o = o || {};
     var xf = '<a:xfrm' + (o.rot ? ' rot="' + o.rot + '"' : "") + '><a:off x="' + e(b.x) + '" y="' + e(b.y) + '"/><a:ext cx="' + e(b.w) + '" cy="' + e(b.h) + '"/></a:xfrm>';
-    var fill = o.fill ? "<a:solidFill>" + o.fill + "</a:solidFill>" : "<a:noFill/>";
+    var fill = o.fillXml || (o.fill ? "<a:solidFill>" + o.fill + "</a:solidFill>" : "<a:noFill/>");
     var tx = o.text || txBody([para([{ t: "", sz: 12, c: clr("tx1") }])], { l: 0, t: 0, r: 0, b: 0 });
     return '<p:sp><p:nvSpPr><p:cNvPr id="' + id + '" name="' + x(name) + '"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>' +
       '<p:spPr>' + xf + '<a:prstGeom prst="' + (o.geom || "rect") + '"><a:avLst/></a:prstGeom>' + fill + (o.line ? '<a:ln w="' + e(o.line.w) + '"><a:solidFill>' + o.line.c + "</a:solidFill></a:ln>" : "<a:ln><a:noFill/></a:ln>") + "</p:spPr>" + tx + "</p:sp>";
@@ -175,7 +177,59 @@
       sp(ids.next++, "Number", { x: b.x + bar + gap, y: b.y, w: inW, h: h }, { text: txBody(ps, { l: 0, t: 0, r: 0, b: 0 }) })
     ] };
   }
-  var BUILDERS = { stat: statCard, pointer: pointerCard, bignum: bigNumber };
+  // Image fade: the picture, a shape over it in the colour going from solid to clear, and a headline
+  // in the solid part. S._pic is { xml } for a picture already on the slide, or { rId, crop, iw, ih }
+  // for a new one. S._dark says whether the headline is dark (on a light colour) or white.
+  // The solid side as an angle clockwise from the top. Corners run corner to corner on any shape.
+  var COMPASS = { top: 0, topright: 45, right: 90, bottomright: 135, bottom: 180, bottomleft: 225, left: 270, topleft: 315 };
+  var COMPASS_NAMES = { top: "Top", topright: "Top right", right: "Right", bottomright: "Bottom right", bottom: "Bottom", bottomleft: "Bottom left", left: "Left", topleft: "Top left" };
+  function angleOf(text) {
+    var v = ST.evaluate(String(text === undefined || text === null ? "" : text).replace(/°/g, ""), {}, null);
+    return v === null || !isFinite(v) ? null : ((Math.round(v) % 360) + 360) % 360;
+  }
+  function nearestPoint(deg) {
+    var k = Math.round(deg / 45) % 8;
+    return Object.keys(COMPASS).filter(function (key) { return COMPASS[key] === k * 45; })[0];
+  }
+  // { deg, scaled, point }: deg is the solid side, point the nearest compass key.
+  function fadeAngle(S) {
+    if (S.elFdDir === "angle") { var a = angleOf(S.elFdAng); a = a === null ? 0 : a; return { deg: a, scaled: false, point: nearestPoint(a) }; }
+    var key = COMPASS[S.elFdDir] !== undefined ? S.elFdDir : "top";
+    return { deg: COMPASS[key], scaled: COMPASS[key] % 90 !== 0, point: key };
+  }
+  function fadeFill(slot, from, to, deg, scaled) {
+    var stop = function (pos, a) { return '<a:gs pos="' + Math.round(pos * 1000) + '">' + clr(slot, null, null, a) + "</a:gs>"; };
+    var ang = ((deg + 90) % 360) * 60000;
+    return '<a:gradFill rotWithShape="1"><a:gsLst>' + stop(0, 100000) + stop(from, 100000) + stop(to, 0) + stop(100, 0) + '</a:gsLst><a:lin ang="' + ang + '" scaled="' + (scaled ? 1 : 0) + '"/></a:gradFill>';
+  }
+  function picXml(id, b, pic) {
+    var c = pic.crop || {}, r = function (k) { var v = Math.round((c[k] || 0) * 100000); return v ? " " + k + '="' + v + '"' : ""; };
+    return '<p:pic xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:nvPicPr><p:cNvPr id="' + id + '" name="Picture"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>' +
+      '<p:blipFill><a:blip r:embed="' + pic.rId + '"/><a:srcRect' + r("l") + r("t") + r("r") + r("b") + '/><a:stretch><a:fillRect/></a:stretch></p:blipFill>' +
+      '<p:spPr><a:xfrm><a:off x="' + e(b.x) + '" y="' + e(b.y) + '"/><a:ext cx="' + e(b.w) + '" cy="' + e(b.h) + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>';
+  }
+  function fadeImage(S, b, slot, ids) {
+    var pic = S._pic || {}, W = b.w, H = b.h || (pic.iw ? W * pic.ih / pic.iw : W * 0.75), box = { x: b.x, y: b.y, w: W, h: H };
+    var fa = fadeAngle(S), dir = fa.point, from = +S.elFdFrom, to = +S.elFdTo;
+    var k = scaleFor(Math.min(W, H * 1.4)), pad = Math.round(16 * k), tSz = 30 * k, kids = [];
+    kids.push(pic.xml || picXml(ids.next++, box, pic));
+    kids.push(sp(ids.next++, "Fade", box, { fillXml: fadeFill(slot, from, to, fa.deg, fa.scaled) }));
+    // The headline sits in the solid part of the fade
+    var cw = Math.max(W * 0.6, Math.min(W, tSz * 6)), ch = Math.min(H, Math.max(H * to / 100, tSz * 3));
+    var tb = dir === "topleft" ? { x: b.x, y: b.y, w: cw, h: ch }
+           : dir === "topright" ? { x: b.x + W - cw, y: b.y, w: cw, h: ch }
+           : dir === "bottomleft" ? { x: b.x, y: b.y + H - ch, w: cw, h: ch }
+           : dir === "bottomright" ? { x: b.x + W - cw, y: b.y + H - ch, w: cw, h: ch }
+           : dir === "top" ? { x: b.x, y: b.y, w: W, h: Math.max(H * to / 100, tSz * 3) }
+           : dir === "bottom" ? { x: b.x, y: b.y + H - Math.max(H * to / 100, tSz * 3), w: W, h: Math.max(H * to / 100, tSz * 3) }
+           : dir === "left" ? { x: b.x, y: b.y, w: Math.max(W * to / 100, W * 0.45), h: H }
+           : { x: b.x + W - Math.max(W * to / 100, W * 0.45), y: b.y, w: Math.max(W * to / 100, W * 0.45), h: H };
+    var colour = S._dark === false ? '<a:srgbClr val="FFFFFF"/>' : clr("tx1");
+    var lines = String(S.elFdTitle || "").split(/\r?\n/).map(function (t) { return para([{ t: t, b: true, sz: tSz, c: colour, mj: true }], /right$/.test(dir) && dir !== "right" ? { align: "r" } : {}); });
+    kids.push(sp(ids.next++, "Headline", tb, { text: txBody(lines, { l: pad, t: pad, r: pad, b: pad }, /^bottom/.test(dir) ? "b" : "t") }));
+    return { name: "Image fade", kids: kids, h: H };
+  }
+  var BUILDERS = { stat: statCard, pointer: pointerCard, bignum: bigNumber, fade: fadeImage };
   // The whole group's XML for a box. Returns { xml, name, h }.
   function elementXml(kind, S, box, slot, firstId) {
     var ids = { next: firstId + 1 }, built = BUILDERS[kind](S, box, slot, ids);
@@ -193,7 +247,7 @@
     if (!t) return out;
     var d = new DOMParser().parseFromString(t.text, "application/xml"), scheme = d.getElementsByTagNameNS(NS_A, "clrScheme")[0];
     if (!scheme) return out;
-    var map = { accent1: "accent1", accent2: "accent2", accent3: "accent3", accent4: "accent4", accent5: "accent5", accent6: "accent6", dk2: "tx2" };
+    var map = { accent1: "accent1", accent2: "accent2", accent3: "accent3", accent4: "accent4", accent5: "accent5", accent6: "accent6", dk2: "tx2", lt2: "bg2" };
     Array.prototype.forEach.call(scheme.childNodes, function (n) {
       if (n.nodeType !== 1 || !map[n.localName]) return;
       var v = n.getElementsByTagNameNS(NS_A, "srgbClr")[0], s = n.getElementsByTagNameNS(NS_A, "sysClr")[0];
@@ -201,6 +255,19 @@
       if (hex) out[map[n.localName]] = "#" + hex.toUpperCase();
     });
     return out;
+  }
+
+  // ---------- Image fade helpers ----------
+  var fadeFile = null; // the picture chosen in the panel, kept until another is chosen
+  function hexOf(slot) { return /^#/.test(slot) ? slot : themeHex[slot] || null; }
+  // Dark headline on a light colour, white on a dark one. Unknown colours get dark text.
+  function titleDark(S) {
+    if (S.elFdText === "dark") return true;
+    if (S.elFdText === "light") return false;
+    var h = hexOf(S.elColor || "accent1");
+    if (!h) return true;
+    var n = parseInt(h.slice(1), 16), lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+    return lum > 0.55;
   }
 
   // ---------- Placing ----------
@@ -219,11 +286,22 @@
     if (!saved) Object.keys(defaults).forEach(function (key) { S[key] = ST.state[key]; });
     var t = targetBox(S);
     if (t.bad) { ST.toast(t.bad, true); return; }
+    if (S.elKind === "fade") {
+      var f1 = +S.elFdFrom, f2 = +S.elFdTo;
+      if (!(f1 >= 0 && f1 <= 100 && f2 >= 0 && f2 <= 100)) { ST.toast("Solid until and Clear by are percentages from 0 to 100.", true); return; }
+      if (!(f2 > f1)) { ST.toast("Clear by must be more than Solid until.", true); return; }
+      if (S.elFdDir === "angle" && angleOf(S.elFdAng) === null) { ST.toast("Angle must be a number of degrees, such as 45.", true); return; }
+      if (!fadeFile && !S._img && t.box) { ST.toast("Choose a picture first. Type a size places a new picture.", true); return; }
+      if (fadeFile && !S._img) {
+        var file = fadeFile;
+        return ST._images.imageOf(file).then(function (im) { S._img = im; place(S); }, function () { ST.toast("Couldn't read that picture. Try a PNG or JPEG.", true); });
+      }
+    }
     if (!ST.needOffice()) return;
     if (!R.supported()) { ST.toast("Placing elements needs PowerPoint API 1.8.", true); return; }
     var kindName = (KINDS.filter(function (k) { return k.id === S.elKind; })[0] || KINDS[0]).name;
     ST.setRepeat("Place " + kindName, function () { place(S); });
-    var placedName = null, replaced = false, missing = false;
+    var placedName = null, replaced = false, missing = false, noPicture = false;
     if (!S.elKind || !BUILDERS[S.elKind]) { ST.toast("Pick an element first.", true); return; }
     ST.run(function (context) {
       var sel = context.presentation.getSelectedShapes();
@@ -242,7 +320,18 @@
             if (!old) { missing = true; return { count: 0 }; }
             box = { x: s.left, y: s.top, w: s.width, h: s.height };
           }
-          var built = elementXml(S.elKind, S, box, S.elColor || "accent1", maxId(doc) + 1);
+          var S2 = S;
+          if (S.elKind === "fade") {
+            S2 = Object.assign({}, S, { _dark: titleDark(S) });
+            if (S._img) {
+              var rId = extra.addImage(S._img.bytes, S._img.ext), h = box.h || box.w * S._img.h / S._img.w;
+              S2._pic = { rId: rId, iw: S._img.w, ih: S._img.h, crop: ST._images.coverCrop(S._img.w, S._img.h, box.w, h, { x: 0.5, y: 0.5 }) };
+              box = { x: box.x, y: box.y, w: box.w, h: h };
+            } else if (old && old.localName === "pic") {
+              S2._pic = { xml: new XMLSerializer().serializeToString(old) };
+            } else { noPicture = true; return { count: 0 }; }
+          }
+          var built = elementXml(S.elKind, S2, box, S.elColor || "accent1", maxId(doc) + 1);
           var node = doc.importNode(new DOMParser().parseFromString(built.xml, "application/xml").documentElement, true);
           if (old) { old.parentNode.insertBefore(node, old); old.parentNode.removeChild(old); replaced = true; }
           else tree.appendChild(node);
@@ -260,8 +349,10 @@
       }).then(function (res) {
         if (res === null) { ST.toast("Nothing was changed."); return; }
         if (missing) { ST.toast(R.missText(), true); return; }
+        if (noPicture) { ST.toast("Choose a picture, or select one on the slide.", true); return; }
         if (!res || !res.count) { ST.toast("Couldn't place the element.", true); return; }
-        ST.toast((replaced ? "Replaced the shape with a " : "Placed a ") + kindName.toLowerCase() + ". Edit its text on the slide.");
+        ST.toast(S.elKind === "fade" ? (S._img ? "Placed an image fade. Use PowerPoint's Crop to adjust the picture." : "Added a fade and headline over the picture. Use PowerPoint's Crop to adjust it.")
+          : (replaced ? "Replaced the shape with a " : "Placed a ") + kindName.toLowerCase() + ". Edit its text on the slide.");
         ST.refreshSelection();
       }, function (err) { ST.toast("Couldn't change the slide. " + (ST.errorText ? ST.errorText(err) : ""), true); });
     }
@@ -288,7 +379,20 @@
       '<div class="row">' + field("elStFootB", "Footer figure", "e.g. 120 units") + field("elStFootN", "Footer note", "e.g. (15%)") + "</div></div>",
     pointer: '<div class="el-fields" data-kind="pointer">' + field("elPtTitle", "Title", "e.g. Key insight") + field("elPtBullets", "Bullets, one per line", "First point\nSecond point", true) +
       '<div class="row">' + field("elPtLabel", "Footer label", "e.g. Action needed:") + field("elPtFoot", "Footer text", "e.g. Next step") + "</div></div>",
-    bignum: '<div class="el-fields" data-kind="bignum">' + field("elBnNum", "Number", "e.g. 75%") + field("elBnLabel", "Label", "What it measures") + field("elBnNote", "Note", "Optional") + "</div>"
+    bignum: '<div class="el-fields" data-kind="bignum">' + field("elBnNum", "Number", "e.g. 75%") + field("elBnLabel", "Label", "What it measures") + field("elBnNote", "Note", "Optional") + "</div>",
+    fade: '<div class="el-fields" data-kind="fade">' +
+      '<div class="field"><span class="label-row">Picture' + ST.info("Choose a picture here, or leave it empty and select a picture on the slide: the fade and headline go over it.", "About the picture") + '</span>' +
+      '<div class="pic-drop el-drop" id="elDrop" tabindex="0" role="button" aria-label="Paste or drop a picture for the image fade"><b>Click here and press Ctrl+V</b><span>or drop a picture, or <a href="#" id="elChoose">choose a file</a></span></div>' +
+      '<input type="file" id="elFile" accept="image/*" hidden><div class="help" id="elPicInfo"></div></div>' +
+      field("elFdTitle", "Headline", "Your headline here", true) +
+      '<div class="field el-fadedir"><span class="label-row">Fade from' + ST.info("The side or corner where the colour is solid. A corner fades straight across to the opposite corner, whatever the picture's shape. Or type any angle: 0 is the top, 90 the right, turning clockwise.", "About fade from") + '</span>' +
+      '<div class="el-compass" id="elFdDir" role="group" aria-label="Fade from">' + ["topleft", "top", "topright", "left", "", "right", "bottomleft", "bottom", "bottomright"].map(function (k) {
+        return k ? '<button data-v="' + k + '" aria-label="' + COMPASS_NAMES[k] + '" title="' + COMPASS_NAMES[k] + '" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true" style="transform:rotate(' + (COMPASS[k] + 180) + 'deg)"><path d="M8 3v10M4 9l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' : "<span></span>";
+      }).join("") + '</div>' +
+      '<label class="field el-angle"><span class="label-row">Angle (°)</span><input type="text" id="elFdAng" inputmode="numeric"></label><div class="help" id="elFdAngHelp"></div></div>' +
+      '<div class="row"><label class="field"><span class="label-row">Solid until (%)' + ST.info("How far the colour stays solid before it starts to fade, from the side you picked.", "About solid until") + '</span><input type="text" id="elFdFrom" inputmode="numeric"></label>' +
+      '<label class="field"><span class="label-row">Clear by (%)' + ST.info("Where the colour has faded to clear, so the picture shows fully from here.", "About clear by") + '</span><input type="text" id="elFdTo" inputmode="numeric"></label></div>' +
+      '<div class="field">Headline colour' + seg("elFdText", [["auto", "Auto", "Dark on a light colour, white on a dark one"], ["dark", "Dark"], ["light", "White"]]) + '</div></div>'
   };
   var MARKUP =
     '<div class="el-kinds" id="elKinds"></div>' +
@@ -297,7 +401,7 @@
     '<div class="field"><span class="label-row">Colour' + ST.info("<b>Theme</b> colours follow the theme. <b>Template</b> colours are the extra colours your template defines, and <b>Yours</b> are the colours saved in Colours. Headers use a darker shade of the colour you pick and lighter bands use tints of it.", "About colour") + '</span>' +
       '<div class="seg col-tabs el-col-tabs" id="elColTabs"><button data-v="theme">Theme</button><button data-v="template">Template</button><button data-v="mine">Yours</button></div>' +
       '<div class="el-colors" id="elColors"></div><div class="help" id="elColNote"></div></div>' +
-    FIELDS.stat + FIELDS.pointer + FIELDS.bignum +
+    FIELDS.stat + FIELDS.pointer + FIELDS.bignum + FIELDS.fade +
     '<div class="group-label">Size and place</div>' +
     seg("elPlace", [["selection", "Replace shape", "Draw a shape, select it, and the element takes its size and place"], ["size", "Type a size", "A width in g, col or points, at the grid area's top left"]]) +
     '<div class="row el-size"><label class="field"><span class="label-row">Width' + ST.info("Points or formulas with the grid names: <code>3col</code>, <code>2col+gap</code>, <code>8g</code> or <code>240</code>.", "About width") + '</span><input type="text" id="elW" placeholder="e.g. 3col"></label>' +
@@ -310,6 +414,7 @@
     var c = hex || "#4472C4", g = "#E9E9EC", t = "#9a9aa2";
     if (kind === "stat") return '<svg viewBox="0 0 60 72"><rect x="8" y="4" width="44" height="64" fill="#fff" stroke="' + c + '" stroke-width="1.6"/><rect x="8" y="4" width="44" height="16" fill="' + c + '"/><rect x="12" y="9" width="16" height="3" fill="#fff"/><rect x="38" y="9" width="10" height="3" fill="#fff"/><path d="M43 17l2-3 2 3z" fill="#fff"/><rect x="8" y="20" width="44" height="10" fill="' + c + '" fill-opacity="0.28"/><rect x="12" y="24" width="22" height="2" fill="' + t + '"/><rect x="8" y="30" width="44" height="1.6" fill="' + c + '"/><rect x="12" y="35" width="3" height="3" fill="' + c + '"/><rect x="18" y="35.5" width="26" height="2" fill="' + t + '"/><rect x="12" y="42" width="3" height="3" fill="' + c + '"/><rect x="18" y="42.5" width="20" height="2" fill="' + t + '"/><rect x="8" y="57" width="44" height="1.6" fill="' + c + '"/><rect x="12" y="61.5" width="14" height="2.4" fill="#555"/></svg>';
     if (kind === "pointer") return '<svg viewBox="0 0 60 72"><rect x="8" y="4" width="44" height="18" fill="' + c + '"/><rect x="8" y="4" width="44" height="18" fill="#000" fill-opacity="0.25"/><rect x="12" y="10" width="24" height="4" fill="#fff"/><rect x="8" y="22" width="44" height="30" fill="' + c + '"/><path d="M13 22h7l-3.5 4z" fill="' + c + '"/><path d="M13 22h7l-3.5 4z" fill="#000" fill-opacity="0.25"/><rect x="12" y="29" width="3" height="3" fill="#fff"/><rect x="18" y="29.5" width="24" height="2" fill="#fff"/><rect x="12" y="36" width="3" height="3" fill="#fff"/><rect x="18" y="36.5" width="18" height="2" fill="#fff"/><rect x="12" y="43" width="3" height="3" fill="#fff"/><rect x="18" y="43.5" width="22" height="2" fill="#fff"/><rect x="8" y="52" width="44" height="16" fill="' + c + '" fill-opacity="0.45"/><path d="M13 52h7l-3.5 4z" fill="' + c + '"/><rect x="12" y="58" width="12" height="1.8" fill="#555"/><rect x="12" y="62" width="22" height="3" fill="#222"/></svg>';
+    if (kind === "fade") return '<svg viewBox="0 0 60 72"><defs><linearGradient id="elFadeIco" x1="0" y1="0" x2="0" y2="1"><stop offset="0.2" stop-color="' + c + '"/><stop offset="0.7" stop-color="' + c + '" stop-opacity="0"/></linearGradient></defs><rect x="8" y="4" width="44" height="64" fill="#9aa7b4"/><path d="M8 68 L24 44 L34 54 L44 40 L52 50 V68 Z" fill="#6f7d8c"/><circle cx="40" cy="30" r="5" fill="#c9d2db"/><rect x="8" y="4" width="44" height="64" fill="url(#elFadeIco)"/><rect x="13" y="10" width="26" height="4" fill="#1B2430"/><rect x="13" y="17" width="20" height="4" fill="#1B2430"/></svg>';
     return '<svg viewBox="0 0 60 72"><rect x="10" y="16" width="3" height="40" fill="' + c + '"/><text x="18" y="38" font-family="Segoe UI, Arial, sans-serif" font-weight="700" font-size="20" fill="' + c + '">75%</text><rect x="18" y="44" width="26" height="3" fill="#333"/><rect x="18" y="50" width="32" height="2" fill="' + t + '"/></svg>';
   }
   function renderKinds() {
@@ -334,7 +439,7 @@
   function colourLists() {
     var C = ST._colours || {}, tpl = C.template ? C.template() : [], mine = C.get ? C.get() : [];
     return {
-      theme: COLORS.map(function (c) { return { v: c[0], name: c[1], hex: themeHex[c[0]] }; }),
+      theme: COLORS.map(function (c) { return { v: c[0], name: c[1], hex: c[0].charAt(0) === "#" ? c[0] : themeHex[c[0]] }; }),
       template: tpl.filter(function (c) { return c && c.hex && c.hex !== "#FFFFFF"; }).map(function (c) { return { v: c.hex, name: c.name || c.hex, hex: c.hex }; }),
       mine: mine.filter(function (c) { return c && c.hex; }).map(function (c) { return { v: c.hex, name: c.name || c.hex, hex: c.hex }; })
     };
@@ -370,10 +475,27 @@
     help.textContent = r.bad ? r.bad : "Width " + ST.nice(r.box.w / PT) + " in (" + ST.gText(r.box.w / PT) + ")" + (r.box.h ? ", height " + ST.nice(r.box.h / PT) + " in" : ", height fits the text") + ", at the grid area's top left.";
     help.classList.toggle("bad", !!r.bad);
   }
-  function render() { renderKinds(); renderColors(); renderPlace(); $("elStArrow").checked = ST.state.elStArrow !== false; }
+  function renderFade() {
+    Array.prototype.forEach.call($("elFdText").children, function (b) { b.classList.toggle("on", b.getAttribute("data-v") === ST.state.elFdText); });
+    var fa = fadeAngle(ST.state), typed = ST.state.elFdDir === "angle", bad = typed && angleOf(ST.state.elFdAng) === null;
+    Array.prototype.forEach.call($("elFdDir").querySelectorAll("button"), function (b) {
+      var hit = b.getAttribute("data-v") === fa.point && !bad;
+      b.classList.toggle("on", hit && !typed); b.classList.toggle("near", hit && typed); b.setAttribute("aria-pressed", hit && !typed ? "true" : "false");
+    });
+    var ang = $("elFdAng"); if (document.activeElement !== ang) ang.value = typed ? ST.state.elFdAng : String(fa.deg);
+    var h = $("elFdAngHelp");
+    h.textContent = bad ? "Angle must be a number of degrees, such as 45." : typed ? "A true " + fa.deg + "° angle. The headline goes near the " + COMPASS_NAMES[fa.point].toLowerCase() + "." : fa.scaled ? "Corner to corner, solid at the " + COMPASS_NAMES[fa.point].toLowerCase() + "." : "Solid at the " + COMPASS_NAMES[fa.point].toLowerCase() + ".";
+    h.classList.toggle("bad", bad); ang.classList.toggle("bad", bad);
+    $("elPicInfo").textContent = fadeFile ? "Picture: " + (fadeFile.name || "pasted picture") + ", " + Math.max(1, Math.round(fadeFile.size / 1024)) + " KB. Placed at full resolution." : "No picture chosen. The selected picture on the slide is used.";
+  }
+  function setFadeFile(file) {
+    if (!file || !/^image\//.test(file.type || "")) { ST.toast("That isn't a picture. Choose a PNG, JPEG, GIF or BMP.", true); return; }
+    fadeFile = file; renderFade();
+  }
+  function render() { renderKinds(); renderColors(); renderPlace(); renderFade(); $("elStArrow").checked = ST.state.elStArrow !== false; }
   function build(body) {
     body.appendChild(ST.html(MARKUP));
-    ["elStTitle", "elStValue", "elStSub", "elStBullets", "elStFootB", "elStFootN", "elPtTitle", "elPtBullets", "elPtLabel", "elPtFoot", "elBnNum", "elBnLabel", "elBnNote", "elW", "elH"].forEach(function (k) {
+    ["elStTitle", "elStValue", "elStSub", "elStBullets", "elStFootB", "elStFootN", "elPtTitle", "elPtBullets", "elPtLabel", "elPtFoot", "elBnNum", "elBnLabel", "elBnNote", "elFdTitle", "elFdFrom", "elFdTo", "elW", "elH"].forEach(function (k) {
       ST.bindField($(k), k, k === "elW" || k === "elH" ? { onInput: renderPlace } : null);
     });
     $("elStArrow").addEventListener("change", function () { ST.state.elStArrow = $("elStArrow").checked; ST.save(); });
@@ -383,6 +505,26 @@
     Array.prototype.forEach.call($("elColTabs").children, function (b) {
       b.addEventListener("click", function (ev) { ev.preventDefault(); ST.state.elColTab = b.getAttribute("data-v"); ST.save(); renderColors(); });
     });
+    Array.prototype.forEach.call($("elFdText").children, function (b) {
+      b.addEventListener("click", function (ev) { ev.preventDefault(); ST.state.elFdText = b.getAttribute("data-v"); ST.save(); renderFade(); });
+    });
+    Array.prototype.forEach.call($("elFdDir").querySelectorAll("button"), function (b) {
+      b.addEventListener("click", function (ev) { ev.preventDefault(); var k = b.getAttribute("data-v"); ST.state.elFdDir = k; ST.state.elFdAng = String(COMPASS[k]); ST.save(); renderFade(); });
+    });
+    $("elFdAng").addEventListener("input", function () { ST.state.elFdAng = $("elFdAng").value; ST.state.elFdDir = "angle"; ST.save(); renderFade(); });
+    var drop = $("elDrop"), input = $("elFile");
+    drop.addEventListener("paste", function (ev) {
+      var items = (ev.clipboardData && ev.clipboardData.items) || [], file = null;
+      for (var i = 0; i < items.length && !file; i++) if (items[i].kind === "file" && /^image\//.test(items[i].type)) file = items[i].getAsFile();
+      ev.preventDefault();
+      if (file) setFadeFile(file); else ST.toast("The clipboard has no picture. Copy a picture, then press Ctrl+V here.", true);
+    });
+    drop.addEventListener("click", function (ev) { if (ev.target.id !== "elChoose") drop.focus(); });
+    drop.addEventListener("dragover", function (ev) { ev.preventDefault(); drop.classList.add("over"); });
+    drop.addEventListener("dragleave", function () { drop.classList.remove("over"); });
+    drop.addEventListener("drop", function (ev) { ev.preventDefault(); drop.classList.remove("over"); var fl = ev.dataTransfer && ev.dataTransfer.files; if (fl && fl[0]) setFadeFile(fl[0]); });
+    $("elChoose").addEventListener("click", function (ev) { ev.preventDefault(); input.click(); });
+    input.addEventListener("change", function () { if (input.files[0]) setFadeFile(input.files[0]); input.value = ""; });
     $("elPlaceBtn").addEventListener("click", function () { place(null); });
     render();
     ST.on("reset", render);
@@ -399,9 +541,9 @@
     levels: [1],
     defaultLevel: 1,
     defaults: defaults,
-    tip: { what: "Drops in prebuilt design elements in your theme colours: stat cards, pointer cards and big numbers.", steps: ["Pick an element and fill in its text.", "Draw a shape where it should go and select it, or type a width.", "Click Place element, then edit the text on the slide."] },
+    tip: { what: "Drops in prebuilt design elements in your theme colours: stat cards, pointer cards, big numbers and image fades.", steps: ["Pick an element and fill in its text.", "Draw a shape where it should go and select it, or type a width.", "Click Place element, then edit the text on the slide."] },
     build: build
   });
 
-  ST._elements = { elementXml: elementXml, arrowFor: arrowFor, bullets: bullets, readTheme: readTheme, targetBox: targetBox, place: place, KINDS: KINDS };
+  ST._elements = { fadeFill: fadeFill, fadeAngle: fadeAngle, titleDark: titleDark, setFadeFile: setFadeFile, elementXml: elementXml, arrowFor: arrowFor, bullets: bullets, readTheme: readTheme, targetBox: targetBox, place: place, KINDS: KINDS };
 })();

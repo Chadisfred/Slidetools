@@ -147,13 +147,13 @@
     return ST.formulaProblem(toPtText(text), vars).replace("needs a selected shape", "needs selected text");
   };
   // A length in inches as steps of g, as a decimal: "6g", "2.5g" or "3.375g" when it lands on
-  // whole, half, quarter or eighth steps (within a quarter point), otherwise "about 3.33g".
+  // whole, half, quarter or eighth steps (within a quarter point), otherwise "≈3.33g".
   ST.gText = function (inches) {
     var g = ST.grid && ST.grid.spacing;
     if (!(g > 0) || !isFinite(inches)) return "";
     var n = inches / g, e = Math.round(n * 8);
     if (Math.abs(inches - e * g / 8) * 72 <= 0.25) return String(e / 8) + "g";
-    return "about " + (Math.round(n * 100) / 100) + "g";
+    return "\u2248" + (Math.round(n * 100) / 100) + "g";
   };
   ST.num = function (text) {
     var v = ST.evaluate(text, null, null);

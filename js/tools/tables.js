@@ -986,7 +986,7 @@
     for (var i = 0; i < current[D.count]; i++) (function (i) {
       var v = list[i], b = document.createElement("button");
       b.className = "mini-chip colw-chip" + (D.pick[i] ? " on" : "");
-      b.innerHTML = "<b>" + D.name(i) + "</b> " + (v > 0 ? inG(v).replace(/^about /, "~") : "");
+      b.innerHTML = "<b>" + D.name(i) + "</b> " + (v > 0 ? inG(v) : "");
       b.title = D.Word + " " + D.name(i) + (v > 0 ? ": " + ST.nice(v / PT) + " in (" + inG(v) + ")" : "") + ". Click to choose it.";
       b.setAttribute("aria-pressed", String(!!D.pick[i]));
       b.addEventListener("click", function () { if (D.pick[i]) delete D.pick[i]; else D.pick[i] = true; renderDim(D); });

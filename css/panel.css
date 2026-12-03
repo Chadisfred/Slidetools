@@ -734,3 +734,12 @@ input[type=text]:disabled { opacity: 0.6; }
 .el-col-tabs { margin-bottom: 8px; }
 .el-col-tabs[hidden] { display: none; }
 #elColNote { margin-top: 6px; }
+
+/* Image fade: compass of sides and corners, with an angle box */
+.el-fadedir .el-compass { display: grid; grid-template-columns: repeat(3, 36px); grid-template-rows: repeat(3, 36px); gap: 4px; background: var(--page); border-radius: 10px; padding: 4px; width: max-content; margin-top: 4px; }
+.el-compass button { display: grid; place-items: center; border: 0; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; padding: 0; }
+.el-compass button svg { width: 16px; height: 16px; }
+.el-compass button:hover { background: var(--hover); color: var(--text); }
+.el-compass button.on { background: var(--card); color: var(--accent); box-shadow: 0 1px 3px var(--shadow); }
+.el-compass button.near { color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); opacity: .7; }
+.el-fadedir .el-angle { margin-top: 8px; max-width: 132px; }

@@ -17,7 +17,7 @@
   function setPill() {
     var pill = $("selPill"), ruler = $("ruler"), sel = ST.selection, text, html;
     var g = 0; try { g = ST.calculate().spacing || 0; } catch (e) { g = 0; }
-    var gx = function (inches) { return g > 0 ? ST.gText(inches).replace(/^about /, "\u2248") : ""; };
+    var gx = function (inches) { return g > 0 ? ST.gText(inches) : ""; };
     if (!ST.inOffice) { text = "Preview mode"; html = '<span class="ruler-note">Preview mode. Open the panel in PowerPoint to measure shapes.</span>'; }
     else if (!sel.count) { text = "Nothing selected"; html = '<span class="ruler-note">Select a shape to measure it</span>'; }
     else if (sel.count === 1) {
