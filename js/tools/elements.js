@@ -19,7 +19,7 @@
     elStBullets: "First point about the result\nSecond point", elStFootB: "120 units", elStFootN: "(15%)",
     elPtTitle: "Key insight", elPtBullets: "First point\nSecond point\nThird point", elPtLabel: "Action needed:", elPtFoot: "Next step",
     elBnNum: "75%", elBnLabel: "What the number measures", elBnNote: "A short note about where it comes from",
-    elFdTitle: "Your headline here", elFdDir: "top", elFdFrom: "25", elFdTo: "70", elFdText: "auto"
+    elFdTitle: "Your headline here", elFdDir: "top", elFdAng: "0", elFdFrom: "25", elFdTo: "70", elFdText: "auto"
   };
   ST.addDefaults(defaults);
 
@@ -180,10 +180,27 @@
   // Image fade: the picture, a shape over it in the colour going from solid to clear, and a headline
   // in the solid part. S._pic is { xml } for a picture already on the slide, or { rId, crop, iw, ih }
   // for a new one. S._dark says whether the headline is dark (on a light colour) or white.
-  var FADE_ANGLE = { top: 5400000, bottom: 16200000, left: 0, right: 10800000 };
-  function fadeFill(slot, from, to, dir) {
+  // The solid side as an angle clockwise from the top. Corners run corner to corner on any shape.
+  var COMPASS = { top: 0, topright: 45, right: 90, bottomright: 135, bottom: 180, bottomleft: 225, left: 270, topleft: 315 };
+  var COMPASS_NAMES = { top: "Top", topright: "Top right", right: "Right", bottomright: "Bottom right", bottom: "Bottom", bottomleft: "Bottom left", left: "Left", topleft: "Top left" };
+  function angleOf(text) {
+    var v = ST.evaluate(String(text === undefined || text === null ? "" : text).replace(/°/g, ""), {}, null);
+    return v === null || !isFinite(v) ? null : ((Math.round(v) % 360) + 360) % 360;
+  }
+  function nearestPoint(deg) {
+    var k = Math.round(deg / 45) % 8;
+    return Object.keys(COMPASS).filter(function (key) { return COMPASS[key] === k * 45; })[0];
+  }
+  // { deg, scaled, point }: deg is the solid side, point the nearest compass key.
+  function fadeAngle(S) {
+    if (S.elFdDir === "angle") { var a = angleOf(S.elFdAng); a = a === null ? 0 : a; return { deg: a, scaled: false, point: nearestPoint(a) }; }
+    var key = COMPASS[S.elFdDir] !== undefined ? S.elFdDir : "top";
+    return { deg: COMPASS[key], scaled: COMPASS[key] % 90 !== 0, point: key };
+  }
+  function fadeFill(slot, from, to, deg, scaled) {
     var stop = function (pos, a) { return '<a:gs pos="' + Math.round(pos * 1000) + '">' + clr(slot, null, null, a) + "</a:gs>"; };
-    return '<a:gradFill rotWithShape="1"><a:gsLst>' + stop(0, 100000) + stop(from, 100000) + stop(to, 0) + stop(100, 0) + '</a:gsLst><a:lin ang="' + FADE_ANGLE[dir] + '" scaled="0"/></a:gradFill>';
+    var ang = ((deg + 90) % 360) * 60000;
+    return '<a:gradFill rotWithShape="1"><a:gsLst>' + stop(0, 100000) + stop(from, 100000) + stop(to, 0) + stop(100, 0) + '</a:gsLst><a:lin ang="' + ang + '" scaled="' + (scaled ? 1 : 0) + '"/></a:gradFill>';
   }
   function picXml(id, b, pic) {
     var c = pic.crop || {}, r = function (k) { var v = Math.round((c[k] || 0) * 100000); return v ? " " + k + '="' + v + '"' : ""; };
@@ -193,18 +210,23 @@
   }
   function fadeImage(S, b, slot, ids) {
     var pic = S._pic || {}, W = b.w, H = b.h || (pic.iw ? W * pic.ih / pic.iw : W * 0.75), box = { x: b.x, y: b.y, w: W, h: H };
-    var dir = FADE_ANGLE[S.elFdDir] !== undefined ? S.elFdDir : "top", from = +S.elFdFrom, to = +S.elFdTo;
+    var fa = fadeAngle(S), dir = fa.point, from = +S.elFdFrom, to = +S.elFdTo;
     var k = scaleFor(Math.min(W, H * 1.4)), pad = Math.round(16 * k), tSz = 30 * k, kids = [];
     kids.push(pic.xml || picXml(ids.next++, box, pic));
-    kids.push(sp(ids.next++, "Fade", box, { fillXml: fadeFill(slot, from, to, dir) }));
+    kids.push(sp(ids.next++, "Fade", box, { fillXml: fadeFill(slot, from, to, fa.deg, fa.scaled) }));
     // The headline sits in the solid part of the fade
-    var tb = dir === "top" ? { x: b.x, y: b.y, w: W, h: Math.max(H * to / 100, tSz * 3) }
+    var cw = Math.max(W * 0.6, Math.min(W, tSz * 6)), ch = Math.min(H, Math.max(H * to / 100, tSz * 3));
+    var tb = dir === "topleft" ? { x: b.x, y: b.y, w: cw, h: ch }
+           : dir === "topright" ? { x: b.x + W - cw, y: b.y, w: cw, h: ch }
+           : dir === "bottomleft" ? { x: b.x, y: b.y + H - ch, w: cw, h: ch }
+           : dir === "bottomright" ? { x: b.x + W - cw, y: b.y + H - ch, w: cw, h: ch }
+           : dir === "top" ? { x: b.x, y: b.y, w: W, h: Math.max(H * to / 100, tSz * 3) }
            : dir === "bottom" ? { x: b.x, y: b.y + H - Math.max(H * to / 100, tSz * 3), w: W, h: Math.max(H * to / 100, tSz * 3) }
            : dir === "left" ? { x: b.x, y: b.y, w: Math.max(W * to / 100, W * 0.45), h: H }
            : { x: b.x + W - Math.max(W * to / 100, W * 0.45), y: b.y, w: Math.max(W * to / 100, W * 0.45), h: H };
     var colour = S._dark === false ? '<a:srgbClr val="FFFFFF"/>' : clr("tx1");
-    var lines = String(S.elFdTitle || "").split(/\r?\n/).map(function (t) { return para([{ t: t, b: true, sz: tSz, c: colour, mj: true }]); });
-    kids.push(sp(ids.next++, "Headline", tb, { text: txBody(lines, { l: pad, t: pad, r: pad, b: pad }, dir === "bottom" ? "b" : "t") }));
+    var lines = String(S.elFdTitle || "").split(/\r?\n/).map(function (t) { return para([{ t: t, b: true, sz: tSz, c: colour, mj: true }], /right$/.test(dir) && dir !== "right" ? { align: "r" } : {}); });
+    kids.push(sp(ids.next++, "Headline", tb, { text: txBody(lines, { l: pad, t: pad, r: pad, b: pad }, /^bottom/.test(dir) ? "b" : "t") }));
     return { name: "Image fade", kids: kids, h: H };
   }
   var BUILDERS = { stat: statCard, pointer: pointerCard, bignum: bigNumber, fade: fadeImage };
@@ -268,6 +290,7 @@
       var f1 = +S.elFdFrom, f2 = +S.elFdTo;
       if (!(f1 >= 0 && f1 <= 100 && f2 >= 0 && f2 <= 100)) { ST.toast("Solid until and Clear by are percentages from 0 to 100.", true); return; }
       if (!(f2 > f1)) { ST.toast("Clear by must be more than Solid until.", true); return; }
+      if (S.elFdDir === "angle" && angleOf(S.elFdAng) === null) { ST.toast("Angle must be a number of degrees, such as 45.", true); return; }
       if (!fadeFile && !S._img && t.box) { ST.toast("Choose a picture first. Type a size places a new picture.", true); return; }
       if (fadeFile && !S._img) {
         var file = fadeFile;
@@ -362,7 +385,11 @@
       '<div class="pic-drop el-drop" id="elDrop" tabindex="0" role="button" aria-label="Paste or drop a picture for the image fade"><b>Click here and press Ctrl+V</b><span>or drop a picture, or <a href="#" id="elChoose">choose a file</a></span></div>' +
       '<input type="file" id="elFile" accept="image/*" hidden><div class="help" id="elPicInfo"></div></div>' +
       field("elFdTitle", "Headline", "Your headline here", true) +
-      '<div class="field">Fade from' + seg("elFdDir", [["top", "Top"], ["bottom", "Bottom"], ["left", "Left"], ["right", "Right"]]) + '</div>' +
+      '<div class="field el-fadedir"><span class="label-row">Fade from' + ST.info("The side or corner where the colour is solid. A corner fades straight across to the opposite corner, whatever the picture's shape. Or type any angle: 0 is the top, 90 the right, turning clockwise.", "About fade from") + '</span>' +
+      '<div class="el-compass" id="elFdDir" role="group" aria-label="Fade from">' + ["topleft", "top", "topright", "left", "", "right", "bottomleft", "bottom", "bottomright"].map(function (k) {
+        return k ? '<button data-v="' + k + '" aria-label="' + COMPASS_NAMES[k] + '" title="' + COMPASS_NAMES[k] + '" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true" style="transform:rotate(' + (COMPASS[k] + 180) + 'deg)"><path d="M8 3v10M4 9l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' : "<span></span>";
+      }).join("") + '</div>' +
+      '<label class="field el-angle"><span class="label-row">Angle (°)</span><input type="text" id="elFdAng" inputmode="numeric"></label><div class="help" id="elFdAngHelp"></div></div>' +
       '<div class="row"><label class="field"><span class="label-row">Solid until (%)' + ST.info("How far the colour stays solid before it starts to fade, from the side you picked.", "About solid until") + '</span><input type="text" id="elFdFrom" inputmode="numeric"></label>' +
       '<label class="field"><span class="label-row">Clear by (%)' + ST.info("Where the colour has faded to clear, so the picture shows fully from here.", "About clear by") + '</span><input type="text" id="elFdTo" inputmode="numeric"></label></div>' +
       '<div class="field">Headline colour' + seg("elFdText", [["auto", "Auto", "Dark on a light colour, white on a dark one"], ["dark", "Dark"], ["light", "White"]]) + '</div></div>'
@@ -449,9 +476,16 @@
     help.classList.toggle("bad", !!r.bad);
   }
   function renderFade() {
-    [["elFdDir", "elFdDir"], ["elFdText", "elFdText"]].forEach(function (p) {
-      Array.prototype.forEach.call($(p[0]).children, function (b) { b.classList.toggle("on", b.getAttribute("data-v") === ST.state[p[1]]); });
+    Array.prototype.forEach.call($("elFdText").children, function (b) { b.classList.toggle("on", b.getAttribute("data-v") === ST.state.elFdText); });
+    var fa = fadeAngle(ST.state), typed = ST.state.elFdDir === "angle", bad = typed && angleOf(ST.state.elFdAng) === null;
+    Array.prototype.forEach.call($("elFdDir").querySelectorAll("button"), function (b) {
+      var hit = b.getAttribute("data-v") === fa.point && !bad;
+      b.classList.toggle("on", hit && !typed); b.classList.toggle("near", hit && typed); b.setAttribute("aria-pressed", hit && !typed ? "true" : "false");
     });
+    var ang = $("elFdAng"); if (document.activeElement !== ang) ang.value = typed ? ST.state.elFdAng : String(fa.deg);
+    var h = $("elFdAngHelp");
+    h.textContent = bad ? "Angle must be a number of degrees, such as 45." : typed ? "A true " + fa.deg + "° angle. The headline goes near the " + COMPASS_NAMES[fa.point].toLowerCase() + "." : fa.scaled ? "Corner to corner, solid at the " + COMPASS_NAMES[fa.point].toLowerCase() + "." : "Solid at the " + COMPASS_NAMES[fa.point].toLowerCase() + ".";
+    h.classList.toggle("bad", bad); ang.classList.toggle("bad", bad);
     $("elPicInfo").textContent = fadeFile ? "Picture: " + (fadeFile.name || "pasted picture") + ", " + Math.max(1, Math.round(fadeFile.size / 1024)) + " KB. Placed at full resolution." : "No picture chosen. The selected picture on the slide is used.";
   }
   function setFadeFile(file) {
@@ -471,11 +505,13 @@
     Array.prototype.forEach.call($("elColTabs").children, function (b) {
       b.addEventListener("click", function (ev) { ev.preventDefault(); ST.state.elColTab = b.getAttribute("data-v"); ST.save(); renderColors(); });
     });
-    [["elFdDir", "elFdDir"], ["elFdText", "elFdText"]].forEach(function (p) {
-      Array.prototype.forEach.call($(p[0]).children, function (b) {
-        b.addEventListener("click", function (ev) { ev.preventDefault(); ST.state[p[1]] = b.getAttribute("data-v"); ST.save(); renderFade(); });
-      });
+    Array.prototype.forEach.call($("elFdText").children, function (b) {
+      b.addEventListener("click", function (ev) { ev.preventDefault(); ST.state.elFdText = b.getAttribute("data-v"); ST.save(); renderFade(); });
     });
+    Array.prototype.forEach.call($("elFdDir").querySelectorAll("button"), function (b) {
+      b.addEventListener("click", function (ev) { ev.preventDefault(); var k = b.getAttribute("data-v"); ST.state.elFdDir = k; ST.state.elFdAng = String(COMPASS[k]); ST.save(); renderFade(); });
+    });
+    $("elFdAng").addEventListener("input", function () { ST.state.elFdAng = $("elFdAng").value; ST.state.elFdDir = "angle"; ST.save(); renderFade(); });
     var drop = $("elDrop"), input = $("elFile");
     drop.addEventListener("paste", function (ev) {
       var items = (ev.clipboardData && ev.clipboardData.items) || [], file = null;
@@ -509,5 +545,5 @@
     build: build
   });
 
-  ST._elements = { fadeFill: fadeFill, titleDark: titleDark, setFadeFile: setFadeFile, elementXml: elementXml, arrowFor: arrowFor, bullets: bullets, readTheme: readTheme, targetBox: targetBox, place: place, KINDS: KINDS };
+  ST._elements = { fadeFill: fadeFill, fadeAngle: fadeAngle, titleDark: titleDark, setFadeFile: setFadeFile, elementXml: elementXml, arrowFor: arrowFor, bullets: bullets, readTheme: readTheme, targetBox: targetBox, place: place, KINDS: KINDS };
 })();

@@ -6,7 +6,7 @@ All notable changes to Slide Tools are listed here, newest first. Version number
 
 ### Added
 
-1. Image fade in Elements: a picture with a colour fading over it, from solid to clear, and a headline in the solid part. Choose, drop or paste a picture, or use one selected on the slide. Set the side the fade starts from, where it stays solid and where it is clear, and whether the headline is dark, white or picked from the colour.
+1. Image fade in Elements: a picture with a colour fading over it, from solid to clear, and a headline in the solid part. Choose, drop or paste a picture, or use one selected on the slide. Pick the side or corner the fade starts from on a compass, or type any angle, where it stays solid and where it is clear, and whether the headline is dark, white or picked from the colour.
 2. White and Light 2 in the Theme tab of the Elements colour picker, for light fades.
 
 ## [4.1.0] 2026-12-02
