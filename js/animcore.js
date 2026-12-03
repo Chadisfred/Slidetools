@@ -354,20 +354,26 @@
   }
 
   // ---------- Remove ----------
-  // Removes effects that only target these shapes, then empty steps, click groups and the
-  // timing itself when nothing else is left. Returns how many effects were removed.
-  function removeFor(doc, spids) {
-    spids = spids.map(String);
-    var gone = 0;
-    effectNodes(doc).forEach(function (p) {
-      var on = spidsIn(p);
-      if (on.length && on.every(function (s) { return spids.indexOf(s) >= 0; })) { p.parentNode.removeChild(p); gone++; }
-    });
+  function dropEmptySteps(doc) {
     var list = mainSeqList(doc, false);
     if (list) clickGroups(list).forEach(function (g) {
       stepsOf(g).forEach(function (s) { if (!kidsP(stepList(s), "par").length) s.parentNode.removeChild(s); });
       if (!stepsOf(g).length) list.removeChild(g);
     });
+  }
+  // Removes effects that only target these shapes, then empty steps, click groups and the
+  // timing itself when nothing else is left. kinds (optional) limits it to those classes,
+  // such as ["entr"], so an entrance replaces an entrance and leaves emphasis and exit alone.
+  // Returns how many effects were removed.
+  function removeFor(doc, spids, kinds) {
+    spids = spids.map(String);
+    var gone = 0;
+    effectNodes(doc).forEach(function (p) {
+      var on = spidsIn(p);
+      if (kinds && kinds.indexOf(kidP(p, "cTn").getAttribute("presetClass")) < 0) return;
+      if (on.length && on.every(function (s) { return spids.indexOf(s) >= 0; })) { p.parentNode.removeChild(p); gone++; }
+    });
+    dropEmptySteps(doc);
     var t = timingOf(doc);
     if (t) {
       var bld = kidP(t, "bldLst"), still = {};
@@ -381,16 +387,37 @@
 
   // ---------- Add ----------
   // jobs: [{ spid, rot0, hasText, start, delay }] in order, each with the same spec.
-  function addEffects(doc, spec, jobs) {
+  // replace: a shape's earlier effect of the same kind is swapped for the new one in its
+  // place in the sequence, so a new entrance still plays before the emphasis and exit.
+  function addEffects(doc, spec, jobs, replace) {
     var list = mainSeqList(doc, true);
     jobs.forEach(function (j) {
-      var grp = nextGrpId(doc, j.spid);
+      var old = replace ? ownEffects(doc, j.spid).filter(function (p) { return kidP(p, "cTn").getAttribute("presetClass") === spec.kind; }) : [];
+      var grp = old.length ? +kidP(old[0], "cTn").getAttribute("grpId") || 0 : nextGrpId(doc, j.spid);
       var e = buildEffect(doc, spec, { spid: j.spid, rot0: j.rot0, delay: j.delay, grpId: grp });
-      placeEffect(doc, list, e.node, j.start);
+      if (old.length) {
+        kidP(e.node, "cTn").setAttribute("nodeType", kidP(old[0], "cTn").getAttribute("nodeType"));
+        old[0].parentNode.replaceChild(e.node, old[0]);
+        old.slice(1).forEach(function (p) { p.parentNode.removeChild(p); });
+      } else placeEffect(doc, list, e.node, j.start);
       if (j.hasText) addBuild(doc, j.spid, grp);
     });
+    if (replace) dropEmptySteps(doc);
     renumber(doc);
     return jobs.length;
+  }
+
+  // One shape's own effects (not shared with other shapes) in play order.
+  function ownEffects(doc, spid) {
+    return effectNodes(doc).filter(function (p) { var on = spidsIn(p); return on.length && on.every(function (s) { return s === String(spid); }); });
+  }
+  // The classes of one shape's own effects in play order, such as ["entr", "emph", "exit"].
+  function kindsFor(doc, spid) { return ownEffects(doc, spid).map(function (p) { return kidP(p, "cTn").getAttribute("presetClass"); }); }
+  // The classes found in captured effect XML.
+  function kindsInXml(items) {
+    var out = [];
+    (items || []).forEach(function (it) { var m = /presetClass="(\w+)"/.exec(it.xml || ""); if (m && out.indexOf(m[1]) < 0) out.push(m[1]); });
+    return out;
   }
 
   // ---------- Capture ----------
@@ -473,6 +500,6 @@
   }
 
   ST.anim = { readEase: readEase, easeText: easeText, parseEase: parseEase, samples: samples, frames: frames, keyFrames: keyFrames, buildEffect: buildEffect,
-              addEffects: addEffects, removeFor: removeFor, capture: capture, addCaptured: addCaptured, slideSize: slideSize,
+              addEffects: addEffects, removeFor: removeFor, kindsFor: kindsFor, kindsInXml: kindsInXml, capture: capture, addCaptured: addCaptured, slideSize: slideSize,
               effectNodes: effectNodes, renumber: renumber, captureSet: captureSet, addSet: addSet, NS_P: NS_P, NS_A: NS_A };
 })();

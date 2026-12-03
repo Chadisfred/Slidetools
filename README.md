@@ -91,7 +91,7 @@ The circular arrow next to it repeats the last action on the current selection, 
 
 Share settings copies a settings code for your text styles, shape styles, table styles, colours and grid presets. Send it to someone, and they paste it under Import, then choose Merge (add new items and update ones with the same name) or Replace. The code is plain text you copy and paste yourself.
 
-Cropping pictures and making copies replace the slide with an edited copy. The first time, a message explains that slide comments may not carry over and Undo takes more than one step, with a Don't ask again box.
+Cropping pictures and making copies replace the slide with an edited copy. The first time, a message explains that slide comments may not carry over and Undo takes more than one step, with a Don't ask again box. The copy goes in before the original is removed, pictures go back exactly as they were, and if someone else changes the slide in the meantime, nothing is changed and a message asks you to try again.
 
 Detail levels:
 
@@ -227,7 +227,7 @@ The panel reads top to bottom like an inspector:
 | Level | Shows |
 | --- | --- |
 | Basic | Everything above |
-| More | Stagger, Order and Replace their animations in Timing, and Capture in Presets |
+| More | Stagger and Order in Timing, and Capture in Presets |
 
 Tips:
 
@@ -237,7 +237,7 @@ Tips:
 4. Emphasis can repeat: a number of times (1 to 99), until the next click, or until the end of the slide. This works for Pulse, Spin, Dim and the Attention effects such as Flash.
 5. Copy and paste. Select shapes and click Copy animations to keep their animations as a set, with their order, clicks, with and after, and delays. Select other shapes, on this slide or another, and click Paste animations: the first copied shape's animations go to the first selected shape, and so on, after their own animations. Repeat set adds the selected shapes' animations again, after themselves.
 4. Save keeps the settings as a preset in the presentation. Capture keeps the selected shape's own animations, exactly as they are, so you can reuse an animation from any deck you can use.
-5. Replace their animations, on by default, removes a shape's earlier animations first, so applying again doesn't stack effects.
+5. Replace the same kind, on by default, swaps a shape's earlier effect of the same kind for the new one, in its place in the order. Apply an entrance, then an emphasis, then an exit to build all three. Applying another entrance replaces only the entrance. Turn it off to add every effect.
 6. PowerPoint add-ins can't add animations directly, so the slide is swapped for an identical copy with the animation, in memory. The result is a normal PowerPoint animation that shows in the Animation Pane and can be retimed there.
 
 ### Elements

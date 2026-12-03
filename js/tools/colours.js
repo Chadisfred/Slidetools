@@ -82,7 +82,9 @@
     var stream = new Blob([bytes]).stream().pipeThrough(ds);
     return new Response(stream).arrayBuffer().then(function (buf) { return new Uint8Array(buf); });
   }
-  // Minimal ZIP reader: returns the text of entries whose names pass the filter.
+  // Minimal ZIP reader: returns the text of entries whose names pass the filter. When the
+  // filter returns "raw", the entry is kept as its stored bytes, not inflated, so pictures
+  // can be written back unchanged without holding a second, inflated copy in memory.
   function readZip(bytes, want) {
     var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), eocd = -1;
     for (var i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) { if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
@@ -90,13 +92,15 @@
     var count = view.getUint16(eocd + 10, true), p = view.getUint32(eocd + 16, true), dec = new TextDecoder(), jobs = [];
     for (var n = 0; n < count; n++) {
       if (view.getUint32(p, true) !== 0x02014b50) break;
-      var method = view.getUint16(p + 10, true), csize = view.getUint32(p + 20, true);
+      var method = view.getUint16(p + 10, true), crc = view.getUint32(p + 16, true), csize = view.getUint32(p + 20, true), usize = view.getUint32(p + 24, true);
       var nameLen = view.getUint16(p + 28, true), extraLen = view.getUint16(p + 30, true), commentLen = view.getUint16(p + 32, true);
       var local = view.getUint32(p + 42, true), name = dec.decode(bytes.subarray(p + 46, p + 46 + nameLen));
       p += 46 + nameLen + extraLen + commentLen;
-      if (!want(name)) continue;
+      var w = want(name);
+      if (!w) continue;
       var start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
       var data = bytes.subarray(start, start + csize);
+      if (w === "raw") { jobs.push(Promise.resolve({ name: name, raw: true, bytes: data, method: method, crc: crc, usize: usize })); continue; }
       jobs.push((method === 8 ? inflate(data) : Promise.resolve(data)).then((function (nm) {
         return function (raw) { return { name: nm, bytes: raw, get text() { return dec.decode(raw); } }; };
       })(name)));

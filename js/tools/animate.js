@@ -171,6 +171,14 @@
     });
     return jobs;
   }
+  // "It now has an entrance, an emphasis and an exit." for the first shape's effects
+  var KIND_NAMES = { entr: "an entrance", emph: "an emphasis", exit: "an exit", path: "a motion path" };
+  function kindsText(kinds, count) {
+    var names = kinds.map(function (k) { return KIND_NAMES[k] || "an effect"; });
+    if (names.length < 2) return "";
+    var list = names.length === 2 ? names.join(" and ") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+    return " " + (count > 1 ? "The first" : "It") + " now has " + list + ".";
+  }
   // preset: a saved or starter preset, or null for the panel settings
   function apply(preset) {
     var St = preset && preset.s ? Object.assign(snapshot(), preset.s) : snapshot();
@@ -182,6 +190,7 @@
     if (!ST.needOffice()) return;
     if (!R.supported()) { ST.toast("This version of PowerPoint can't change animations. It needs PowerPoint API 1.8.", true); return; }
     ST.setRepeat(cap ? "Animate: " + preset.name : describe(St), function () { apply(preset || { s: St }); });
+    var kindsNow = [];
     ST.withSelection(["id", "name", "type", "left", "top", "width", "height"], function (context, items) {
       items = orderItems(items, order);
       return ST.confirmSwap("add animations").then(function (ok) {
@@ -191,13 +200,15 @@
           var firstDelay = cap ? (secs(ST.state.anDelay) || 0) * 1000 : r.spec.delay;
           var jobs = jobsFor(doc, items, St, firstDelay);
           if (!jobs.length) return { count: 0 };
-          if (replace) A.removeFor(doc, jobs.map(function (j) { return j.spid; }));
-          var n = cap ? A.addCaptured(doc, cap, jobs) : A.addEffects(doc, r.spec, jobs);
+          // Replace only effects of the same kind, so an entrance, an emphasis and an exit can be built in turn
+          if (replace && cap) A.removeFor(doc, jobs.map(function (j) { return j.spid; }), A.kindsInXml(cap));
+          var n = cap ? A.addCaptured(doc, cap, jobs) : A.addEffects(doc, r.spec, jobs, replace);
+          kindsNow = A.kindsFor(doc, jobs[0].spid);
           return { count: n ? jobs.length : 0 };
         });
       }).then(function (res) {
         if (res === null) { ST.toast("Nothing was changed."); return; }
-        ST.toast(res.count ? "Animated " + ST.plural(res.count, "shape") + (res.count > 1 && secs(ST.state.anStagger) > 0 ? ", " + ST.nice(secs(ST.state.anStagger)) + " s apart" : "") + "." : R.missText(), !res.count);
+        ST.toast(res.count ? "Animated " + ST.plural(res.count, "shape") + (res.count > 1 && secs(ST.state.anStagger) > 0 ? ", " + ST.nice(secs(ST.state.anStagger)) + " s apart" : "") + "." + kindsText(kindsNow, res.count) : R.missText(), !res.count);
         ST.refreshSelection();
       }, function (e) { ST.toast("Couldn't change the slide. " + (ST.errorText ? ST.errorText(e) : ""), true); });
     });
@@ -536,7 +547,7 @@
       '<label class="field">Delay (s)<input type="text" id="anDelay" inputmode="decimal"></label>' +
       '<div class="row" data-min="2"><label class="field"><span class="label-row">Stagger (s)' + ST.info("With several shapes selected, each one starts this much after the one before.", "About stagger") + '</span><input type="text" id="anStagger" inputmode="decimal"></label>' +
         '<label class="field">Order' + seg("anOrder", [["selection", "Picked", "In the order PowerPoint gives the selection"], ["lr", "&rarr;", "Left to right"], ["tb", "&darr;", "Top to bottom"]]) + '</label></div>' +
-      '<div class="toggle" data-min="2"><span class="label-row">Replace their animations' + ST.info("Removes the shapes\' earlier animations first, so applying again doesn\'t add another.", "About replacing") + '</span><label class="switch"><input type="checkbox" id="anReplace"><span></span></label></div>') +
+      '<div class="toggle"><span class="label-row">Replace the same kind' + ST.info("Applying an entrance replaces the shape\'s earlier entrance, and the same for emphasis and exit, so you can build an entrance, an emphasis and an exit in turn. Off adds every effect.", "About replacing") + '</span><label class="switch"><input type="checkbox" id="anReplace"><span></span></label></div>') +
     sectionMarkup("presets", "Presets",
       '<div class="inline"><label class="field">Preset name<input type="text" id="anPresetName" maxlength="32" placeholder="e.g. Card in"></label>' +
         '<div class="pair"><button class="btn small" id="anSave" title="Save these settings as a preset in this presentation">Save</button><button class="btn small" id="anCapture" data-min="2" title="Save the selected shape\'s own animations as a preset">Capture</button></div></div>' +

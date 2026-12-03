@@ -877,9 +877,17 @@
     }).then(function () { busy = false; });
   }
 
-  // Reads the selected table so the panel can show its column roles and style.
+  // Reads the selected table so the panel can show its column roles and style. Selection
+  // changes only read while Tables is open, after a short pause, and never two at once.
+  var tblTimer = null, tblBusy = false, tblAgain = false;
+  function queueTable() {
+    clearTimeout(tblTimer);
+    tblTimer = setTimeout(function () { if (!ST.isOpen || ST.isOpen("tables")) refreshTable(); }, 200);
+  }
   function refreshTable() {
     if (!ST.inOffice || !canInsert()) { current = null; renderRoles(); return; }
+    if (tblBusy) { tblAgain = true; return; }
+    tblBusy = true;
     PowerPoint.run(function (context) {
       return findTable(context).then(function (shape) {
         if (!shape) { current = null; return; }
@@ -897,7 +905,10 @@
     }).catch(function (e) {
       current = null;
       lastFind.report += " Couldn't read the table: " + ST.reason(e) + ".";
-    }).then(renderRoles);
+    }).then(function () {
+      tblBusy = false; renderRoles();
+      if (tblAgain) { tblAgain = false; refreshTable(); }
+    });
   }
 
   // ---------- Column widths and row heights ----------
@@ -1274,7 +1285,8 @@
     $("tblNew").addEventListener("click", newStyle);
     $("tblUpdate").addEventListener("click", updateAll);
     ST.on("ready", loadStyles);
-    ST.on("selection", refreshTable);
+    ST.on("selection", queueTable);
+    ST.on("layout", queueTable);
     wireSizes("col");
     wireSizes("row");
     ST.on("change", renderSizes);
