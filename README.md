@@ -242,7 +242,7 @@ Tips:
 
 ### Elements
 
-Prebuilt design elements in your theme colours: a stat card with a value and an up or down arrow, a pointer card with bands joined by small pointers, and a big number.
+Prebuilt design elements in your theme colours: a stat card with a value and an up or down arrow, a pointer card with bands joined by small pointers, a big number, and an image fade: a picture with your colour fading over it under a headline.
 
 | Level | Shows |
 | --- | --- |
@@ -257,6 +257,7 @@ Tips:
 5. In a Stat card, a value starting with + gets ▲, one starting with - gets ▼, and 0 gets ▶.
 6. Each element is one group with the text inside each band, with real bullets. Edit the text on the slide afterwards. Bands don't grow on their own, so give long text more height.
 7. Add-ins can't set bullets or theme tints directly, so the slide is swapped for an identical copy with the element, in memory.
+8. Image fade takes a picture you choose, drop or paste, or a picture selected on the slide. Fade from sets the side where the colour is solid, Solid until and Clear by set where the fade starts and ends, and the headline sits in the solid part. Headline colour Auto picks dark text on a light colour and white on a dark one. A chosen file goes in at full resolution and in its own format, cropped to fill the box. A selected picture keeps its crop, and PowerPoint's Crop still works on it inside the group.
 
 ### Typography
 

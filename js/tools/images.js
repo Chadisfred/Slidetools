@@ -276,5 +276,5 @@
     build: build
   });
 
-  ST._images = { coverCrop: coverCrop, movedCrop: movedCrop, uncroppedBox: uncroppedBox, place: place, moveCrop: moveCrop, resetCrop: resetCrop, _pictureFrom: pictureFrom };
+  ST._images = { imageOf: imageOf, coverCrop: coverCrop, movedCrop: movedCrop, uncroppedBox: uncroppedBox, place: place, moveCrop: moveCrop, resetCrop: resetCrop, _pictureFrom: pictureFrom };
 })();
