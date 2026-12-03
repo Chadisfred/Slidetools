@@ -259,6 +259,7 @@
     return text.replace(/\.\s*$/, "");
   };
   ST.errorText = function (e) {
+    if (e && e.friendly) return e.message;
     var code = e && e.code;
     if (code && ERRORS[code]) return ERRORS[code];
     return "PowerPoint said: " + ST.reason(e) + ".";
@@ -284,12 +285,21 @@
 
   // Reads the selection's sizes, and what kind of thing is selected:
   // picture, table, text (the cursor is in a text box), shape, or none.
+  // Quick clicks and nudges arrive in bursts, so reading waits for a short pause, and a read
+  // that a newer one has overtaken is dropped instead of reported out of order.
+  var selTimer = null, selSeq = 0;
   ST.refreshSelection = function () {
     if (!ST.inOffice) return;
+    clearTimeout(selTimer);
+    selTimer = setTimeout(readSelection, 120);
+  };
+  function readSelection() {
+    var seq = ++selSeq;
     PowerPoint.run(function (context) {
       var shapes = context.presentation.getSelectedShapes();
       shapes.load("items/left,items/top,items/width,items/height,items/type");
       return context.sync().then(function () {
+        if (seq !== selSeq) return;
         var sel = ST.selection;
         sel.items = shapes.items.map(function (s) {
           return { left: s.left / PT, top: s.top / PT, w: s.width / PT, h: s.height / PT, line: s.type === "Line" || s.width === 0 || s.height === 0 };
@@ -297,13 +307,14 @@
         sel.count = sel.items.length;
         if (sel.count) { sel.w = sel.items[0].w; sel.h = sel.items[0].h; sel.line = sel.items[0].line; }
         var types = shapes.items.map(function (s) { return s.type; });
-        return selectionKind(context, shapes.items, types).then(function (kind) { sel.kind = kind; ST.emit("selection"); });
+        return selectionKind(context, shapes.items, types).then(function (kind) { if (seq !== selSeq) return; sel.kind = kind; ST.emit("selection"); });
       });
     }).catch(function () {
+      if (seq !== selSeq) return;
       ST.selection.count = 0; ST.selection.items = []; ST.selection.kind = "none";
       ST.emit("selection");
     });
-  };
+  }
   function selectionKind(context, items, types) {
     if (!items.length) return Promise.resolve("none");
     if (types.every(function (t) { return t === "Table"; })) return Promise.resolve("table");

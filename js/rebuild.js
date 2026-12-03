@@ -22,19 +22,21 @@
     for (var i = 0; i < bytes.length; i++) c = CRC[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
     return (c ^ 0xFFFFFFFF) >>> 0;
   }
-  // files: [{ name, bytes }] in order. Returns a Uint8Array.
+  // files: [{ name, bytes }] in order. Returns a Uint8Array. An entry with raw: true is
+  // written as it was read, still compressed, with its own method, crc and size.
   function writeZip(files) {
     var enc = new TextEncoder(), parts = [], central = [], offset = 0;
     files.forEach(function (f) {
-      var name = enc.encode(f.name), data = f.bytes, crc = crc32(data);
+      var name = enc.encode(f.name), data = f.bytes, raw = !!f.raw, crc = raw ? f.crc : crc32(data);
+      var method = raw ? f.method : 0, usize = raw ? f.usize : data.length;
       var h = new DataView(new ArrayBuffer(30));
       h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true);
-      h.setUint16(8, 0, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true);
-      h.setUint32(22, data.length, true); h.setUint16(26, name.length, true);
+      h.setUint16(8, method, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true);
+      h.setUint32(22, usize, true); h.setUint16(26, name.length, true);
       parts.push(new Uint8Array(h.buffer), name, data);
       var d = new DataView(new ArrayBuffer(46));
       d.setUint32(0, 0x02014b50, true); d.setUint16(4, 20, true); d.setUint16(6, 20, true); d.setUint16(8, 0x0800, true);
-      d.setUint32(16, crc, true); d.setUint32(20, data.length, true); d.setUint32(24, data.length, true);
+      d.setUint16(10, method, true); d.setUint32(16, crc, true); d.setUint32(20, data.length, true); d.setUint32(24, usize, true);
       d.setUint16(28, name.length, true); d.setUint32(42, offset, true);
       central.push(new Uint8Array(d.buffer), name);
       offset += 30 + name.length + data.length;
@@ -48,10 +50,12 @@
     all.forEach(function (p) { out.set(p, at); at += p.length; });
     return out;
   }
+  // Encodes in slices a multiple of 3 bytes long, so there's never a second full-size
+  // binary string in memory next to the result.
   function bytesToB64(bytes) {
-    var s = "";
-    for (var i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-    return btoa(s);
+    var out = [], step = 0x6000;
+    for (var i = 0; i < bytes.length; i += step) out.push(btoa(String.fromCharCode.apply(null, bytes.subarray(i, i + step))));
+    return out.join("");
   }
 
   // ---------- Slide XML helpers ----------
@@ -212,18 +216,42 @@
   // editFn(doc, extra) returns a result with a count; nothing is swapped when the count is 0.
   // extra.files lists every part of the export (read only), and extra.addImage adds a picture.
   // Resolves to that result, plus slideId: the new slide's id when one was inserted.
+  // A plain message for a rebuild that stops part way, shown instead of PowerPoint's own text.
+  function stop(message) { var e = new Error(message); e.friendly = true; return e; }
+  var busy = false, lastSwap = null, stage = "";
+  // Shape ids and boxes, to tell whether someone else changed the slide during a rebuild.
+  function shapePrint(shapes) {
+    return shapes.items.map(function (s) { return [s.id, Math.round(s.left), Math.round(s.top), Math.round(s.width), Math.round(s.height)].join(","); }).join("|");
+  }
   function edit(context, editFn) {
+    if (busy) return Promise.reject(stop("The slide is still being updated. Try again in a moment."));
+    busy = true; stage = "";
+    return editOnce(context, editFn).then(function (r) { busy = false; return r; }, function (e) {
+      busy = false;
+      if (window.console) console.error(e);
+      if (e && !e.friendly && e.code !== undefined) {
+        // PowerPoint refused, often because someone else is editing: say so plainly
+        throw stop(stage === "inserted"
+          ? "The updated slide was added, but PowerPoint couldn't remove the original. Delete the extra copy of the slide."
+          : "PowerPoint couldn't update the slide, so nothing was changed. If someone else is editing this file, wait a moment and try again.");
+      }
+      throw e;
+    });
+  }
+  function editOnce(context, editFn) {
     var sel = context.presentation.getSelectedSlides(), deck = context.presentation.slides;
     sel.load("items/id");
     deck.load("items/id");
-    var slide, result;
+    var slide, result, before, shapes;
     return context.sync().then(function () {
       if (!sel.items.length) throw new Error("No slide");
       slide = sel.items[0];
+      shapes = slide.shapes; shapes.load("items/id,items/left,items/top,items/width,items/height");
       var data = slide.exportAsBase64();
-      return context.sync().then(function () { return data.value; });
+      return context.sync().then(function () { before = shapePrint(shapes); return data.value; });
     }).then(function (value) {
-      return ST.zip.readZip(ST.zip.b64ToBytes(value), function () { return true; });
+      // Only XML is unpacked. Pictures and other media stay as their stored bytes and go back as they were.
+      return ST.zip.readZip(ST.zip.b64ToBytes(value), function (n) { return /\.(xml|rels)$/i.test(n) ? true : "raw"; });
     }).then(function (files) {
       var slideFiles = files.filter(function (f) { return /^ppt\/slides\/slide\d+\.xml$/.test(f.name); });
       if (slideFiles.length !== 1) throw new Error("Unexpected export");
@@ -234,12 +262,22 @@
       media.dropUnused(doc);
       var enc = new TextEncoder(), changed = media.changed();
       changed[part.name] = enc.encode(serialize(doc));
-      var list = files.map(function (f) { return { name: f.name, bytes: changed[f.name] || f.bytes }; }).concat(media.added());
-      var b64 = bytesToB64(writeZip(list));
+      var list = files.map(function (f) { return changed[f.name] ? { name: f.name, bytes: changed[f.name] } : f; }).concat(media.added());
+      list = writeZip(list); files = null;
+      var b64 = bytesToB64(list); list = null;
       var index = deck.items.map(function (s) { return s.id; }).indexOf(slide.id);
-      context.presentation.insertSlidesFromBase64(b64, { formatting: "UseDestinationTheme", targetSlideId: slide.id });
-      b64 = null;
+      // Check nobody else changed or removed the slide while it was being edited
+      var now = context.presentation.slides, again = slide.shapes;
+      now.load("items/id"); again.load("items/id,items/left,items/top,items/width,items/height");
       return context.sync().then(function () {
+        if (now.items.map(function (s) { return s.id; }).indexOf(slide.id) < 0 || shapePrint(again) !== before)
+          throw stop("Someone changed this slide while it was being updated. Nothing was changed. Try again.");
+        // The copy goes in first, and the original is deleted only once the copy is in
+        context.presentation.insertSlidesFromBase64(b64, { formatting: "UseDestinationTheme", targetSlideId: slide.id });
+        b64 = null;
+        return context.sync();
+      }).then(function () {
+        stage = "inserted";
         slide.delete();
         return context.sync();
       }).then(function () {
@@ -247,7 +285,7 @@
         after.load("items/id");
         return context.sync().then(function () {
           var fresh = after.items[index];
-          if (fresh) result.slideId = fresh.id;
+          if (fresh) { result.slideId = fresh.id; lastSwap = { from: slide.id, to: fresh.id }; }
           if (fresh && ST.supports("1.5")) { context.presentation.setSelectedSlides([fresh.id]); return context.sync(); }
         });
       }).then(function () { return result; });
@@ -256,5 +294,6 @@
 
   ST.rebuild = { NS_P: NS_P, NS_A: NS_A, EMU: EMU, crc32: crc32, writeZip: writeZip, bytesToB64: bytesToB64,
                  kids: kids, kid: kid, make: make, cNvPr: cNvPr, xfrmOf: xfrmOf, readBox: readBox, writeBox: writeBox,
-                 matchShapes: matchShapes, missText: missText, supported: supported, edit: edit, _mediaHelper: mediaHelper };
+                 matchShapes: matchShapes, missText: missText, supported: supported, edit: edit, _mediaHelper: mediaHelper,
+                 isBusy: function () { return busy; }, lastSwap: function () { return lastSwap; } };
 })();

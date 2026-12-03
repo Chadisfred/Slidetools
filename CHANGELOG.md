@@ -2,6 +2,19 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.3.0] 2026-12-03
+
+### Changed
+
+1. Animation builds an entrance, an emphasis and an exit on one shape. Replace the same kind (it was Replace their animations) now swaps only an earlier effect of the same kind, in its place in the order, instead of removing every effect on the shape. It shows at Basic, and the message after applying lists what the shape now has.
+
+### Fixed
+
+1. Slide updates check that nobody else changed the slide in the meantime, for files that others are editing too. If someone did, nothing is changed and a message asks you to try again. A refusal from PowerPoint gives a plain message instead of its own error text.
+2. Only one slide update runs at a time, so a double click can't start two.
+3. Pictures stay packed while a slide is updated, which uses less memory and is faster on slides with large pictures. They go back byte for byte.
+4. Quick clicks and nudges read the selection once after a short pause, and Tables reads the selected table only while it is open. Typography no longer re-reads a slide's fonts after the panel updates that slide.
+
 ## [4.2.1] 2026-12-03
 
 ### Fixed

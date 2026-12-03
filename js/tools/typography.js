@@ -86,7 +86,11 @@
       shapes.load("items/id,items/name,items/type"); slides.load("items/id");
       return context.sync().then(function () {
         var slideId = slides.items[0] && slides.items[0].id, s = textItems(shapes.items)[0], info = null;
-        var fonts = slideId && slideId !== st.fontSlide && R.supported() ? R.edit(context, function (doc, extra) {
+        // A slide the add-in just rebuilt has a new id but the same fonts, so it isn't read again,
+        // and nothing is read while another rebuild is running
+        var swap = R.lastSwap && R.lastSwap();
+        if (swap && swap.from === st.fontSlide && swap.to === slideId) st.fontSlide = slideId;
+        var fonts = slideId && slideId !== st.fontSlide && R.supported() && !(R.isBusy && R.isBusy()) ? R.edit(context, function (doc, extra) {
           st.fonts = fontsIn(doc, extra && extra.files); st.fontSlide = slideId; renderFontList();
           return { count: 0 };
         }).catch(function () {}) : Promise.resolve();
