@@ -10,7 +10,6 @@
   var ST = window.ST, $ = ST.$;
   var STORE_KEY = "SLIDETOOLS_SHAPESTYLES";
   var SHAPE_TAG = "SLIDETOOLS_SHAPESTYLE";
-  var PART_SIZE = 2000;
   var BATCH = 150;
   var SHAPE_TYPES = ["GeometricShape", "TextBox", "Placeholder", "Callout", "Freeform"];
 
@@ -60,40 +59,22 @@
   function textStyleName(id) { var t = ST.textStyles && ST.textStyles.byId(id); return t ? t.name : null; }
 
   // ---------- Saving in the presentation ----------
-  function loadStyles() {
-    if (!ST.inOffice || !ST.supports("1.3")) { stylesLoaded = true; render(); return; }
-    PowerPoint.run(function (context) {
-      var tags = context.presentation.tags, count = tags.getItemOrNullObject(STORE_KEY + "_N");
-      count.load("value");
-      return context.sync().then(function () {
-        var n = count.isNullObject ? 0 : parseInt(count.value, 10) || 0, parts = [];
-        for (var i = 0; i < n; i++) { var t = tags.getItemOrNullObject(STORE_KEY + "_" + i); t.load("value"); parts.push(t); }
-        return context.sync().then(function () {
-          var text = parts.map(function (t) { return t.isNullObject ? "" : t.value; }).join("");
-          styles = text ? JSON.parse(text) : [];
-        });
-      });
-    }).catch(function () {
+  // Read the first time anything needs it. Text styles come along, since shape styles name them.
+  var loading = null;
+  function ensureStyles() {
+    if (loading) return loading;
+    if (ST.textStyles) ST.textStyles.ensure();
+    if (!ST.inOffice || !ST.supports("1.3")) { stylesLoaded = true; render(); loading = Promise.resolve(styles); return loading; }
+    loading = ST.tagStore.get(STORE_KEY).then(function (v) { styles = v || []; }, function () {
       styles = [];
       ST.toast("Couldn't read the shape styles saved in this presentation.", true);
-    }).then(function () { stylesLoaded = true; render(); refreshStatus(); });
+    }).then(function () { stylesLoaded = true; render(); refreshStatus(); return styles; });
+    return loading;
   }
   function saveStyles() {
     render();
     if (!ST.inOffice || !ST.supports("1.3")) return Promise.resolve();
-    var text = JSON.stringify(styles), parts = [];
-    for (var i = 0; i < text.length; i += PART_SIZE) parts.push(text.slice(i, i + PART_SIZE));
-    return PowerPoint.run(function (context) {
-      var tags = context.presentation.tags, old = tags.getItemOrNullObject(STORE_KEY + "_N");
-      old.load("value");
-      return context.sync().then(function () {
-        var oldN = old.isNullObject ? 0 : parseInt(old.value, 10) || 0;
-        parts.forEach(function (p, i) { tags.add(STORE_KEY + "_" + i, p); });
-        for (var j = parts.length; j < oldN; j++) tags.delete(STORE_KEY + "_" + j);
-        tags.add(STORE_KEY + "_N", String(parts.length));
-        return context.sync();
-      });
-    }).catch(function (e) { ST.toast("Couldn't save shape styles: " + ST.reason(e), true); });
+    return ST.tagStore.save(STORE_KEY, styles).catch(function (e) { ST.toast("Couldn't save shape styles: " + ST.reason(e), true); });
   }
 
   // ---------- Reading shapes ----------
@@ -471,6 +452,7 @@
   function tri(id, value) { return sel(id, [["1", "On"], ["0", "Off"]], has(value) ? (value ? "1" : "0") : ""); }
   function pct(v) { return has(v) ? String(Math.round(v * 100)) : ""; }
   function colorField(idBase, value) {
+    if (ST.palette && ST.palette.ensure) ST.palette.ensure(); // the picker suggests the Colours list
     var c = norm(value) || "#000000";
     return '<div class="color-field"><input type="color" id="' + idBase + 'Pick" list="paletteList" value="' + c.toLowerCase() + '"><input type="text" id="' + idBase + '" value="' + esc(value) + '" placeholder="Leave"></div>';
   }
@@ -749,7 +731,7 @@
     $("ssSample").addEventListener("click", sample);
     $("ssNew").addEventListener("click", newStyle);
     $("ssUpdate").addEventListener("click", updateAll);
-    ST.on("ready", loadStyles);
+    ST.on("ready", ensureStyles);
     ST.on("selection", refreshStatus);
     ST.on("layout", refreshStatus);
     ST.on("textstyles", function () {
@@ -775,5 +757,5 @@
   // Used by Select similar to compare shapes.
   ST.shapeReader = { read: readShapes, types: SHAPE_TYPES, batch: BATCH };
 
-  ST._shapeStyles = { get: function () { return styles; }, set: function (s) { styles = s; stylesLoaded = true; render(); }, put: function (s) { styles = s; stylesLoaded = true; return saveStyles(); }, classify: classify, norm: norm };
+  ST._shapeStyles = { get: function () { return styles; }, set: function (s) { styles = s; stylesLoaded = true; loading = Promise.resolve(s); render(); }, put: function (s) { styles = s; stylesLoaded = true; loading = Promise.resolve(s); return saveStyles(); }, ensure: ensureStyles, classify: classify, norm: norm };
 })();

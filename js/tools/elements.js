@@ -531,7 +531,7 @@
     ST.on("change", renderPlace);
     ST.on("layout", function () { loadTheme(); renderColors(); });
     ST.on("colours", function () { renderColors(); renderKinds(); });
-    ST.on("ready", loadTheme);
+    ST.on("ready", function () { loadTheme(); if (ST._colours) ST._colours.ensure(); });
   }
 
   ST.registerTool({

@@ -36,6 +36,8 @@
       var infos = shapes.map(function (s) { return { id: s.id, type: s.type, w: s.width, h: s.height, values: null, tagId: 0 }; });
       var reader = ST.shapeReader;
       if (!needDetails || !reader) return infos;
+      return (ST.textStyles ? ST.textStyles.ensure() : Promise.resolve()).then(function () { return readDetails(); });
+      function readDetails() {
       var readable = [];
       shapes.forEach(function (s, i) { if (reader.types.indexOf(s.type) >= 0) readable.push(i); });
       var at = 0;
@@ -49,6 +51,7 @@
         });
       }
       return next();
+      }
     });
   }
   function needsDetails(list) { return list.some(function (c) { return c !== "size" && c !== "type"; }); }

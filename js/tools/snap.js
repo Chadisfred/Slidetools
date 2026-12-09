@@ -334,7 +334,9 @@
   function build(body) {
     var root = document.createElement("div");
     root.className = "snap-box";
-    root.appendChild(ST.html(roots.length ? MARKUP.replace(/ id="[^"]*"/g, "") : MARKUP));
+    // Grid's copy keeps the ids (its note names the snap setting), wherever tools are built first
+    var inGrid = !body.classList.contains("arr-snap-slot");
+    root.appendChild(ST.html(inGrid ? MARKUP : MARKUP.replace(/ id="[^"]*"/g, "")));
     body.appendChild(root);
     var first = !roots.length;
     roots.push(root);

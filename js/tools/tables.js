@@ -11,7 +11,6 @@
   var ST = window.ST, PT = ST.PT, $ = ST.$;
   var STORE_KEY = "SLIDETOOLS_TABLESTYLES";
   var TABLE_TAG = "SLIDETOOLS_TABLE";
-  var PART_SIZE = 2000;
   var ROLE_NAMES = { C: "Category", L: "Label", D: "Data" };
   var PARTS = [["header", "Header row"], ["first", "First column"], ["body", "Body"], ["total", "Total rows"]];
   var LINES = [["header", "Rule under header"], ["bottom", "Rule under table"], ["group", "Rule above a new group"],
@@ -259,45 +258,30 @@
   }
 
   // ---------- Saving styles in the presentation ----------
-  function loadStyles() {
-    if (!ST.inOffice || !ST.supports("1.3")) { seed(); stylesLoaded = true; render(); return; }
-    PowerPoint.run(function (context) {
-      var tags = context.presentation.tags, count = tags.getItemOrNullObject(STORE_KEY + "_N");
-      count.load("value");
-      return context.sync().then(function () {
-        var n = count.isNullObject ? 0 : parseInt(count.value, 10) || 0, parts = [];
-        for (var i = 0; i < n; i++) { var t = tags.getItemOrNullObject(STORE_KEY + "_" + i); t.load("value"); parts.push(t); }
-        return context.sync().then(function () {
-          var text = parts.map(function (t) { return t.isNullObject ? "" : t.value; }).join("");
-          styles = text ? JSON.parse(text) : [];
-          styles.forEach(function (st) {
-            if (!st.props.size) st.props.size = defaultProps().size;
-            if (st.applied && !st.applied.size) st.applied.size = clone(st.props.size);
-          });
-        });
+  // Read the first time anything needs it. Text styles come along, since table styles use them.
+  var loading = null;
+  function ensureStyles() {
+    if (loading) return loading;
+    if (ST.textStyles) ST.textStyles.ensure();
+    if (!ST.inOffice || !ST.supports("1.3")) { seed(); stylesLoaded = true; render(); loading = Promise.resolve(styles); return loading; }
+    loading = ST.tagStore.get(STORE_KEY).then(function (v) {
+      styles = v || [];
+      styles.forEach(function (st) {
+        if (!st.props.size) st.props.size = defaultProps().size;
+        if (st.applied && !st.applied.size) st.applied.size = clone(st.props.size);
       });
-    }).catch(function () {
+    }, function () {
       styles = [];
       ST.toast("Couldn't read the table styles saved in this presentation.", true);
-    }).then(function () { seed(); stylesLoaded = true; render(); refreshTable(); });
+    }).then(function () { seed(); stylesLoaded = true; render(); queueTable(); return styles; });
+    return loading;
   }
   function saveStyles() {
     render();
     if (!ST.inOffice || !ST.supports("1.3")) return Promise.resolve();
-    var text = JSON.stringify(styles), parts = [];
-    for (var i = 0; i < text.length; i += PART_SIZE) parts.push(text.slice(i, i + PART_SIZE));
-    return PowerPoint.run(function (context) {
-      var tags = context.presentation.tags, old = tags.getItemOrNullObject(STORE_KEY + "_N");
-      old.load("value");
-      return context.sync().then(function () {
-        var oldN = old.isNullObject ? 0 : parseInt(old.value, 10) || 0;
-        parts.forEach(function (p, i) { tags.add(STORE_KEY + "_" + i, p); });
-        for (var j = parts.length; j < oldN; j++) tags.delete(STORE_KEY + "_" + j);
-        tags.add(STORE_KEY + "_N", String(parts.length));
-        return context.sync();
-      });
-    }).catch(function (e) { ST.toast("Couldn't save table styles: " + ST.reason(e), true); });
+    return ST.tagStore.save(STORE_KEY, styles).catch(function (e) { ST.toast("Couldn't save table styles: " + ST.reason(e), true); });
   }
+
 
   // ---------- Reading and writing tables ----------
   function canInsert() { return ST.supports("1.8"); }
@@ -1129,6 +1113,7 @@
   }
   function onOff(id, v) { return '<select id="' + id + '"><option value="1"' + (v ? " selected" : "") + '>On</option><option value="0"' + (v ? "" : " selected") + ">Off</option></select>"; }
   function colorField(id, value) {
+    if (ST.palette && ST.palette.ensure) ST.palette.ensure(); // the picker suggests the Colours list
     return '<div class="color-field"><input type="color" id="' + id + 'Pick" list="paletteList" value="' + esc(String(value || "#000000").toLowerCase()) + '"><input type="text" id="' + id + '" value="' + esc(value) + '"></div>';
   }
   function editorMarkup(s) {
@@ -1284,7 +1269,7 @@
     $("tblTrim").addEventListener("click", trimNow);
     $("tblNew").addEventListener("click", newStyle);
     $("tblUpdate").addEventListener("click", updateAll);
-    ST.on("ready", loadStyles);
+    ST.on("ready", ensureStyles);
     ST.on("selection", queueTable);
     ST.on("layout", queueTable);
     wireSizes("col");
@@ -1307,5 +1292,5 @@
 
   // Exposed for testing only
   ST._tables = { decimalValues: decimalValues, parseClipboard: parseClipboard, trimmedValues: trimmedValues, columnWidths: columnWidths, lineMode: lineMode, cellProps: cellProps, stackedValues: stackedValues, guessRoles: guessRoles, defaultProps: defaultProps,
-    get: function () { return styles; }, current: function () { return current; }, put: function (s) { styles = s; stylesLoaded = true; return saveStyles(); } };
+    get: function () { return styles; }, current: function () { return current; }, put: function (s) { styles = s; stylesLoaded = true; loading = Promise.resolve(s); return saveStyles(); }, ensure: ensureStyles };
 })();

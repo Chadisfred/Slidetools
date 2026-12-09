@@ -23,7 +23,7 @@ if (window.__deck === "picture") (function(){
   function slide(id){ return {id:id, shapes:{items:[],load:function(){}}, setSelectedShapes:function(ids){ M.selectedAfter=ids; }, exportAsBase64:function(){ window.__count.exports++; return {value:window.__fixture}; }, delete:function(){ window.__count.deletes++; M.deleted.push(id); M.slides=M.slides.filter(function(x){return x.id!==id;}); }}; }
   M.slides=[slide('s1'),slide('s2')];
   function coll(items){ return { items:items, load:function(){} }; }
-  var presTags={}; M.presTags=presTags; function tagsColl(store){ return { add:function(k,v){store[k.toUpperCase()]=String(v);}, delete:function(k){delete store[k.toUpperCase()];}, getItemOrNullObject:function(k){ var K=k.toUpperCase(); return { isNullObject:!(K in store), value:store[K], load:function(){} }; } }; }
+  var presTags=window.__tags||{}; M.presTags=presTags; function tagsColl(store){ return { add:function(k,v){store[k.toUpperCase()]=String(v);}, delete:function(k){delete store[k.toUpperCase()];}, getItemOrNullObject:function(k){ var K=k.toUpperCase(); return { isNullObject:!(K in store), value:store[K], load:function(){} }; } }; }
   window.PowerPoint={ run:function(task){ var ctx={ presentation:{ tags:tagsColl(presTags),
       slides:{ get items(){return M.slides;}, load:function(){}, getItem:function(id){ return M.slides.filter(function(s){return s.id===id;})[0]; } },
       getSelectedShapes:function(){ return coll(M.sel.map(M.byId)); },
@@ -52,7 +52,7 @@ if (window.__deck === "picture") (function(){
     r.font=font; return r; }
   var slides=[];
   function slide(shapes){ var sl={id:'s'+(slides.length+1),shapesArr:shapes}; sl.shapes={ get items(){return sl.shapesArr;}, load:function(){}, getItem:function(id){ return sl.shapesArr.filter(function(x){return x.id===id;})[0]; } }; slides.push(sl); return sl; }
-  var presTags={};
+  var presTags=window.__tags||{};
   var M=window.__m={slides:slides, slide:slide, shape:shape, sel:{shapes:[],text:null}, presTags:presTags, byId:function(id){ var f; slides.forEach(function(sl){ sl.shapesArr.forEach(function(x){ if(x.id===id) f=x; }); }); return f; },
     font:function(id,start,len){ var s=M.byId(id); return R(s,start||0,len===undefined?s.chars.length:len).font; } };
   function coll(items){ return { items:items, load:function(){} }; }
