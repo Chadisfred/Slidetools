@@ -202,19 +202,7 @@
     return { part: function (name) { return load().then(function (m) { return m[name] != null ? m[name] : null; }); } };
   }
 
-  // Zip paths: a target in a .rels file is relative to the folder of the part it belongs to.
-  function resolvePath(fromPart, target) {
-    if (target.charAt(0) === "/") return target.slice(1);
-    var parts = fromPart.split("/").slice(0, -1);
-    target.split("/").forEach(function (seg) { if (seg === "..") parts.pop(); else if (seg && seg !== ".") parts.push(seg); });
-    return parts.join("/");
-  }
-  function relsPath(part) { var i = part.lastIndexOf("/"); return part.slice(0, i) + "/_rels/" + part.slice(i + 1) + ".rels"; }
-  function relations(text) {
-    var doc = new DOMParser().parseFromString(text || "<x/>", "application/xml");
-    return Array.prototype.filter.call(doc.getElementsByTagName("*"), function (el) { return el.localName === "Relationship"; })
-      .map(function (el) { return { id: el.getAttribute("Id"), type: el.getAttribute("Type") || "", target: el.getAttribute("Target") || "" }; });
-  }
+  var resolvePath = ST.rebuild.resolvePath, relsPath = ST.rebuild.relsPath, relations = ST.rebuild.relations;
   function relTarget(part, relsText, typeEnd) {
     var r = relations(relsText).filter(function (x) { return x.type.slice(x.type.lastIndexOf("/") + 1) === typeEnd; })[0];
     return r ? resolvePath(part, r.target) : null;

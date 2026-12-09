@@ -2,6 +2,12 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.5.3] 2026-12-09
+
+### Added
+
+1. Test charts on this slide, in the settings menu, rebuilds the selected slide with its charts read and written back unchanged, then lists each chart with its series and whether its data is inside the file. It checks that charts come through a slide rebuild intact, the first step towards a Charts tool that formats bar, line and combo charts to a style.
+
 ## [4.5.2] 2026-12-09
 
 ### Changed

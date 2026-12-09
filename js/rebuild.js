@@ -206,6 +206,11 @@
       return docs[name];
     }
     return {
+      // Another XML part of the export, such as a chart, as a document. It is written back
+      // with the slide, so changes made to it are kept. null when the export has no such part.
+      part: function (name) {
+        return files.some(function (x) { return x.name === name; }) ? open(name) : null;
+      },
       // bytes: Uint8Array, ext: png, jpeg, gif or bmp. Returns the relationship id.
       addImage: function (bytes, ext) {
         var names = files.map(function (f) { return f.name; }).concat(added.map(function (f) { return f.name; }));
@@ -295,7 +300,7 @@
       if (slideFiles.length !== 1) throw new Error("Unexpected export");
       var part = slideFiles[0], doc = new DOMParser().parseFromString(part.text, "application/xml");
       var media = mediaHelper(files, part.name);
-      result = editFn(doc, { addImage: media.addImage, files: files }) || { count: 0 };
+      result = editFn(doc, { addImage: media.addImage, part: media.part, partName: part.name, files: files }) || { count: 0 };
       if (!result.count) return result;
       media.dropUnused(doc);
       var enc = new TextEncoder(), changed = media.changed();
@@ -383,6 +388,22 @@
     clear: function () { themes = {}; }
   };
 
+  // ---------- Parts and relationships ----------
+  // Zip paths: a target in a .rels file is relative to the folder of the part it belongs to.
+  function resolvePath(fromPart, target) {
+    if (target.charAt(0) === "/") return target.slice(1);
+    var parts = fromPart.split("/").slice(0, -1);
+    target.split("/").forEach(function (seg) { if (seg === "..") parts.pop(); else if (seg && seg !== ".") parts.push(seg); });
+    return parts.join("/");
+  }
+  function relsPath(part) { var i = part.lastIndexOf("/"); return part.slice(0, i) + "/_rels/" + part.slice(i + 1) + ".rels"; }
+  // The relationships in a .rels file's text: [{ id, type, target }]
+  function relations(text) {
+    var doc = new DOMParser().parseFromString(text || "<x/>", "application/xml");
+    return Array.prototype.filter.call(doc.getElementsByTagName("*"), function (el) { return el.localName === "Relationship"; })
+      .map(function (el) { return { id: el.getAttribute("Id"), type: el.getAttribute("Type") || "", target: el.getAttribute("Target") || "" }; });
+  }
+
   // The highest shape id on a slide, so new shapes can take the ids after it
   function maxId(doc) {
     var m = 0;
@@ -395,7 +416,7 @@
     return { l: v("l"), t: v("t"), r: v("r"), b: v("b") };
   }
 
-  ST.rebuild = { NS_P: NS_P, read: read, maxId: maxId, readCrop: readCrop, NS_A: NS_A, EMU: EMU, crc32: crc32, writeZip: writeZip, bytesToB64: bytesToB64,
+  ST.rebuild = { NS_P: NS_P, read: read, maxId: maxId, readCrop: readCrop, resolvePath: resolvePath, relsPath: relsPath, relations: relations, NS_R_DOC: NS_R_DOC, NS_A: NS_A, EMU: EMU, crc32: crc32, writeZip: writeZip, bytesToB64: bytesToB64,
                  kids: kids, kid: kid, make: make, cNvPr: cNvPr, xfrmOf: xfrmOf, readBox: readBox, writeBox: writeBox,
                  matchShapes: matchShapes, missText: missText, supported: supported, edit: edit, _mediaHelper: mediaHelper,
                  isBusy: function () { return busy; }, lastSwap: function () { return lastSwap; } };
