@@ -1,0 +1,4006 @@
+[
+ {
+  "id": "tbl",
+  "tag": "{\"s\":1,\"r\":\"CCLD\"}",
+  "settings": {
+   "style": "NoStyleNoGrid",
+   "areRowsBanded": false,
+   "areColumnsBanded": false,
+   "isFirstRowHighlighted": false,
+   "isFirstColumnHighlighted": false,
+   "isLastRowHighlighted": false,
+   "isLastColumnHighlighted": false
+  },
+  "values": [
+   [
+    "Year",
+    "Workstream",
+    "Initiative",
+    "Budget"
+   ],
+   [
+    "2026",
+    "Marketing",
+    "Full asset package",
+    "100"
+   ],
+   [
+    "",
+    "",
+    "Commercialization materials",
+    "50"
+   ],
+   [
+    "",
+    "",
+    "Campaign assets",
+    "20"
+   ],
+   [
+    "",
+    "",
+    "IBS",
+    "10"
+   ],
+   [
+    "",
+    "",
+    "Completed market assessment",
+    "5"
+   ],
+   [
+    "",
+    "Product",
+    "Packaging die lines",
+    "7"
+   ],
+   [
+    "",
+    "",
+    "UL Certifications",
+    "3"
+   ],
+   [
+    "",
+    "",
+    "Total (2026)",
+    "195"
+   ],
+   [
+    "2027",
+    "Marketing",
+    "Lowe's one roof media",
+    "40"
+   ],
+   [
+    "",
+    "",
+    "Paid social",
+    "30"
+   ],
+   [
+    "",
+    "",
+    "Commercialization",
+    "20"
+   ],
+   [
+    "",
+    "",
+    "Total (2027)",
+    "90"
+   ]
+  ],
+  "colW": [
+   60.48,
+   90.72,
+   665.28,
+   60.48
+  ],
+  "rowH": [
+   30.24,
+   30.24,
+   30.24,
+   30.24,
+   30.24,
+   30.24,
+   30.24,
+   30.24,
+   30.24,
+   30.24,
+   30.24,
+   30.24,
+   30.24
+  ],
+  "cells": [
+   [
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": true,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Bottom"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": true,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Bottom"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": true,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Bottom"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": true,
+      "italic": false
+     },
+     "m": {},
+     "h": "Right",
+     "v": "Bottom"
+    }
+   ],
+   [
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Right",
+     "v": "Middle"
+    }
+   ],
+   [
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Right",
+     "v": "Middle"
+    }
+   ],
+   [
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Right",
+     "v": "Middle"
+    }
+   ],
+   [
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Right",
+     "v": "Middle"
+    }
+   ],
+   [
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Right",
+     "v": "Middle"
+    }
+   ],
+   [
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Top"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Right",
+     "v": "Middle"
+    }
+   ],
+   [
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {},
+      {},
+      {},
+      {}
+     ],
+     "fill": {
+      "type": "None"
+     },
+     "font": {},
+     "m": {}
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Right",
+     "v": "Middle"
+    }
+   ],
+   [
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Right",
+     "v": "Middle"
+    }
+   ],
+   [
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Right",
+     "v": "Middle"
+    }
+   ],
+   [
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Right",
+     "v": "Middle"
+    }
+   ],
+   [
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Right",
+     "v": "Middle"
+    }
+   ],
+   [
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Right",
+     "v": "Middle"
+    }
+   ]
+  ]
+ },
+ {
+  "id": "tbl2",
+  "tag": "{\"s\":2,\"r\":\"CCLD\"}",
+  "settings": {
+   "style": "NoStyleNoGrid",
+   "areRowsBanded": false,
+   "areColumnsBanded": false,
+   "isFirstRowHighlighted": false,
+   "isFirstColumnHighlighted": false,
+   "isLastRowHighlighted": false,
+   "isLastColumnHighlighted": false
+  },
+  "values": [
+   [
+    "Year",
+    "Workstream",
+    "Initiative",
+    "Budget"
+   ],
+   [
+    "2026",
+    "Marketing",
+    "A",
+    "1"
+   ],
+   [
+    "2026",
+    "Marketing",
+    "B",
+    "2"
+   ],
+   [
+    "2026",
+    "Product",
+    "C",
+    "3"
+   ],
+   [
+    "2026",
+    "Product",
+    "Total (2026)",
+    "6"
+   ],
+   [
+    "2027",
+    "Marketing",
+    "D",
+    "4"
+   ]
+  ],
+  "colW": [
+   60.48,
+   90.72,
+   665.28,
+   60.48
+  ],
+  "rowH": [
+   30.24,
+   30.24,
+   30.24,
+   30.24,
+   30.24,
+   30.24
+  ],
+  "cells": [
+   [
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": true,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Bottom"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": true,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Bottom"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": true,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Bottom"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": true,
+      "italic": false
+     },
+     "m": {},
+     "h": "Right",
+     "v": "Bottom"
+    }
+   ],
+   [
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Right",
+     "v": "Middle"
+    }
+   ],
+   [
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Right",
+     "v": "Middle"
+    }
+   ],
+   [
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Right",
+     "v": "Middle"
+    }
+   ],
+   [
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Right",
+     "v": "Middle"
+    }
+   ],
+   [
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {},
+     "h": "Right",
+     "v": "Middle"
+    }
+   ]
+  ]
+ },
+ {
+  "id": "new4x3",
+  "tag": "{\"s\":2,\"r\":\"LDD\"}",
+  "settings": {
+   "style": "NoStyleNoGrid",
+   "areRowsBanded": false,
+   "areColumnsBanded": false,
+   "isFirstRowHighlighted": false,
+   "isFirstColumnHighlighted": false,
+   "isLastRowHighlighted": false,
+   "isLastColumnHighlighted": false
+  },
+  "values": [
+   [
+    "Item",
+    "Cost",
+    "Share"
+   ],
+   [
+    "Paper",
+    "1.50",
+    "10%"
+   ],
+   [
+    "Ink",
+    "12.25",
+    "5%"
+   ],
+   [
+    "Total",
+    "13.75",
+    "15%"
+   ]
+  ],
+  "colW": [
+   756,
+   60.48,
+   60.48
+  ],
+  "rowH": [
+   30.24,
+   30.24,
+   30.24,
+   30.24
+  ],
+  "cells": [
+   [
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": true,
+      "italic": false
+     },
+     "m": {
+      "_left": 0,
+      "_right": 3.6,
+      "_top": 3.6,
+      "_bottom": 3.6
+     },
+     "h": "Left",
+     "v": "Bottom"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": true,
+      "italic": false
+     },
+     "m": {
+      "_left": 3.6,
+      "_right": 3.6,
+      "_top": 3.6,
+      "_bottom": 3.6
+     },
+     "h": "Right",
+     "v": "Bottom"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": true,
+      "italic": false
+     },
+     "m": {
+      "_left": 3.6,
+      "_right": 0,
+      "_top": 3.6,
+      "_bottom": 3.6
+     },
+     "h": "Right",
+     "v": "Bottom"
+    }
+   ],
+   [
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {
+      "_left": 0,
+      "_right": 3.6,
+      "_top": 3.6,
+      "_bottom": 3.6
+     },
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {
+      "_left": 3.6,
+      "_right": 3.6,
+      "_top": 3.6,
+      "_bottom": 3.6
+     },
+     "h": "Right",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {
+      "_left": 3.6,
+      "_right": 0,
+      "_top": 3.6,
+      "_bottom": 3.6
+     },
+     "h": "Right",
+     "v": "Middle"
+    }
+   ],
+   [
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {
+      "_left": 0,
+      "_right": 3.6,
+      "_top": 3.6,
+      "_bottom": 3.6
+     },
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {
+      "_left": 3.6,
+      "_right": 3.6,
+      "_top": 3.6,
+      "_bottom": 3.6
+     },
+     "h": "Right",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {
+      "_left": 3.6,
+      "_right": 0,
+      "_top": 3.6,
+      "_bottom": 3.6
+     },
+     "h": "Right",
+     "v": "Middle"
+    }
+   ],
+   [
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {
+      "_left": 0,
+      "_right": 3.6,
+      "_top": 3.6,
+      "_bottom": 3.6
+     },
+     "h": "Left",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "Solid",
+      "color": "#F2F2F2"
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {
+      "_left": 3.6,
+      "_right": 3.6,
+      "_top": 3.6,
+      "_bottom": 3.6
+     },
+     "h": "Right",
+     "v": "Middle"
+    },
+    {
+     "b": [
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 1,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 0,
+       "dashStyle": "Solid"
+      },
+      {
+       "color": "#000000",
+       "weight": 0.25,
+       "transparency": 1,
+       "dashStyle": "Solid"
+      }
+     ],
+     "fill": {
+      "type": "NoFill",
+      "color": null
+     },
+     "font": {
+      "name": "Avenir Next LT Pro Demi",
+      "size": 12,
+      "color": "#000000",
+      "bold": false,
+      "italic": false
+     },
+     "m": {
+      "_left": 3.6,
+      "_right": 0,
+      "_top": 3.6,
+      "_bottom": 3.6
+     },
+     "h": "Right",
+     "v": "Middle"
+    }
+   ]
+  ]
+ }
+]
