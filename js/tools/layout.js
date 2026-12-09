@@ -427,10 +427,11 @@
     $("fit").addEventListener("click", fitSelection);
     if (ST._snap) ST._snap.build(body);
 
-    ST.on("change", render);
-    ST.on("selection", drawStage);
-    ST.on("layout", drawStage);
-    window.addEventListener("resize", drawStage);
+    ST.on("change", render, "layout");
+    ST.on("selection", drawStage, "layout");
+    ST.on("layout", drawStage, "layout");
+    var resizeFrame = 0; // one redraw per frame while the panel is being resized
+    window.addEventListener("resize", function () { if (!resizeFrame) resizeFrame = requestAnimationFrame(function () { resizeFrame = 0; if (ST.isOpen("layout")) drawStage(); }); });
   }
 
   ST.registerTool({

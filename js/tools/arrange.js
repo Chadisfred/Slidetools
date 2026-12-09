@@ -280,10 +280,10 @@
     renderSegs();
     $("posCopy").addEventListener("click", copy);
     $("posPaste").addEventListener("click", paste);
-    ST.on("change", renderPaste);
+    ST.on("change", renderPaste, "arrange");
     ST.on("reset", renderPaste);
     renderPaste(); showCopied();
-    ST.on("change", updateCalc);
+    ST.on("change", updateCalc, "arrange");
     ST.on("reset", renderSegs);
   }
 

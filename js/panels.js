@@ -131,7 +131,7 @@
   }
   function applyCard(t) {
     var card = cards[t.id], lv = levelOf(t);
-    if (shown(t.id) && !(layout.stacked && layout.folded[t.id])) ensureBuilt(t.id);
+    if (shown(t.id) && !(layout.stacked && layout.folded[t.id])) { ensureBuilt(t.id); ST.catchUp(t.id); }
     card.setAttribute("data-level", lv);
     card.classList.toggle("folded", layout.stacked && !!layout.folded[t.id]);
     card.hidden = !shown(t.id);
@@ -168,7 +168,10 @@
   function applyAll() {
     var stack = ST.$("stack");
     document.body.classList.toggle("stacked", !!layout.stacked);
-    displayOrder().forEach(function (id) { if (!cards[id]) return; stack.appendChild(cards[id]); try { applyCard(tool(id)); } catch (e) { if (window.console) console.error(e); } });
+    var order = displayOrder().filter(function (id) { return cards[id]; });
+    var now = Array.prototype.map.call(stack.children, function (c) { return c.getAttribute("data-tool"); }).filter(function (id) { return cards[id]; });
+    var moved = order.join() !== now.join();
+    order.forEach(function (id) { if (moved) stack.appendChild(cards[id]); try { applyCard(tool(id)); } catch (e) { if (window.console) console.error(e); } });
     var anyTool = layout.order.some(function (id) { return !layout.hidden[id]; });
     var anyShown = layout.order.some(shown);
     var note = ST.$("emptyNote");
@@ -179,37 +182,46 @@
   }
 
   // ---------- Launcher ----------
+  // The buttons are built again only when the tools shown, their order or the compact view
+  // changes. A selection or pin change just updates the classes.
+  var launcherKey = "";
   function renderLauncher() {
     var el = ST.$("launcher");
     if (!el) return;
     el.hidden = !!layout.stacked;
     if (layout.stacked) return;
-    el.innerHTML = "";
     // With a tool open the buttons shrink to two even rows of icons, every tool showing at once.
     // With nothing open they show their names, under a heading for each job.
     var compact = layout.order.some(function (id) { return !layout.hidden[id] && shown(id); });
-    el.classList.toggle("compact", compact);
-    var lastGroup = null;
-    layout.order.forEach(function (id) {
-      if (layout.hidden[id]) return;
-      var t = tool(id), b = document.createElement("button"), grp = GROUP_OF[id] || "other";
-      if (grp !== lastGroup) {
-        if (!compact) { var h = document.createElement("div"); h.className = "launch-group"; h.textContent = GROUP_NAMES[grp] || ""; el.appendChild(h); }
-
-        lastGroup = grp;
-      }
-      b.className = "launch-btn";
-      b.setAttribute("aria-label", t.title);
-      b.setAttribute("data-tool", id);
-      b.title = t.title + (t.tip ? ". " + t.tip.what : "");
-      b.innerHTML = '<span class="launch-icon">' + t.icon + '</span><span class="launch-name"></span>';
-      b.querySelector(".launch-name").textContent = SHORT[id] || t.title;
+    var ids = layout.order.filter(function (id) { return !layout.hidden[id]; });
+    var key = (compact ? "c:" : "f:") + ids.join();
+    if (key !== launcherKey || !el.children.length) {
+      launcherKey = key;
+      el.innerHTML = "";
+      el.classList.toggle("compact", compact);
+      var lastGroup = null;
+      ids.forEach(function (id) {
+        var t = tool(id), b = document.createElement("button"), grp = GROUP_OF[id] || "other";
+        if (grp !== lastGroup) {
+          if (!compact) { var h = document.createElement("div"); h.className = "launch-group"; h.textContent = GROUP_NAMES[grp] || ""; el.appendChild(h); }
+          lastGroup = grp;
+        }
+        b.className = "launch-btn";
+        b.setAttribute("aria-label", t.title);
+        b.setAttribute("data-tool", id);
+        b.title = t.title + (t.tip ? ". " + t.tip.what : "");
+        b.innerHTML = '<span class="launch-icon">' + t.icon + '</span><span class="launch-name"></span>';
+        b.querySelector(".launch-name").textContent = SHORT[id] || t.title;
+        b.addEventListener("click", function () { lastPick = Date.now(); pick(id); });
+        el.appendChild(b);
+      });
+    }
+    Array.prototype.forEach.call(el.querySelectorAll(".launch-btn"), function (b) {
+      var id = b.getAttribute("data-tool");
       b.classList.toggle("on", layout.open === id);
       b.classList.toggle("pinned", !!layout.pinned[id]);
       b.classList.toggle("suggest", suggested === id);
       b.setAttribute("aria-pressed", String(shown(id)));
-      b.addEventListener("click", function () { lastPick = Date.now(); pick(id); });
-      el.appendChild(b);
     });
   }
   function scrollToCard(id) {
@@ -437,16 +449,19 @@
     tip.style.display = "";
   }
   function wireTips() {
+    // Scrolling moves an open tip along. The listener is only attached while a tip is open.
+    var current = null;
+    function follow() { if (current && (current.matches(":hover") || current.matches(":focus"))) placeTip(current); else stop(); }
+    function stop() { if (current) { current = null; window.removeEventListener("scroll", follow, true); } }
     var place = function (e) {
       var info = e.target.closest && e.target.closest(".info");
-      if (info) placeTip(info);
+      if (!info) return;
+      placeTip(info);
+      if (!current) window.addEventListener("scroll", follow, true);
+      current = info;
     };
     document.addEventListener("mouseover", place);
     document.addEventListener("focusin", place);
-    window.addEventListener("scroll", function () {
-      var open = document.querySelector(".info:hover, .info:focus");
-      if (open) placeTip(open);
-    }, true);
   }
 
   // ---------- Start ----------

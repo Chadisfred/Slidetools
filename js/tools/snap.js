@@ -314,8 +314,9 @@
   }
 
   function renderSnapNote() {
-    var el = $("arrSnapNote"), mode = ST.state.arrSnap, g = ST.calculate();
+    var el = $("arrSnapNote");
     if (!el) return;
+    var mode = ST.state.arrSnap, g = ST.calculate();
     if (mode === "guides") el.textContent = "Moves each shape's top left corner to the nearest guide in your template.";
     else if (mode === "cells") el.textContent = "Moves each shape's top left corner to the nearest column and row corner of the grid (" + g.cols + " x " + g.rows + ").";
     else el.textContent = "Moves each shape's top left corner to the nearest step of g (" + ST.exact(g.spacing) + " in), counted from the grid area's top left.";

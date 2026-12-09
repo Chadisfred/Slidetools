@@ -14,7 +14,7 @@ module.exports = [
       t.eq(emits, 1, 'selection events');
       t.eq(await p.evaluate(() => ST.selection.count), 1, 'shapes selected');
       t.budget('selection: PowerPoint runs for 50 changes', c.runs, 1);
-      t.budget('selection: syncs for one read', c.syncs, 3);
+      t.budget('selection: syncs for one read', c.syncs, 1);
     }
   }
 ];

@@ -294,8 +294,8 @@
     $("tyRead").addEventListener("click", readSelection);
     ST.on("reset", function () { PT_KEYS.forEach(markField); });
     renderFontState();
-    ST.on("selection", queueState);
-    ST.on("layout", queueState);
+    ST.on("selection", queueState, "typography");
+    ST.on("layout", queueState, "typography");
     ST.on("ready", queueState);
   }
 

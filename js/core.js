@@ -28,14 +28,32 @@
   // Tools are built when first opened, which can be after "ready". A "ready" handler added
   // late runs straight away, so a tool built later starts the same way as one built at load.
   var handlers = {}, readyFired = false;
-  ST.on = function (name, fn) {
+  // A handler can name the tool it belongs to. Its "change", "selection" and "layout"
+  // handlers then wait while that tool is closed, and run once when it opens again.
+  var OWNED = { change: true, selection: true, layout: true };
+  ST.on = function (name, fn, owner) {
+    if (owner && OWNED[name]) fn.owner = owner;
     (handlers[name] = handlers[name] || []).push(fn);
     if (name === "ready" && readyFired) setTimeout(function () { try { fn(); } catch (e) { if (window.console) console.error(e); } }, 0);
   };
   ST.emit = function (name, data) {
     if (name === "ready") readyFired = true;
     (handlers[name] || []).slice().forEach(function (fn) {
+      if (fn.owner && ST.isOpen && !ST.isOpen(fn.owner)) { (missed[fn.owner] = missed[fn.owner] || {})[name] = true; return; }
       try { fn(data); } catch (e) { if (window.console) console.error(e); }
+    });
+  };
+  // Runs the handlers a tool missed while it was closed, once per event.
+  var missed = {};
+  ST.catchUp = function (owner) {
+    var m = missed[owner];
+    if (!m) return;
+    delete missed[owner];
+    ["change", "selection", "layout"].forEach(function (name) {
+      if (!m[name]) return;
+      (handlers[name] || []).forEach(function (fn) {
+        if (fn.owner === owner) { try { fn(); } catch (e) { if (window.console) console.error(e); } }
+      });
     });
   };
   // Lets a tool built late catch up: the handlers added since a count was taken.
@@ -118,9 +136,20 @@
     if (saved) Object.keys(saved).forEach(function (k) { merged[k] = saved[k]; });
     ST.state = merged;
   };
+  var saveTimer = null;
   ST.save = function () {
+    clearTimeout(saveTimer); saveTimer = null;
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(ST.state)); } catch (e) { /* storage unavailable */ }
   };
+  // Typing saves after a short pause instead of on every key. Whatever is waiting is written
+  // when the panel closes or goes out of view.
+  ST.saveSoon = function () {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(ST.save, 300);
+  };
+  function flushSave() { if (saveTimer) ST.save(); }
+  window.addEventListener("pagehide", flushSave);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flushSave(); });
   ST.resetKeys = function (keys) {
     keys.forEach(function (k) { ST.state[k] = clone(ST.defaults[k]); });
     ST.save();
@@ -291,7 +320,7 @@
   // Call after any value changes: recalculates, saves and lets every tool update.
   ST.changed = function () {
     ST.calculate();
-    ST.save();
+    ST.saveSoon();
     ST.emit("change");
   };
 
@@ -365,11 +394,17 @@
     clearTimeout(selTimer);
     selTimer = setTimeout(readSelection, 120);
   };
+  // The text cursor is asked for in the same trip as the shapes, where PowerPoint can answer
+  // "no text" without an error. If that combined read fails, the shapes are read on their own.
+  var earlyText = true;
   function readSelection() {
     var seq = ++selSeq;
+    var withText = earlyText && ST.supports("1.5");
     PowerPoint.run(function (context) {
-      var shapes = context.presentation.getSelectedShapes();
+      var pres = context.presentation, range = null;
+      var shapes = pres.getSelectedShapes();
       shapes.load("items/left,items/top,items/width,items/height,items/type");
+      if (withText && pres.getSelectedTextRangeOrNullObject) { range = pres.getSelectedTextRangeOrNullObject(); range.load("start,length"); }
       return context.sync().then(function () {
         if (seq !== selSeq) return;
         var sel = ST.selection;
@@ -379,19 +414,20 @@
         sel.count = sel.items.length;
         if (sel.count) { sel.w = sel.items[0].w; sel.h = sel.items[0].h; sel.line = sel.items[0].line; }
         var types = shapes.items.map(function (s) { return s.type; });
-        return selectionKind(context, shapes.items, types).then(function (kind) { if (seq !== selSeq) return; sel.kind = kind; ST.emit("selection"); });
+        return selectionKind(context, shapes.items, types, range).then(function (kind) { if (seq !== selSeq) return; sel.kind = kind; ST.emit("selection"); });
       });
     }).catch(function () {
       if (seq !== selSeq) return;
+      if (withText) { earlyText = false; readSelection(); return; }
       ST.selection.count = 0; ST.selection.items = []; ST.selection.kind = "none";
       ST.emit("selection");
     });
   }
-  function selectionKind(context, items, types) {
+  function selectionKind(context, items, types, range) {
     if (!items.length) return Promise.resolve("none");
     if (types.every(function (t) { return t === "Table"; })) return Promise.resolve("table");
     if (types.every(function (t) { return t === "Image"; })) return Promise.resolve("picture");
-    return textCursor(context, items).then(function (inText) {
+    return textCursor(context, items, range).then(function (inText) {
       if (inText) return "text";
       // A picture placeholder counts as a picture
       if (items.length !== 1 || types[0] !== "Placeholder" || !ST.supports("1.8")) return "shape";
@@ -401,8 +437,9 @@
     });
   }
   // True when the cursor or highlighted text is inside a text box, not when whole shapes are selected.
-  function textCursor(context, items) {
+  function textCursor(context, items, early) {
     if (items.length !== 1 || !ST.supports("1.5")) return Promise.resolve(false);
+    if (early) return Promise.resolve(!early.isNullObject);
     try {
       var pres = context.presentation;
       var range = pres.getSelectedTextRangeOrNullObject ? pres.getSelectedTextRangeOrNullObject() : pres.getSelectedTextRange();

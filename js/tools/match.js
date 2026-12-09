@@ -194,7 +194,7 @@
     $("matchSelect").addEventListener("click", selectOnSlide);
     $("matchPrev").addEventListener("click", function () { step(-1); });
     $("matchNext").addEventListener("click", function () { step(1); });
-    ST.on("change", renderChips);
+    ST.on("change", renderChips, "match");
     ST.on("reset", renderChips);
     ST.on("ready", renderSupport);
     renderChips(); renderSupport();
