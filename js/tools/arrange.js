@@ -203,16 +203,8 @@
 
   function renderPaste() {
     var seg = $("pasteWhat");
-    if (!seg.children.length) {
-      [["position", "Position"], ["size", "Size"], ["both", "Both"]].forEach(function (o) {
-        var b = document.createElement("button");
-        b.textContent = o[1];
-        b.setAttribute("data-v", o[0]);
-        b.addEventListener("click", function () { ST.state.pasteWhat = o[0]; ST.changed(); });
-        seg.appendChild(b);
-      });
-    }
-    Array.prototype.forEach.call(seg.children, function (b) { b.classList.toggle("on", b.getAttribute("data-v") === (ST.state.pasteWhat || "both")); });
+    if (!seg.children.length) ST.ui.seg(seg, [["position", "Position"], ["size", "Size"], ["both", "Both"]], function (v) { ST.state.pasteWhat = v; ST.changed(); });
+    ST.ui.mark(seg, ST.state.pasteWhat || "both");
     var el = $("pasteAnchor");
     if (!el.children.length) {
       ANCHOR_NAMES.forEach(function (name, i) {
@@ -231,19 +223,10 @@
   }
   // ---------- Build ----------
   function seg(id, options, key) {
-    var el = $(id);
-    options.forEach(function (o) {
-      var b = document.createElement("button");
-      b.textContent = o[1];
-      b.addEventListener("click", function () {
-        ST.state[key] = o[0]; ST.save(); renderSegs();
-      });
-      b.setAttribute("data-v", o[0]);
-      el.appendChild(b);
-    });
+    ST.ui.seg($(id), options, function (v) { ST.state[key] = v; ST.save(); renderSegs(); });
   }
   function renderSegs() {
-    Array.prototype.forEach.call($("arrAlignTo").children, function (b) { b.classList.toggle("on", b.getAttribute("data-v") === ST.state.arrAlignTo); });
+    ST.ui.mark($("arrAlignTo"), ST.state.arrAlignTo);
   }
   function updateCalc() {
     var el = $("arrGapCalc");

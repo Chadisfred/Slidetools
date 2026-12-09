@@ -42,10 +42,6 @@
   }
 
   // ---------- Slide XML ----------
-  function readCrop(pic) {
-    var bf = kid(pic, NS_P, "blipFill"), r = bf && kid(bf, NS_A, "srcRect"), v = function (k) { return r && r.getAttribute(k) ? +r.getAttribute(k) / 100000 : 0; };
-    return { l: v("l"), t: v("t"), r: v("r"), b: v("b") };
-  }
   function writeCrop(doc, pic, c) {
     var bf = kid(pic, NS_P, "blipFill"), r = kid(bf, NS_A, "srcRect");
     if (!r) { r = make(doc, NS_A, "srcRect"); var blip = kid(bf, NS_A, "blip"); bf.insertBefore(r, blip ? blip.nextSibling : bf.firstChild); }
@@ -53,11 +49,6 @@
     // Stretch to the frame, as PowerPoint does for cropped pictures
     kids(bf, NS_A, "tile").forEach(function (t) { bf.removeChild(t); });
     if (!kid(bf, NS_A, "stretch")) { var st = make(doc, NS_A, "stretch"); st.appendChild(make(doc, NS_A, "fillRect")); bf.appendChild(st); }
-  }
-  function maxId(doc) {
-    var m = 0;
-    Array.prototype.forEach.call(doc.getElementsByTagNameNS(NS_P, "cNvPr"), function (c) { m = Math.max(m, +c.getAttribute("id") || 0); });
-    return m;
   }
   // A picture element that takes the shape's place, frame, outline, corners and effects
   function pictureFrom(doc, sp, rId, crop, apiBox, id) {
@@ -141,7 +132,7 @@
           var out = { placed: 0, text: 0, names: [] };
           return R.edit(context, function (doc, extra) {
             var boxes = list.map(function (s) { return { left: s.left, top: s.top, width: s.width, height: s.height, name: s.name, id: s.id }; });
-            var els = R.matchShapes(doc, boxes, ["sp", "pic"]), rId = null, next = maxId(doc) + 1;
+            var els = R.matchShapes(doc, boxes, ["sp", "pic"]), rId = null, next = R.maxId(doc) + 1;
             els.forEach(function (el, i) {
               if (!el) return;
               rId = rId || extra.addImage(image.bytes, image.ext);
@@ -201,7 +192,7 @@
   function moveCrop(i, quiet) {
     var f = factors(i);
     editPictures("move the crop", function (doc, pic) {
-      var c = readCrop(pic), m = movedCrop(c, f);
+      var c = R.readCrop(pic), m = movedCrop(c, f);
       if (["l", "t", "r", "b"].every(function (k) { return Math.abs(m[k] - c[k]) < 1e-5; })) return false;
       writeCrop(doc, pic, m); return true;
     }, function (n) {
@@ -211,7 +202,7 @@
   }
   function resetCrop() {
     editPictures("reset the crop", function (doc, pic, box) {
-      var c = readCrop(pic);
+      var c = R.readCrop(pic);
       if (!c.l && !c.t && !c.r && !c.b) return false;
       R.writeBox(pic, uncroppedBox(box, c));
       writeCrop(doc, pic, { l: 0, t: 0, r: 0, b: 0 }); return true;

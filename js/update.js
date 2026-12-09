@@ -65,7 +65,7 @@
     window.open(INSTALLER, "_blank");
   }
 
-  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  var esc = ST.esc;
   function open() {
     var st = state(), inst = installVersion();
     var body = '<div class="sheet-text">This panel is version <b>' + esc(ST.version || "unknown") + '</b>, install ' + (inst ? '<b>' + inst + '</b>' : 'from before version tracking') + '.' +

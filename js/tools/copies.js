@@ -94,7 +94,7 @@
     svg += '<circle cx="' + r[0] + '" cy="' + r[1] + '" r="3" class="cp-ref"/>';
     prev.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Preview of the copies">' + svg + '</svg>';
   }
-  function renderMode() { Array.prototype.forEach.call($("cpMode").children, function (b) { b.classList.toggle("on", b.getAttribute("data-v") === ST.state.cpMode); }); }
+  function renderMode() { ST.ui.mark($("cpMode"), ST.state.cpMode); }
   function syncUniform() { var u = !!ST.state.cpUniform; $("cpScaleV").disabled = u; if (u) { ST.state.cpScaleV = ST.state.cpScaleH; $("cpScaleV").value = ST.state.cpScaleV; } }
   function makeCopies(saved) {
     if (!ST.needOffice()) return;

@@ -11,6 +11,44 @@
   var NS_A = "http://schemas.openxmlformats.org/drawingml/2006/main";
   var EMU = 12700; // per point
 
+  // ---------- Zip reading ----------
+  function b64ToBytes(b64) {
+    var bin = atob(b64), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function inflate(bytes) {
+    var ds = new DecompressionStream("deflate-raw");
+    var stream = new Blob([bytes]).stream().pipeThrough(ds);
+    return new Response(stream).arrayBuffer().then(function (buf) { return new Uint8Array(buf); });
+  }
+  // Minimal ZIP reader: returns the text of entries whose names pass the filter. When the
+  // filter returns "raw", the entry is kept as its stored bytes, not inflated, so pictures
+  // can be written back unchanged without holding a second, inflated copy in memory.
+  function readZip(bytes, want) {
+    var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), eocd = -1;
+    for (var i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) { if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
+    if (eocd < 0) return Promise.reject(new Error("not a zip"));
+    var count = view.getUint16(eocd + 10, true), p = view.getUint32(eocd + 16, true), dec = new TextDecoder(), jobs = [];
+    for (var n = 0; n < count; n++) {
+      if (view.getUint32(p, true) !== 0x02014b50) break;
+      var method = view.getUint16(p + 10, true), crc = view.getUint32(p + 16, true), csize = view.getUint32(p + 20, true), usize = view.getUint32(p + 24, true);
+      var nameLen = view.getUint16(p + 28, true), extraLen = view.getUint16(p + 30, true), commentLen = view.getUint16(p + 32, true);
+      var local = view.getUint32(p + 42, true), name = dec.decode(bytes.subarray(p + 46, p + 46 + nameLen));
+      p += 46 + nameLen + extraLen + commentLen;
+      var w = want(name);
+      if (!w) continue;
+      var start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+      var data = bytes.subarray(start, start + csize);
+      if (w === "raw") { jobs.push(Promise.resolve({ name: name, raw: true, bytes: data, method: method, crc: crc, usize: usize })); continue; }
+      jobs.push((method === 8 ? inflate(data) : Promise.resolve(data)).then((function (nm) {
+        return function (raw) { return { name: nm, bytes: raw, get text() { return dec.decode(raw); } }; };
+      })(name)));
+    }
+    return Promise.all(jobs);
+  }
+  ST.zip = { b64ToBytes: b64ToBytes, readZip: readZip, inflate: inflate };
+
   // ---------- Zip writing (stored, no compression) ----------
   var CRC = (function () {
     var t = new Uint32Array(256);
@@ -251,7 +289,7 @@
       return context.sync().then(function () { before = shapePrint(shapes); return data.value; });
     }).then(function (value) {
       // Only XML is unpacked. Pictures and other media stay as their stored bytes and go back as they were.
-      return ST.zip.readZip(ST.zip.b64ToBytes(value), function (n) { return /\.(xml|rels)$/i.test(n) ? true : "raw"; });
+      return readZip(b64ToBytes(value), function (n) { return /\.(xml|rels)$/i.test(n) ? true : "raw"; });
     }).then(function (files) {
       var slideFiles = files.filter(function (f) { return /^ppt\/slides\/slide\d+\.xml$/.test(f.name); });
       if (slideFiles.length !== 1) throw new Error("Unexpected export");
@@ -306,7 +344,7 @@
     var data = slide.exportAsBase64();
     loadMaster(slide);
     return context.sync().then(function () {
-      return ST.zip.readZip(ST.zip.b64ToBytes(data.value), function (n) { return /\.(xml|rels)$/i.test(n); });
+      return readZip(b64ToBytes(data.value), function (n) { return /\.(xml|rels)$/i.test(n); });
     }).then(function (files) {
       var t = files.filter(function (f) { return /^ppt\/theme\/theme\d+\.xml$/.test(f.name); }).map(function (f) { return { name: f.name, text: f.text }; });
       if (t.length) themes[themeKey(slide)] = t;
@@ -345,7 +383,19 @@
     clear: function () { themes = {}; }
   };
 
-  ST.rebuild = { NS_P: NS_P, read: read, NS_A: NS_A, EMU: EMU, crc32: crc32, writeZip: writeZip, bytesToB64: bytesToB64,
+  // The highest shape id on a slide, so new shapes can take the ids after it
+  function maxId(doc) {
+    var m = 0;
+    Array.prototype.forEach.call(doc.getElementsByTagNameNS(NS_P, "cNvPr"), function (c) { m = Math.max(m, +c.getAttribute("id") || 0); });
+    return m;
+  }
+  // A picture's crop as fractions of each side
+  function readCrop(pic) {
+    var bf = kid(pic, NS_P, "blipFill"), r = bf && kid(bf, NS_A, "srcRect"), v = function (k) { return r && r.getAttribute(k) ? +r.getAttribute(k) / 100000 : 0; };
+    return { l: v("l"), t: v("t"), r: v("r"), b: v("b") };
+  }
+
+  ST.rebuild = { NS_P: NS_P, read: read, maxId: maxId, readCrop: readCrop, NS_A: NS_A, EMU: EMU, crc32: crc32, writeZip: writeZip, bytesToB64: bytesToB64,
                  kids: kids, kid: kid, make: make, cNvPr: cNvPr, xfrmOf: xfrmOf, readBox: readBox, writeBox: writeBox,
                  matchShapes: matchShapes, missText: missText, supported: supported, edit: edit, _mediaHelper: mediaHelper,
                  isBusy: function () { return busy; }, lastSwap: function () { return lastSwap; } };

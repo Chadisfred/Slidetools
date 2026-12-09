@@ -11,9 +11,8 @@
 (function () {
   "use strict";
 
-  var ST = window.ST;
-  var NS_P = "http://schemas.openxmlformats.org/presentationml/2006/main";
-  var NS_A = "http://schemas.openxmlformats.org/drawingml/2006/main";
+  var ST = window.ST, R = ST.rebuild;
+  var NS_P = R.NS_P, NS_A = R.NS_A;
 
   // ---------- Eases ----------
   function outOf(fin) { return function (t) { return 1 - fin(1 - t); }; }
@@ -183,8 +182,8 @@
     return e;
   }
   function P(doc, name, attrs, kidsList) { return el(doc, NS_P, name, attrs, kidsList); }
-  function kidsP(parent, name) { return Array.prototype.filter.call(parent.childNodes, function (n) { return n.nodeType === 1 && n.namespaceURI === NS_P && (!name || n.localName === name); }); }
-  function kidP(parent, name) { return kidsP(parent, name)[0] || null; }
+  function kidsP(parent, name) { return R.kids(parent, NS_P, name); }
+  function kidP(parent, name) { return R.kid(parent, NS_P, name); }
   function cond(doc, delay) { return P(doc, "stCondLst", null, [P(doc, "cond", { delay: delay })]); }
   function num(v) { return String(Math.round(v * 100000) / 100000); }
   function target(doc, spid) { return P(doc, "tgtEl", null, [P(doc, "spTgt", { spid: spid })]); }
@@ -494,7 +493,7 @@
     var f = (files || []).filter(function (x) { return x.name === "ppt/presentation.xml"; })[0];
     if (f) {
       var d = new DOMParser().parseFromString(f.text, "application/xml"), s = d.getElementsByTagNameNS(NS_P, "sldSz")[0];
-      if (s) return { w: +s.getAttribute("cx") / 12700, h: +s.getAttribute("cy") / 12700 };
+      if (s) return { w: +s.getAttribute("cx") / R.EMU, h: +s.getAttribute("cy") / R.EMU };
     }
     return { w: 960, h: 540 };
   }

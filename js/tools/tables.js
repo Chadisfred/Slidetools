@@ -42,11 +42,11 @@
       size: { on: true, rowMin: 1, rowStep: 0.25, fitColumns: true }
     };
   }
-  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  var clone = ST.deepCopy;
   function byId(id) { return styles.filter(function (s) { return s.id === id; })[0]; }
-  function nextId() { var id = 1; while (byId(id)) id++; return id; }
+  function nextId() { return ST.nextId(styles); }
   function pending(s) { return JSON.stringify(s.props) !== JSON.stringify(s.applied); }
-  function esc(t) { return String(t === null || t === undefined ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  var esc = ST.esc;
   function seed() { if (!styles.length) styles.push({ id: 1, name: "Default table", props: defaultProps(), applied: null }); }
 
   // ---------- The formatting rules (pure, shared by Insert and Format) ----------
@@ -652,7 +652,7 @@
       return context.sync();
     }).then(function () { failed.wider = !!(size && size.wider); return failed; });
   }
-  function joinWords(list) { return list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + " and " + list[list.length - 1]; }
+  var joinWords = ST.joinWords;
   function refusedNote(failed) {
     var note = failed && failed.length ? " PowerPoint didn't accept the " + joinWords(failed) + " settings, so those were left as they were." : "";
     if (failed && failed.wider) note += " The columns need more room than the grid area, so the table is wider.";
