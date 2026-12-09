@@ -8,6 +8,19 @@
    window.__count counts PowerPoint runs, syncs, slide exports, inserts and deletes, so
    checks can hold each action to a budget. window.__m is the deck, for checks to read. */
 window.__count = { runs: 0, syncs: 0, exports: 0, inserts: 0, deletes: 0 };
+// The whole file, from window.__file (bytes) when a check sets it. Counts opens and slices.
+// window.__inOrder makes it refuse slices asked for out of order, as some hosts may.
+window.__fileAsync = function (type, opts, cb) {
+  var bytes = window.__file; if (!bytes) { cb({ status: 'failed' }); return; }
+  window.__count.fileOpens = (window.__count.fileOpens || 0) + 1;
+  var size = opts.sliceSize, count = Math.ceil(bytes.length / size), nextIdx = 0;
+  cb({ status: 'succeeded', value: { size: bytes.length, sliceCount: count,
+    getSliceAsync: function (i, done) { setTimeout(function () {
+      if (window.__inOrder && i !== nextIdx) { done({ status: 'failed' }); return; }
+      nextIdx = i + 1; window.__count.slices = (window.__count.slices || 0) + 1;
+      done({ status: 'succeeded', value: { data: bytes.slice(i * size, (i + 1) * size) } }); }, 0); },
+    closeAsync: function (f) { if (f) f({ status: 'succeeded' }); } } });
+};
 window.__fixture = window.__fixture || (window.__fx && (window.__deck === "picture" ? window.__fx.slide : window.__fx.theme));
 if (window.__deck === "picture") (function(){
   var shapes=[], M=window.__m={inserted:[],deleted:[],sel:[],slides:[]};
@@ -32,8 +45,8 @@ if (window.__deck === "picture") (function(){
       insertSlidesFromBase64:function(b64,opt){ window.__count.inserts++; M.inserted.push({b64:b64,opt:opt}); window.__fixture=b64; var i=M.slides.map(function(s){return s.id;}).indexOf(opt.targetSlideId); M.slides.splice(i+1,0,slide('new'+M.inserted.length)); } },
       sync:function(){ return Promise.resolve(); } };
     return Promise.resolve().then(function(){ return task(ctx); }); } };
-  window.Office={ HostType:{PowerPoint:'PowerPoint'}, EventType:{DocumentSelectionChanged:'x'},
-    context:{ requirements:{isSetSupported:function(n,v){return parseInt(v.split('.')[1],10)<=10;}}, document:{addHandlerAsync:function(){}}, officeTheme:{bodyBackgroundColor:'#ffffff'} },
+  window.Office={ HostType:{PowerPoint:'PowerPoint'}, EventType:{DocumentSelectionChanged:'x'}, FileType:{Compressed:'compressed'},
+    context:{ requirements:{isSetSupported:function(n,v){return parseInt(v.split('.')[1],10)<=10;}}, document:{addHandlerAsync:function(){}, getFileAsync:window.__fileAsync}, officeTheme:{bodyBackgroundColor:'#ffffff'} },
     onReady:function(cb){ setTimeout(function(){cb({host:'PowerPoint'});},50); } };
 })(); else (function(){
 (function(){
@@ -64,8 +77,8 @@ if (window.__deck === "picture") (function(){
       getSelectedTextRangeOrNullObject:function(){ var t=M.sel.text; if(!t) return {isNullObject:true,load:function(){}}; return R(M.byId(t.id),t.start,t.len); } },
       sync:function(){ return Promise.resolve(); } };
     return Promise.resolve().then(function(){ return task(ctx); }); } };
-  window.Office={ HostType:{PowerPoint:'PowerPoint'}, EventType:{DocumentSelectionChanged:'x'},
-    context:{ requirements:{isSetSupported:function(n,v){return parseInt(v.split('.')[1],10)<=10;}}, document:{addHandlerAsync:function(){}}, officeTheme:{bodyBackgroundColor:'#ffffff'} },
+  window.Office={ HostType:{PowerPoint:'PowerPoint'}, EventType:{DocumentSelectionChanged:'x'}, FileType:{Compressed:'compressed'},
+    context:{ requirements:{isSetSupported:function(n,v){return parseInt(v.split('.')[1],10)<=10;}}, document:{addHandlerAsync:function(){}, getFileAsync:window.__fileAsync}, officeTheme:{bodyBackgroundColor:'#ffffff'} },
     onReady:function(cb){ setTimeout(function(){cb({host:'PowerPoint'});},50); } };
   // Deck
   var T={name:'Segoe UI',size:28,bold:true,color:'#0071E3'};

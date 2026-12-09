@@ -143,7 +143,7 @@
     return theme.concat(tints, template, palette);
   }
   ST.palette = { list: allColours, ensure: function () { return ensure(); } };
-  ST.zip = { b64ToBytes: b64ToBytes, readZip: readZip }; // also used by Snap to read template guides
+  ST.zip = { b64ToBytes: b64ToBytes, readZip: readZip, inflate: inflate }; // also used by Snap to read template guides
   function updateDatalist() {
     var dl = document.getElementById("paletteList");
     if (!dl) { dl = document.createElement("datalist"); dl.id = "paletteList"; document.body.appendChild(dl); }

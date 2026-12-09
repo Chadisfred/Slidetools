@@ -130,7 +130,7 @@ Tips:
    3. Steps: every `g` from the grid area's top left. Can snap all four edges.
 9. With Guides chosen, the More level reports the guides: how many there are, their spacing, any that sit slightly off the pattern, for example "8.34722 in (1 pt right)", and where they were found. Use for grid sets the grid spacing and the grid area's left and top from the guides at full precision. Read again refreshes them after you move, add or remove guides.
 
-Guides are read from a read only copy of the open file, so they're never changed. The copy is taken once and kept until you click Read again. If PowerPoint won't hand over the file, the panel falls back to a copy of the slide (PowerPoint API 1.8). That fallback only has the layout and master guides, and the report says so.
+Guides from, at the More level, picks Presentation, Template or Both (the default). Presentation guides are read from a read only copy of the open file, so they're never changed, and only the parts of the copy that hold them are fetched. The guides found are saved with the presentation, so snapping after you reopen the panel or the file doesn't read the file again. Click Read again after moving guides. Template guides come from the same read, or from a copy of the slide when only Template is chosen, and are kept for each layout. If PowerPoint won't hand over the file, presentation guides can't be checked, and the report says so.
 
 If shapes drift a little further from the guides the further they are across the slide, the step size is slightly off. PowerPoint shows guide positions to two decimal places, so a 30 pt guide grid (0.41667 in) looks like 0.42. Use for grid, or typing `30pt` in Grid spacing, fixes it.
 
