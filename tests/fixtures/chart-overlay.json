@@ -1,0 +1,86 @@
+{
+ "groups": [
+  {
+   "name": "Chart 1 title",
+   "box": [
+    36,
+    108,
+    432,
+    30
+   ],
+   "shapes": [
+    [
+     "text",
+     "Investments",
+     "1400",
+     "1",
+     "accent1",
+     "Avenir Next LT Pro"
+    ],
+    [
+     "text",
+     "(MEUR)",
+     "1000",
+     "0",
+     "accent1",
+     "Avenir Next LT Pro"
+    ]
+   ]
+  },
+  {
+   "name": "Chart 1 legend",
+   "box": [
+    342,
+    398,
+    126,
+    16
+   ],
+   "shapes": [
+    [
+     "key",
+     "accent1",
+     [
+      342,
+      402,
+      8,
+      8
+     ]
+    ],
+    [
+     "text",
+     "Revenue",
+     "1000",
+     "0",
+     "tx1",
+     "Avenir Next LT Pro"
+    ],
+    [
+     "key",
+     "accent1/50",
+     [
+      410,
+      405,
+      8,
+      2
+     ]
+    ],
+    [
+     "text",
+     "Growth",
+     "1000",
+     "0",
+     "tx1",
+     "Avenir Next LT Pro"
+    ]
+   ]
+  }
+ ],
+ "plot": [
+  0,
+  0.1173,
+  0.662,
+  0.8827
+ ],
+ "builtInLegend": false,
+ "size": "1000"
+}

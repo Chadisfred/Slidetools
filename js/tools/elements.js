@@ -45,44 +45,11 @@
       tint: clr(slot, null, null, 30000), mist: '<a:srgbClr val="FFFFFF"><a:alpha val="90000"/></a:srgbClr>'
     };
   }
-  // runs: [{ t, b, i, sz, c (colour XML), mj (heading font) }]
-  function para(runs, o) {
-    o = o || {};
-    var ppr = "";
-    var attrs = (o.align ? ' algn="' + o.align + '"' : "") + (o.bullet ? ' marL="' + e(o.marL) + '" indent="' + e(-o.marL) + '"' : ' marL="0" indent="0"');
-    var inner = (o.spcBef ? '<a:spcBef><a:spcPts val="' + Math.round(o.spcBef * 100) + '"/></a:spcBef>' : "") +
-      (o.bullet ? '<a:buClr>' + o.bullet.c + '</a:buClr><a:buSzPct val="100000"/><a:buFont typeface="Arial"/><a:buChar char="' + o.bullet.ch + '"/>' : "<a:buNone/>");
-    ppr = "<a:pPr" + attrs + ">" + inner + "</a:pPr>";
-    var body = runs.map(function (r) {
-      var rpr = '<a:rPr lang="en-US" sz="' + Math.round(r.sz * 100) + '"' + (r.b ? ' b="1"' : ' b="0"') + (r.i ? ' i="1"' : "") + ' dirty="0"><a:solidFill>' + r.c + '</a:solidFill><a:latin typeface="' + (r.mj ? "+mj-lt" : "+mn-lt") + '"/></a:rPr>';
-      return "<a:r>" + rpr + "<a:t>" + x(r.t) + "</a:t></a:r>";
-    }).join("");
-    var end = runs[0] ? '<a:endParaRPr lang="en-US" sz="' + Math.round(runs[0].sz * 100) + '" dirty="0"/>' : "";
-    return "<a:p>" + ppr + body + end + "</a:p>";
-  }
-  function txBody(paras, inset, anchor) {
-    return '<p:txBody><a:bodyPr wrap="square" lIns="' + e(inset.l) + '" tIns="' + e(inset.t) + '" rIns="' + e(inset.r) + '" bIns="' + e(inset.b) + '" anchor="' + (anchor || "t") + '" rtlCol="0"><a:noAutofit/></a:bodyPr><a:lstStyle/>' + paras.join("") + "</p:txBody>";
-  }
-  function sp(id, name, b, o) {
-    o = o || {};
-    var xf = '<a:xfrm' + (o.rot ? ' rot="' + o.rot + '"' : "") + '><a:off x="' + e(b.x) + '" y="' + e(b.y) + '"/><a:ext cx="' + e(b.w) + '" cy="' + e(b.h) + '"/></a:xfrm>';
-    var fill = o.fillXml || (o.fill ? "<a:solidFill>" + o.fill + "</a:solidFill>" : "<a:noFill/>");
-    var tx = o.text || txBody([para([{ t: "", sz: 12, c: clr("tx1") }])], { l: 0, t: 0, r: 0, b: 0 });
-    return '<p:sp><p:nvSpPr><p:cNvPr id="' + id + '" name="' + x(name) + '"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>' +
-      '<p:spPr>' + xf + '<a:prstGeom prst="' + (o.geom || "rect") + '"><a:avLst/></a:prstGeom>' + fill + R.lineXml(o.line ? e(o.line.w) : 0, o.line ? o.line.c : null) + "</p:spPr>" + tx + "</p:sp>";
-  }
-  function group(id, name, b, kids) {
-    return '<p:grpSp xmlns:p="' + NS_P + '" xmlns:a="' + NS_A + '"><p:nvGrpSpPr><p:cNvPr id="' + id + '" name="' + x(name) + '"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>' +
-      '<p:grpSpPr><a:xfrm><a:off x="' + e(b.x) + '" y="' + e(b.y) + '"/><a:ext cx="' + e(b.w) + '" cy="' + e(b.h) + '"/><a:chOff x="' + e(b.x) + '" y="' + e(b.y) + '"/><a:chExt cx="' + e(b.w) + '" cy="' + e(b.h) + '"/></a:xfrm></p:grpSpPr>' + kids.join("") + "</p:grpSp>";
-  }
+  var para = R.shapes.para, txBody = R.shapes.txBody, sp = R.shapes.sp, group = R.shapes.group;
 
   // ---------- Text size estimates (pure) ----------
   // How tall wrapped text is. PowerPoint does the real wrapping; this keeps bands close to it.
-  function linesFor(text, sz, width) {
-    var perLine = Math.max(4, Math.floor(width / (sz * 0.5)));
-    return String(text || "").split("\n").reduce(function (n, p) { return n + Math.max(1, Math.ceil(p.length / perLine)); }, 0);
-  }
-  function textH(text, sz, width) { return linesFor(text, sz, width) * sz * 1.2; }
+  var textH = R.shapes.textH;
   function bullets(text) { return String(text || "").split(/\r?\n/).map(function (s) { return s.replace(/^\s*[-•▪*]\s*/, "").trim(); }).filter(Boolean); }
   // The arrow for a value such as +7.0% or -2: up, down, flat for zero, none without a number
   function arrowFor(value) {
