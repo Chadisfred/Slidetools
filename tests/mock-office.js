@@ -20,7 +20,7 @@ if (window.__deck === "picture") (function(){
   sh('pic2','Image','Cropped photo',100,300,200,100);
   sh('ph','Placeholder','Picture Placeholder 2',500,100,150,150,{placeholderFormat:{containedType:'Image',load:function(){}}});
   M.shapes=shapes; M.byId=function(id){ return shapes.filter(function(s){return s.id===id;})[0]; };
-  function slide(id){ return {id:id, shapes:{items:[],load:function(){}}, setSelectedShapes:function(ids){ M.selectedAfter=ids; }, exportAsBase64:function(){ window.__count.exports++; return {value:window.__fixture}; }, delete:function(){ window.__count.deletes++; M.deleted.push(id); M.slides=M.slides.filter(function(x){return x.id!==id;}); }}; }
+  function slide(id){ return {id:id, slideMaster:{id:'m1',load:function(){}}, shapes:{items:[],load:function(){}}, setSelectedShapes:function(ids){ M.selectedAfter=ids; }, exportAsBase64:function(){ window.__count.exports++; return {value:window.__fixture}; }, delete:function(){ window.__count.deletes++; M.deleted.push(id); M.slides=M.slides.filter(function(x){return x.id!==id;}); }}; }
   M.slides=[slide('s1'),slide('s2')];
   function coll(items){ return { items:items, load:function(){} }; }
   var presTags=window.__tags||{}; M.presTags=presTags; function tagsColl(store){ return { add:function(k,v){store[k.toUpperCase()]=String(v);}, delete:function(k){delete store[k.toUpperCase()];}, getItemOrNullObject:function(k){ var K=k.toUpperCase(); return { isNullObject:!(K in store), value:store[K], load:function(){} }; } }; }
@@ -183,7 +183,7 @@ if (window.__deck === "picture") (function(){
 (function(){
   // Theme colours as PowerPoint reports them, and exports of the Office theme with template colours
   var map={Dark1:'#000000',Light1:'#FFFFFF',Dark2:'#44546A',Light2:'#E7E6E6',Accent1:'#4472C4',Accent2:'#ED7D31',Accent3:'#A5A5A5',Accent4:'#FFC000',Accent5:'#5B9BD5',Accent6:'#70AD47'};
-  window.__m.slides.forEach(function(sl){ sl.themeColorScheme={getThemeColor:function(k){ return {value:map[k]}; }}; sl.exportAsBase64=function(){ window.__count.exports++; return {value:window.__fixture}; }; });
+  window.__m.slides.forEach(function(sl){ sl.themeColorScheme={getThemeColor:function(k){ return {value:map[k]}; }}; sl.slideMaster={id:'m1',load:function(){}}; sl.exportAsBase64=function(){ window.__count.exports++; return {value:window.__fixture}; }; });
 })();
 
 })();

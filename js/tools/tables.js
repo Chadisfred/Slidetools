@@ -290,12 +290,18 @@
 
   // Loads a table shape's text, size, merged areas and Slide Tools tag.
   function readTable(context, shape) {
+    var finish = queueRead(shape);
+    return context.sync().then(finish);
+  }
+  // Asks for a table's details without a round trip, so several tables can be read in one.
+  // Returns the function that reads the answers once the sync is done.
+  function queueRead(shape) {
     var table = shape.getTable(), tag = shape.tags.getItemOrNullObject(TABLE_TAG);
     table.load("rowCount,columnCount,values");
     tag.load("value");
     var areas = table.getMergedAreas();
     areas.load("items/rowIndex,items/columnIndex,items/rowCount,items/columnCount");
-    return context.sync().then(function () {
+    return function () {
       var merged = {}, anchors = {};
       areas.items.forEach(function (a) {
         anchors[a.rowIndex + "," + a.columnIndex] = true;
@@ -304,7 +310,7 @@
       });
       var t = tag.isNullObject ? {} : parseTag(tag.value);
       return { table: table, shape: shape, rows: table.rowCount, cols: table.columnCount, values: table.values, merged: merged, anchors: anchors, tag: t };
-    });
+    };
   }
   // Each column's width or each row's height in points, or nulls when this PowerPoint can't
   // report them. A row's height is the height it shows, which text can make taller than set.
@@ -318,6 +324,18 @@
     } catch (e) { return Promise.resolve(list.map(function () { return null; })); }
     var size = function (it) { var v = kind === "row" ? (typeof it.currentHeight === "number" ? it.currentHeight : it.height) : it.width; return typeof v === "number" ? v : null; };
     return context.sync().then(function () { return list.map(size); }, function () { return list.map(function () { return null; }); });
+  }
+  // Column widths and row heights in one trip.
+  function readBothSizes(context, table, cols, rows) {
+    var w = [], h = [];
+    try {
+      for (var c = 0; c < cols; c++) { var col = table.columns.getItemAt(c); col.load("width"); w.push(col); }
+      for (var r = 0; r < rows; r++) { var row = table.rows.getItemAt(r); row.load("height,currentHeight"); h.push(row); }
+    } catch (e) { return Promise.resolve({ widths: w.map(function () { return null; }), heights: h.map(function () { return null; }) }); }
+    var num = function (v) { return typeof v === "number" ? v : null; };
+    return context.sync().then(function () {
+      return { widths: w.map(function (x) { return num(x.width); }), heights: h.map(function (x) { return num(typeof x.currentHeight === "number" ? x.currentHeight : x.height); }) };
+    }, function () { return { widths: w.map(function () { return null; }), heights: h.map(function () { return null; }) }; });
   }
   function readWidths(context, table, cols) { return readSizes(context, table, cols, "col"); }
   // ---------- Line check ----------
@@ -477,6 +495,20 @@
   // kinds PowerPoint refused (empty when everything applied). fresh: a table just inserted.
   // Unless the style says otherwise, spaces at the start and end of cells are trimmed first,
   // so column widths and wrapping are worked out on the clean text.
+  // Trims spaces and lines up decimals in one write, changing only the cells that need it.
+  function textCells(context, info, roles, trim, dec) {
+    var values = trim ? trimmedValues(info.values).values : info.values;
+    if (dec) values = decimalValues(values, roles).values;
+    var count = 0;
+    for (var r = 0; r < info.rows; r++) for (var c = 0; c < info.cols; c++) {
+      if (values[r][c] === info.values[r][c]) continue;
+      if (info.merged[r + "," + c] && !info.anchors[r + "," + c]) continue;
+      info.table.getCellOrNullObject(r, c).text = values[r][c];
+      count++;
+    }
+    if (!count) { info.values = values; return Promise.resolve(0); }
+    return context.sync().then(function () { info.values = values; return count; });
+  }
   // Rewrites only the number cells that need padding to line up their decimals.
   function decimalCells(context, info, roles) {
     var res = decimalValues(info.values, roles), count = 0;
@@ -489,18 +521,77 @@
     return context.sync().then(function () { info.values = res.values; return count; });
   }
   function formatTable(context, info, style, roles, fresh) {
-    var refused = [];
-    var first = style.props.trimSpaces !== false && !fresh
-      ? trimCells(context, info).catch(function (e) { if (window.console) console.error("Table spaces:", e); refused.push("trim spaces"); })
-      : Promise.resolve();
-    if (style.props.alignDecimals !== false && !fresh) {
-      first = first.then(function () { return decimalCells(context, info, roles); })
+    var refused = [], trim = style.props.trimSpaces !== false && !fresh, dec = style.props.alignDecimals !== false && !fresh;
+    // Trimmed and lined up text goes in one write. If PowerPoint refuses it, each is tried on
+    // its own, so the message can name the one it refused.
+    var before = info.values;
+    var first = trim || dec ? textCells(context, info, roles, trim, dec).catch(function () {
+      info.values = before;
+      var step = trim
+        ? trimCells(context, info).catch(function (e) { if (window.console) console.error("Table spaces:", e); refused.push("trim spaces"); })
+        : Promise.resolve();
+      if (dec) step = step.then(function () { return decimalCells(context, info, roles); })
         .catch(function (e) { if (window.console) console.error("Table decimals:", e); refused.push("line up decimals"); });
-    }
+      return step;
+    }) : Promise.resolve();
     return first.then(function () { return formatRules(context, info, style, roles, fresh); })
       .then(function (failed) { refused.forEach(function (f) { failed.unshift(f); }); return failed; });
   }
+  // Every setting goes to PowerPoint in as few requests as possible: table settings, column
+  // widths, every cell group and the starting row heights together, in pieces of about
+  // 300 changes for big tables. If PowerPoint refuses, the settings are sent again one kind
+  // at a time, so the message can name what it refused.
+  var BATCH_OPS = 300;
   function formatRules(context, info, style, roles, fresh) {
+    var props = cellProps(info.values, roles, style.props, info.merged);
+    var size = style.props.size && style.props.size.on ? columnWidths(info.values, roles, style.props, info.merged) : null;
+    var min = size ? size.g * (Number(style.props.size.rowMin) || 1) : 0, step = size ? size.g * (Number(style.props.size.rowStep) || 0.25) : 0;
+    var ops = [], rows = [];
+    ops.push(function () {
+      var s = info.table.styleSettings;
+      s.style = "NoStyleNoGrid";
+      s.areRowsBanded = false; s.areColumnsBanded = false;
+      s.isFirstRowHighlighted = false; s.isFirstColumnHighlighted = false;
+      s.isLastRowHighlighted = false; s.isLastColumnHighlighted = false;
+    });
+    if (size) ops.push(function () { size.widths.forEach(function (w, c) { info.table.columns.getItemAt(c).width = w; }); });
+    GROUPS.forEach(function (g) {
+      for (var r = 0; r < info.rows; r++) for (var c = 0; c < info.cols; c++) {
+        if (info.merged[r + "," + c] && !info.anchors[r + "," + c]) continue;
+        ops.push(cellOp(g, r, c));
+      }
+    });
+    function cellOp(g, r, c) { return function () { g[1](info.table.getCellOrNullObject(r, c), props[r][c], fresh); }; }
+    if (size) ops.push(function () { for (var r = 0; r < info.rows; r++) { var row = info.table.rows.getItemAt(r); row.height = min; rows.push(row); } });
+    var at = 0;
+    function send() {
+      var n = 0;
+      while (at < ops.length && n < BATCH_OPS) { ops[at++](); n++; }
+      return context.sync().then(function () { return at < ops.length ? send() : null; });
+    }
+    var batch;
+    try { batch = send(); } catch (e) { batch = Promise.reject(e); }
+    return batch.then(function () {
+      var failed = [];
+      if (!size) return finish(failed);
+      // Rows that text made taller round up to whole steps
+      rows.forEach(function (row) { row.load("currentHeight"); });
+      return context.sync().then(function () {
+        rows.forEach(function (row) {
+          if (row.currentHeight > min + 0.5) row.height = min + Math.ceil((row.currentHeight - min) / step - 1e-6) * step;
+        });
+        return finish(failed);
+      }, function (e) { if (window.console) console.error("Table row heights:", e); failed.push("row height"); return finish(failed); });
+    }, function (e) {
+      if (window.console) console.error("Table batch, trying each kind:", e);
+      return formatRulesStepwise(context, info, style, roles, fresh);
+    });
+    function finish(failed) {
+      info.shape.tags.add(TABLE_TAG, JSON.stringify({ s: style.id, r: normRoles(roles, info.cols).join("") }));
+      return context.sync().then(function () { failed.wider = !!(size && size.wider); return failed; });
+    }
+  }
+  function formatRulesStepwise(context, info, style, roles, fresh) {
     var props = cellProps(info.values, roles, style.props, info.merged), failed = [];
     function settings() {
       try {
@@ -836,21 +927,22 @@
         slides.items.forEach(function (sl) { everything = everything.concat(sl.shapes.items); });
         return tableShapes(context, everything);
       }).then(function (tables) {
-        var i = 0;
-        function next() {
-          if (i >= tables.length) return Promise.resolve();
-          var shape = tables[i++];
-          return readTable(context, shape).then(function (info) {
-            var style = byId(info.tag.s);
-            if (!style) return next();
+        // Every table is read in one trip, then the linked ones are formatted in turn
+        var reads = tables.map(queueRead);
+        return (tables.length ? context.sync() : Promise.resolve()).then(function () {
+          var linked = reads.map(function (finish) { return finish(); }).filter(function (info) { return byId(info.tag.s); });
+          var i = 0;
+          function next() {
+            if (i >= linked.length) return Promise.resolve();
+            var info = linked[i++];
             done++;
-            return formatTable(context, info, style, info.tag.r ? info.tag.r.split("") : guessRoles(info.values)).then(function (failed) {
+            return formatTable(context, info, byId(info.tag.s), info.tag.r ? info.tag.r.split("") : guessRoles(info.values)).then(function (failed) {
               failed.forEach(function (f) { if (refused.indexOf(f) < 0) refused.push(f); });
               return next();
             });
-          });
-        }
-        return next();
+          }
+          return next();
+        });
       }).then(function () {
         styles.forEach(function (s) { s.applied = clone(s.props); });
         return saveStyles();
@@ -882,8 +974,7 @@
           current = { shapeId: shape.id, cols: info.cols, rows: info.rows, values: info.values, roles: roles, styleId: info.tag.s || 0, saved: !!info.tag.r, widths: [], heights: [] };
           if (!same) DIMS.col.pick = {};
           if (!sameRows) DIMS.row.pick = {};
-          return readSizes(context, info.table, info.cols, "col").then(function (w) { current.widths = w; return readSizes(context, info.table, info.rows, "row"); })
-            .then(function (h) { current.heights = h; });
+          return readBothSizes(context, info.table, info.cols, info.rows).then(function (r) { current.widths = r.widths; current.heights = r.heights; });
         });
       });
     }).catch(function (e) {

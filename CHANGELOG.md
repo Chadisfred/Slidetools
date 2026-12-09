@@ -2,6 +2,15 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.5.0] 2026-12-09
+
+### Changed
+
+1. Tables Update all reads every linked table in one step, then formats each table with far fewer trips to PowerPoint. Trimming and decimals are written together, and the cell formatting is sent in large batches. If PowerPoint refuses a batch, the table is formatted step by step as before. On a mock deck with three tables, Update all went from 46 trips to 21, and Insert table from 22 to 14.
+2. Colouring text works on every selected shape together. Plain shapes are coloured in one step, and shapes with styled text are read and recoloured together. Colouring four shapes, two of them styled, went from 11 trips to 4.
+3. The theme is read from the slide once per master and shared by Colours, Elements and Typography, instead of each tool exporting the slide again.
+4. Typography fonts and Animation copy and capture read the slide without taking the lock used for changing slides, and without unpacking pictures.
+
 ## [4.4.1] 2026-12-09
 
 ### Fixed

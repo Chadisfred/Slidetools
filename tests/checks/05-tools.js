@@ -65,7 +65,7 @@ module.exports = [
       await p.click('#colTarget [data-v=text]');
       const c = await t.count(p, () => p.click('#colTheme .swatch:nth-child(6)'), 400);
       t.eq(await p.evaluate(() => ['100', '101', '102', '103'].map(id => __m.font(id).color)), ['#ED7D31', '#ED7D31', '#ED7D31', '#ED7D31'], 'text is Accent 2');
-      t.budget('colours: syncs to colour text in 4 shapes', c.syncs, 7);
+      t.budget('colours: syncs to colour text in 4 shapes', c.syncs, 4);
     }
   }
 ];
