@@ -2,6 +2,20 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.7.0] 2026-12-09
+
+### Added
+
+1. Charts: Title and Unit line boxes for the selected chart. The title goes at the chart's top left in bold at the title size, with the unit line under it at the base size, both in the highlight colour. They replace the chart's built-in title, and a first format starts with the chart's own title text.
+2. Charts: a side legend, now the default. Coloured squares, or short lines for line series, with the series names, in two columns at the chart's bottom right, beside the plot. The plot area makes room for the title and the legend. Bottom and Top still use PowerPoint's own legend.
+3. Chart styles have a title size and a number of legend columns.
+
+### Changed
+
+1. The default chart text is 10 pt, with 14 pt titles. Styles already saved in a presentation keep their sizes.
+2. Formatting a chart again replaces its title and legend, so they never pile up.
+3. The shape builders that Elements uses are shared with Charts, with a font name option for chart text.
+
 ## [4.6.0] 2026-12-09
 
 ### Added

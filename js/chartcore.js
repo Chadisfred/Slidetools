@@ -46,7 +46,9 @@
   // series: every series sorted by its order value, which formatting never changes, so saved
   // roles line up with the same series after a series moves to another chart group.
   function info(chartDoc) {
-    var plot = chartDoc.getElementsByTagNameNS(NS_C, "plotArea")[0], out = { groups: [], series: [], categories: [], supported: false, bars: 0 };
+    var plot = chartDoc.getElementsByTagNameNS(NS_C, "plotArea")[0], out = { groups: [], series: [], categories: [], supported: false, bars: 0, title: "" };
+    var title = chartDoc.getElementsByTagNameNS(NS_C, "title")[0];
+    if (title) out.title = Array.prototype.map.call(title.getElementsByTagNameNS(R.NS_A, "t"), function (t) { return t.textContent; }).join("").trim();
     if (!plot) return out;
     var groups = els(plot).filter(isGroup), first = null;
     groups.forEach(function (g) {
@@ -112,7 +114,7 @@
   // second axis, dotted grey gridlines and a solid baseline. Colours are theme slots, so charts
   // follow the theme.
   var DEFAULT_STYLE = {
-    font: "Avenir Next LT Pro", size: 12, text: "tx1", catBold: true,
+    font: "Avenir Next LT Pro", size: 10, titleSize: 14, text: "tx1", catBold: true,
     accents: ["accent1", "accent2", "accent3", "accent4", "accent5", "accent6"],
     highlight: "accent1", muted: "bg1/85", dark: "accent1/50",
     grid: true, gridDash: "sysDot", gridWidth: 0.75, gridColour: "bg1/65",
@@ -120,7 +122,7 @@
     numFmt: "#,##0", numFmt2: "0%",
     gap: 60, overlap: 0, segLine: true, segColour: "bg1", segWidth: 0.75,
     lineWidth: 2.25, markers: false, smooth: false,
-    labels: "none", legend: "bottom"
+    labels: "none", legend: "side", legendColumns: 2
   };
   // Starting roles: one bar series is the highlight, lines are dark, the rest take accents in turn
   function defaultRoles(chart) {
@@ -178,7 +180,7 @@
 
     // New chart groups: bars before lines, main axis before second
     var total = sers.length, hiIdx = !highlight || highlight.mode === "none" ? -1 : highlight.mode === "cat" ? +highlight.cat : chart.categories.length - 1;
-    var accent = 0, labelPos = { bar: { end: stacked ? "ctr" : "outEnd", inside: stacked ? "ctr" : "inEnd" }, line: { end: "t", inside: "ctr" } };
+    var accent = 0, colours = [], labelPos = { bar: { end: stacked ? "ctr" : "outEnd", inside: stacked ? "ctr" : "inEnd" }, line: { end: "t", inside: "ctr" } };
     [["bar", 1], ["bar", 2], ["line", 1], ["line", 2]].forEach(function (key) {
       var mine = sers.filter(function (s, i) { return roles[i].type === key[0] && (+roles[i].axis === 2 ? 2 : 1) === key[1]; });
       if (!mine.length) return;
@@ -197,6 +199,7 @@
       var r = roles[i], bar = r.type === "bar", kind = bar ? "barSer" : "lineSer";
       ["spPr", "invertIfNegative", "pictureOptions", "dPt", "dLbls", "marker", "smooth", "shape"].forEach(function (n) { put(s, kind, n, null); });
       var spec = r.emphasis === "highlight" ? st.highlight : r.emphasis === "muted" ? st.muted : r.emphasis === "dark" ? st.dark : st.accents[accent++ % st.accents.length];
+      colours[i] = spec;
       if (bar) {
         var edge = stacked && st.segLine ? R.lineXml(+st.segWidth * R.EMU, R.specXml(st.segColour)) : null;
         var point = r.emphasis === "highlight" && hiIdx >= 0;
@@ -242,17 +245,80 @@
     // The built-in title goes (titles are text boxes), the legend shows when there is more than one series
     put(chartEl, "chart", "title", null);
     put(chartEl, "chart", "autoTitleDeleted", v("autoTitleDeleted", 1));
-    put(chartEl, "chart", "legend", st.legend !== "none" && total > 1 ?
+    put(chartEl, "chart", "legend", (st.legend === "bottom" || st.legend === "top") && total > 1 ?
       "<c:legend>" + v("legendPos", st.legend === "top" ? "t" : "b") + v("overlay", 0) + spXml(null) + textXml(st, false) + "</c:legend>" : null);
     put(plot, "plotArea", "spPr", spXml(null));
     put(space, "chartSpace", "roundedCorners", v("roundedCorners", 0));
     put(space, "chartSpace", "spPr", spXml(null));
     put(space, "chartSpace", "txPr", textXml(st, false));
-    return { ok: true, series: total };
+    return { ok: true, series: total, colours: colours, types: roles.map(function (r) { return r.type; }) };
   }
 
   function summary(groups) {
     return groups.map(function (g) { return g.type + " with " + g.series.length + " series"; }).join(" and ") || "no series";
+  }
+
+  // ---------- Title, unit line and side legend ----------
+  // These are slide shapes placed inside the chart's box, not chart parts, so they look the same
+  // in every PowerPoint version. They are named after the chart so a new format replaces them.
+  function overlayNames(chartName) { return [chartName + " title", chartName + " legend"]; }
+  // Takes out the title and legend shapes an earlier format added for this chart
+  function removeOverlay(doc, chartName) {
+    var names = overlayNames(chartName), tree = doc.getElementsByTagNameNS(R.NS_P, "spTree")[0];
+    if (!tree) return;
+    els(tree).forEach(function (el) { var c = R.cNvPr(el); if (c && names.indexOf(c.getAttribute("name")) >= 0) tree.removeChild(el); });
+  }
+  // The plot area's place in the chart, as fractions of the chart's box, or null for automatic
+  function plotLayout(chartDoc, f) {
+    var plot = chartDoc.getElementsByTagNameNS(NS_C, "plotArea")[0];
+    if (!plot) return;
+    var r = function (n) { return Math.max(0, Math.min(1, Math.round(n * 10000) / 10000)); };
+    put(plot, "plotArea", "layout", f ? "<c:layout><c:manualLayout>" + v("layoutTarget", "outer") + v("xMode", "edge") + v("yMode", "edge") +
+      v("x", r(f.x)) + v("y", r(f.y)) + v("w", r(f.w)) + v("h", r(f.h)) + "</c:manualLayout></c:layout>" : "<c:layout/>");
+  }
+  // Works out the title, unit line and side legend for a chart box { left, top, width, height } in points.
+  // o: { style, name (the chart's), title, unit, series: [{ name, type, colour (spec) }], firstId }.
+  // Returns { plot (fractions for plotLayout, or null), xml: [group XML], used (ids taken) }.
+  function overlay(box, o) {
+    var st = Object.assign({}, DEFAULT_STYLE, o.style || {}), S = R.shapes, size = +st.size || 10, tSize = +st.titleSize || 14;
+    var font = st.font || undefined, names = overlayNames(o.name), id = o.firstId, xml = [];
+    var text = function (t, sz, bold, colour, b, anchor) {
+      return S.sp(id++, "Text", b, { text: S.txBody([S.para([{ t: t, sz: sz, b: bold, c: colour, font: font }])], { l: 0, t: 0, r: 0, b: 0 }, anchor) });
+    };
+    // Title block at the top left
+    var title = String(o.title || "").trim(), unit = String(o.unit || "").trim(), top = 0;
+    if (title || unit) {
+      var gid = id++, kids = [], y = box.top, hi = R.specXml(st.highlight);
+      if (title) { kids.push(text(title, tSize, true, hi, { x: box.left, y: y, w: box.width, h: tSize * 1.25 })); y += tSize * 1.25; }
+      if (unit) { kids.push(text(unit, size, false, hi, { x: box.left, y: y, w: box.width, h: size * 1.25 })); y += size * 1.25; }
+      xml.push(S.group(gid, names[0], { x: box.left, y: box.top, w: box.width, h: y - box.top }, kids));
+      top = y - box.top + size * 0.8;
+    }
+    // Side legend at the bottom right, filled row by row
+    var series = o.series || [], side = st.legend === "side" && series.length > 1, legendW = 0;
+    if (side) {
+      var cols = Math.max(1, Math.min(4, Math.round(+st.legendColumns || 2), series.length)), rows = Math.ceil(series.length / cols);
+      var sw = size * 0.8, rowH = size * 1.6, colGap = size, textGap = size * 0.5;
+      var colW = sw + textGap + Math.max.apply(null, series.map(function (s) { return S.textW(s.name, size); })) + size;
+      legendW = cols * colW + (cols - 1) * colGap;
+      var x0 = box.left + box.width - legendW, y0 = box.top + box.height - size * 1.8 - rows * rowH;
+      var lid = id++, items = [], tc = R.specXml(st.text);
+      series.forEach(function (s, i) {
+        var cx = x0 + (i % cols) * (colW + colGap), cy = y0 + Math.floor(i / cols) * rowH, lh = Math.max(1.5, Math.min(sw, +st.lineWidth || 2));
+        var mark = s.type === "line" ? { x: cx, y: cy + (rowH - lh) / 2, w: sw, h: lh } : { x: cx, y: cy + (rowH - sw) / 2, w: sw, h: sw };
+        items.push(S.sp(id++, "Key", mark, { fill: R.specXml(s.colour) }));
+        items.push(text(s.name, size, false, tc, { x: cx + sw + textGap, y: cy, w: colW - sw - textGap, h: rowH }, "ctr"));
+      });
+      xml.push(S.group(lid, names[1], { x: x0, y: y0, w: legendW, h: rows * rowH }, items));
+    }
+    // The plot takes what is left: under the title, left of the legend, above a built-in legend
+    var bottomRoom = (st.legend === "bottom" || st.legend === "top") && series.length > 1 ? size * 2.5 : 0;
+    var plot = top || side ? {
+      x: 0, y: (top + (st.legend === "top" ? bottomRoom : 0)) / box.height,
+      w: side ? Math.max(0.3, (box.width - legendW - size * 2) / box.width) : 1,
+      h: Math.max(0.3, (box.height - top - bottomRoom) / box.height)
+    } : null;
+    return { plot: plot, xml: xml, used: id - o.firstId };
   }
 
   // A check before chart formatting: rebuilds the selected slide with each chart part read and
@@ -279,5 +345,5 @@
     });
   }
 
-  ST.chartCore = { NS_C: NS_C, chartsIn: chartsIn, info: info, describe: describe, format: format, defaultRoles: defaultRoles, DEFAULT_STYLE: DEFAULT_STYLE, ORDER: ORDER, testRebuild: testRebuild };
+  ST.chartCore = { NS_C: NS_C, chartsIn: chartsIn, info: info, describe: describe, format: format, defaultRoles: defaultRoles, DEFAULT_STYLE: DEFAULT_STYLE, ORDER: ORDER, overlay: overlay, removeOverlay: removeOverlay, plotLayout: plotLayout, testRebuild: testRebuild };
 })();

@@ -171,7 +171,7 @@ module.exports = [
         var d = new DOMParser().parseFromString(f[0].text, 'application/xml');
         return { tag: JSON.parse(__m.chartTags.SLIDETOOLS_CHART), point: d.querySelector('dPt idx').getAttribute('val') };
       });
-      t.eq(after.tag, { s: 1, h: { mode: 'cat', cat: 2 }, r: [{ t: 'bar', a: 1, e: 'highlight' }, { t: 'line', a: 2, e: 'dark' }] }, 'roles saved on the chart');
+      t.eq(after.tag, { s: 1, h: { mode: 'cat', cat: 2 }, t: '', u: '', r: [{ t: 'bar', a: 1, e: 'highlight' }, { t: 'line', a: 2, e: 'dark' }] }, 'roles saved on the chart');
       t.eq(after.point, '2', 'the chosen category is highlighted');
     }
   },
@@ -186,6 +186,62 @@ module.exports = [
       await q.evaluate(() => { __m.sel = ['chart1']; ST.refreshSelection(); });
       await q.waitForTimeout(900);
       t.ok(await q.evaluate(() => !!document.querySelector('section.tool[data-tool=charts]:not([hidden]) #chStatus')), 'Charts opened for the chart');
+    }
+  },
+  {
+    name: 'Charts adds a title, unit line and side legend, and replaces them when formatting again',
+    async run(t) {
+      const p = await t.open({ deck: 'picture', before: CHARTS, panels: { v: 2, open: 'charts', noAutoOpen: true } });
+      await p.evaluate(() => { __m.sel = ['chart1']; ST.refreshSelection(); });
+      await p.waitForFunction(() => document.querySelectorAll('#chSeries .chart-series').length === 2, null, { timeout: 5000 });
+      await p.fill('#chTitle', 'Investments'); await p.fill('#chUnit', '(MEUR)');
+      const apply = async () => {
+        const n = await p.evaluate(() => __m.inserted.length);
+        await p.click('#chList .style-apply');
+        await p.waitForFunction(n => __m.inserted.length > n && !ST.rebuild.isBusy(), n, { timeout: 5000 });
+        await p.waitForTimeout(200);
+      };
+      // Every shape the format added, and the plot area's layout
+      const read = () => p.evaluate(async () => {
+        var b64 = __m.inserted[__m.inserted.length - 1].b64, R = ST.rebuild;
+        var files = await ST.zip.readZip(ST.zip.b64ToBytes(b64), n => /slides\/slide\d+\.xml$|chart1\.xml$/.test(n));
+        var slide = new DOMParser().parseFromString(files.filter(f => /slide/.test(f.name))[0].text, 'application/xml');
+        var chart = new DOMParser().parseFromString(files.filter(f => /chart1/.test(f.name))[0].text, 'application/xml');
+        var colour = el => { var c = el && el.querySelector('schemeClr, srgbClr'); if (!c) return null; var m = c.querySelector('lumMod'); return c.getAttribute('val') + (m ? '/' + m.getAttribute('val') / 1000 : ''); };
+        var round = b => b && [b.left, b.top, b.width, b.height].map(v => Math.round(v));
+        var groups = Array.from(slide.getElementsByTagNameNS(R.NS_P, 'grpSp')).filter(g => / (title|legend)$/.test(R.cNvPr(g).getAttribute('name')));
+        var ml = chart.querySelector('plotArea > layout manualLayout');
+        return {
+          groups: groups.map(g => ({ name: R.cNvPr(g).getAttribute('name'), box: round(R.readBox(g)),
+            shapes: Array.from(g.getElementsByTagNameNS(R.NS_P, 'sp')).map(sp => {
+              var r = sp.querySelector('rPr'), fill = sp.querySelector('spPr > solidFill');
+              return !fill ? ['text', sp.querySelector('t').textContent, r.getAttribute('sz'), r.getAttribute('b'), colour(r), sp.querySelector('latin').getAttribute('typeface')]
+                       : ['key', colour(fill), round(R.readBox(sp))];
+            }) })),
+          plot: ml ? ['x', 'y', 'w', 'h'].map(k => +ml.querySelector(k).getAttribute('val')) : null,
+          builtInLegend: !!chart.querySelector('chart > legend'),
+          size: chart.querySelector('chartSpace > txPr defRPr').getAttribute('sz')
+        };
+      });
+      let c = await t.count(p, apply);
+      t.budget('format with title and legend: slide exports', c.exports, 1);
+      t.budget('format with title and legend: inserts', c.inserts, 1);
+      const first = await read();
+      t.snapshot('chart-overlay', first);
+      t.eq(first.groups.map(g => g.name), ['Chart 1 title', 'Chart 1 legend'], 'title and legend added');
+      t.eq(first.groups[0].shapes.map(s => s.slice(0, 5)), [['text', 'Investments', '1400', '1', 'accent1'], ['text', '(MEUR)', '1000', '0', 'accent1']], 'title 14 pt bold, unit line 10 pt, in the highlight colour');
+      t.eq(first.groups[1].shapes.filter(s => s[0] === 'key').map(s => s[1]), ['accent1', 'accent1/50'], 'legend keys match the series colours');
+      t.eq(first.groups[1].shapes.filter(s => s[0] === 'text').map(s => s[1]), ['Revenue', 'Growth'], 'legend names');
+      t.ok(first.plot && first.plot[2] < 0.8 && first.plot[1] > 0, 'plot area leaves room for the title and legend: ' + first.plot);
+      t.eq([first.builtInLegend, first.size], [false, '1000'], 'no built-in legend, 10 pt text');
+      await apply();
+      const again = await read();
+      t.eq(again.groups.map(g => g.name), ['Chart 1 title', 'Chart 1 legend'], 'formatting again replaces them');
+      await p.evaluate(() => { ST._charts.get()[0].props.legend = 'bottom'; });
+      await p.fill('#chTitle', ''); await p.fill('#chUnit', '');
+      await apply();
+      const bottom = await read();
+      t.eq([bottom.groups.length, bottom.builtInLegend, bottom.plot], [0, true, null], 'bottom legend: built-in legend, no shapes, automatic plot area');
     }
   }
 ];

@@ -449,6 +449,49 @@
     if (!colour) return "<a:ln><a:noFill/></a:ln>";
     return '<a:ln w="' + Math.round(w) + '">' + solidXml(colour) + (dash && dash !== "solid" ? '<a:prstDash val="' + dash + '"/>' : "") + "</a:ln>";
   }
+  // ---------- Shape XML (as text) ----------
+  // Shared by the tools that write new shapes into a slide: Elements and Charts. Sizes in points.
+  function emu(pt) { return Math.round(pt * EMU); }
+  function safe(t) { return ST.esc(t); }
+  // runs: [{ t, b, i, sz, c (colour XML), mj (heading font), font (a font name, instead of the theme fonts) }]
+  function para(runs, o) {
+    o = o || {};
+    var ppr = "";
+    var attrs = (o.align ? ' algn="' + o.align + '"' : "") + (o.bullet ? ' marL="' + emu(o.marL) + '" indent="' + emu(-o.marL) + '"' : ' marL="0" indent="0"');
+    var inner = (o.spcBef ? '<a:spcBef><a:spcPts val="' + Math.round(o.spcBef * 100) + '"/></a:spcBef>' : "") +
+      (o.bullet ? '<a:buClr>' + o.bullet.c + '</a:buClr><a:buSzPct val="100000"/><a:buFont typeface="Arial"/><a:buChar char="' + o.bullet.ch + '"/>' : "<a:buNone/>");
+    ppr = "<a:pPr" + attrs + ">" + inner + "</a:pPr>";
+    var body = runs.map(function (r) {
+      var rpr = '<a:rPr lang="en-US" sz="' + Math.round(r.sz * 100) + '"' + (r.b ? ' b="1"' : ' b="0"') + (r.i ? ' i="1"' : "") + ' dirty="0"><a:solidFill>' + r.c + '</a:solidFill><a:latin typeface="' + safe(r.font || (r.mj ? "+mj-lt" : "+mn-lt")) + '"/>' + (r.font ? '<a:cs typeface="' + safe(r.font) + '"/>' : "") + "</a:rPr>";
+      return "<a:r>" + rpr + "<a:t>" + safe(r.t) + "</a:t></a:r>";
+    }).join("");
+    var end = runs[0] ? '<a:endParaRPr lang="en-US" sz="' + Math.round(runs[0].sz * 100) + '" dirty="0"/>' : "";
+    return "<a:p>" + ppr + body + end + "</a:p>";
+  }
+  function txBody(paras, inset, anchor) {
+    return '<p:txBody><a:bodyPr wrap="square" lIns="' + emu(inset.l) + '" tIns="' + emu(inset.t) + '" rIns="' + emu(inset.r) + '" bIns="' + emu(inset.b) + '" anchor="' + (anchor || "t") + '" rtlCol="0"><a:noAutofit/></a:bodyPr><a:lstStyle/>' + paras.join("") + "</p:txBody>";
+  }
+  function sp(id, name, b, o) {
+    o = o || {};
+    var xf = '<a:xfrm' + (o.rot ? ' rot="' + o.rot + '"' : "") + '><a:off x="' + emu(b.x) + '" y="' + emu(b.y) + '"/><a:ext cx="' + emu(b.w) + '" cy="' + emu(b.h) + '"/></a:xfrm>';
+    var fill = o.fillXml || (o.fill ? "<a:solidFill>" + o.fill + "</a:solidFill>" : "<a:noFill/>");
+    var tx = o.text || txBody([para([{ t: "", sz: 12, c: colourXml("tx1") }])], { l: 0, t: 0, r: 0, b: 0 });
+    return '<p:sp><p:nvSpPr><p:cNvPr id="' + id + '" name="' + safe(name) + '"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>' +
+      '<p:spPr>' + xf + '<a:prstGeom prst="' + (o.geom || "rect") + '"><a:avLst/></a:prstGeom>' + fill + lineXml(o.line ? emu(o.line.w) : 0, o.line ? o.line.c : null) + "</p:spPr>" + tx + "</p:sp>";
+  }
+  function group(id, name, b, kids) {
+    return '<p:grpSp xmlns:p="' + NS_P + '" xmlns:a="' + NS_A + '"><p:nvGrpSpPr><p:cNvPr id="' + id + '" name="' + safe(name) + '"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>' +
+      '<p:grpSpPr><a:xfrm><a:off x="' + emu(b.x) + '" y="' + emu(b.y) + '"/><a:ext cx="' + emu(b.w) + '" cy="' + emu(b.h) + '"/><a:chOff x="' + emu(b.x) + '" y="' + emu(b.y) + '"/><a:chExt cx="' + emu(b.w) + '" cy="' + emu(b.h) + '"/></a:xfrm></p:grpSpPr>' + kids.join("") + "</p:grpSp>";
+  }
+
+  // Text size estimates. PowerPoint does the real wrapping; these keep layouts close to it.
+  function linesFor(text, sz, width) {
+    var perLine = Math.max(4, Math.floor(width / (sz * 0.5)));
+    return String(text || "").split("\n").reduce(function (n, p) { return n + Math.max(1, Math.ceil(p.length / perLine)); }, 0);
+  }
+  function textH(text, sz, width) { return linesFor(text, sz, width) * sz * 1.2; }
+  function textW(text, sz) { return String(text || "").length * sz * 0.5; }
+
   // The highest shape id on a slide, so new shapes can take the ids after it
   function maxId(doc) {
     var m = 0;
@@ -461,7 +504,7 @@
     return { l: v("l"), t: v("t"), r: v("r"), b: v("b") };
   }
 
-  ST.rebuild = { NS_P: NS_P, read: read, maxId: maxId, readCrop: readCrop, resolvePath: resolvePath, relsPath: relsPath, colourXml: colourXml, specXml: specXml, solidXml: solidXml, lineXml: lineXml, relations: relations, NS_R_DOC: NS_R_DOC, NS_A: NS_A, EMU: EMU, crc32: crc32, writeZip: writeZip, bytesToB64: bytesToB64,
+  ST.rebuild = { NS_P: NS_P, read: read, maxId: maxId, readCrop: readCrop, resolvePath: resolvePath, relsPath: relsPath, colourXml: colourXml, specXml: specXml, solidXml: solidXml, lineXml: lineXml, shapes: { para: para, txBody: txBody, sp: sp, group: group, textH: textH, textW: textW }, relations: relations, NS_R_DOC: NS_R_DOC, NS_A: NS_A, EMU: EMU, crc32: crc32, writeZip: writeZip, bytesToB64: bytesToB64,
                  kids: kids, kid: kid, make: make, cNvPr: cNvPr, xfrmOf: xfrmOf, readBox: readBox, writeBox: writeBox,
                  matchShapes: matchShapes, missText: missText, supported: supported, edit: edit, _mediaHelper: mediaHelper,
                  isBusy: function () { return busy; }, lastSwap: function () { return lastSwap; } };

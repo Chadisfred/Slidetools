@@ -33,7 +33,7 @@
    "valAx -2113994440 delete=0 pos=l fmt=#,##0 ticks=none lbl=nextTo grid=sysDot bg1/65 line=none bold=0"
   ],
   "title": "1",
-  "legend": "b",
+  "legend": "none",
   "font": "Avenir Next LT Pro"
  },
  {

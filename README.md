@@ -453,7 +453,7 @@ Formats the selected bar, line or combo chart with a named chart style saved in 
 
 | Level | Shows |
 | --- | --- |
-| Basic | The selected chart, a role for each series, what to highlight, chart styles |
+| Basic | The selected chart, its title and unit line, a role for each series, what to highlight, chart styles |
 | More | Style editor, New style |
 
 Series roles. Select a chart and each series appears with three choices:
@@ -462,15 +462,17 @@ Series roles. Select a chart and each series appears with three choices:
 2. Colour: Accent takes the next colour in the style's accent order. Highlight shows the highlighted category in the highlight colour and the rest muted. Muted and Dark use the style's muted and dark colours.
 3. Axis: Left or Right. A right axis is added when a series needs one, and removed when none does.
 
-Highlight picks the category that Highlight series show in the highlight colour: the last category (such as the current year), none, or any category. The roles and highlight are saved on the chart when it is formatted.
+Highlight picks the category that Highlight series show in the highlight colour: the last category (such as the current year), none, or any category.
 
-The default style: past years muted in light grey with the current year in accent1, a 2.25 pt line in a darker accent1 with no markers on the right axis, dotted grey gridlines, a solid baseline under bold category labels, no value axis lines or tick marks, `#,##0` on the left axis and `0%` on the right, a 60% gap between bars, thin white edges between stacked segments, Avenir Next LT Pro at 12 pt, and the legend at the bottom when there is more than one series. Colours are theme colours, so charts follow the theme. A colour box takes a hex value or a theme colour such as `accent1`, with `/50` for a darker shade or `/60/40` for a lighter one.
+Title and unit line. A title such as "Investments" and a unit line such as "(MEUR)" go at the chart's top left as text boxes, in the highlight colour: the title bold at the title size (14 pt), the unit line at the base size (10 pt). They replace the chart's built-in title. The title, unit line, roles and highlight are saved on the chart when it is formatted.
+
+The default style: past years muted in light grey with the current year in accent1, a 2.25 pt line in a darker accent1 with no markers on the right axis, dotted grey gridlines, a solid baseline under bold category labels, no value axis lines or tick marks, `#,##0` on the left axis and `0%` on the right, a 60% gap between bars, thin white edges between stacked segments, Avenir Next LT Pro at 10 pt with 14 pt titles, and a side legend when there is more than one series. The side legend is made of coloured squares (short lines for line series) with the series names, in two columns at the chart's bottom right, beside the plot. Bottom and Top use PowerPoint's own legend instead. Colours are theme colours, so charts follow the theme. A colour box takes a hex value or a theme colour such as `accent1`, with `/50` for a darker shade or `/60/40` for a lighter one.
 
 Tips:
 
 1. PowerPoint's add-in API can't format charts, so formatting rebuilds the slide, like Copies and Animation. The chart's data workbook isn't changed, and Edit Data works as before. Needs PowerPoint API 1.8.
 2. Selecting a chart reads it once. Selecting the same chart again reads nothing.
-3. The built-in chart title is turned off. Use a text box for the title.
+3. The title, unit line and side legend are shapes named after the chart, such as "Chart 1 legend". Formatting again replaces them, so move or resize the chart and format it again to put them back in place.
 4. Pie, area, scatter and 3D charts aren't changed.
 ### Colours
 

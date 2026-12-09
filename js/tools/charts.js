@@ -80,7 +80,8 @@
         var found = doc && findChart(doc, extra, shape), text = found && found.part && extra.files.filter(function (f) { return f.name === found.part; })[0];
         if (!text) { current = { key: key, name: shape.name, info: null }; return; }
         var info = C.info(new DOMParser().parseFromString(text.text, "application/xml")), saved = parseTag(tag.isNullObject ? null : tag.value);
-        current = { key: key, name: shape.name, info: info, roles: rolesFor(info, saved), highlight: saved.h || { mode: "last" }, styleId: saved.s || 0 };
+        current = { key: key, name: shape.name, info: info, roles: rolesFor(info, saved), highlight: saved.h || { mode: "last" }, styleId: saved.s || 0,
+                    title: typeof saved.t === "string" ? saved.t : info.title, unit: typeof saved.u === "string" ? saved.u : "" };
       });
     }).catch(function (e) {
       current = null;
@@ -95,7 +96,7 @@
 
   // ---------- Formatting ----------
   function tagValue() {
-    return JSON.stringify({ s: current.styleId || 0, h: current.highlight, r: current.roles.map(function (r) { return { t: r.type, a: +r.axis, e: r.emphasis }; }) });
+    return JSON.stringify({ s: current.styleId || 0, h: current.highlight, t: current.title || "", u: current.unit || "", r: current.roles.map(function (r) { return { t: r.type, a: +r.axis, e: r.emphasis }; }) });
   }
   function apply(style) {
     if (!ST.needOffice()) return;
@@ -118,6 +119,18 @@
           var r = C.format(chartDoc, style.props, target.roles, target.highlight);
           if (!r.ok) { problem = r.reason; return { count: 0 }; }
           target.info = C.info(chartDoc);
+          // The title, unit line and side legend from an earlier format are replaced
+          C.removeOverlay(doc, found.name);
+          var box = R.readBox(found.frame);
+          if (box) {
+            var ov = C.overlay(box, { style: style.props, name: found.name, title: target.title, unit: target.unit, firstId: R.maxId(doc) + 1,
+              series: target.info.series.map(function (s, i) { return { name: s.name, type: r.types[i], colour: r.colours[i] }; }) });
+            C.plotLayout(chartDoc, ov.plot);
+            var after = found.frame.nextSibling;
+            ov.xml.forEach(function (xml) {
+              found.frame.parentNode.insertBefore(doc.importNode(new DOMParser().parseFromString(xml, "application/xml").documentElement, true), after);
+            });
+          }
           return { count: 1 };
         }).then(function () {
           if (problem) { ST.toast(problem + " Nothing was changed.", true); return; }
@@ -138,6 +151,7 @@
     var sel = ST.selection, I = current && current.info;
     box.innerHTML = "";
     $("chHighlight").disabled = true;
+    $("chTitle").disabled = $("chUnit").disabled = true;
     if (sel.kind !== "chart" || sel.count !== 1) { status.textContent = "Select a bar, line or combo chart."; return; }
     if (reading || !current) { status.textContent = "Reading the chart."; return; }
     if (!I) { status.textContent = "This chart's data is linked to another file, or the chart couldn't be read."; return; }
@@ -157,10 +171,12 @@
     var h = current.highlight || { mode: "last" }, hl = $("chHighlight");
     hl.innerHTML = options([["last", "Last category"], ["none", "None"]].concat(I.categories.map(function (c, i) { return ["cat" + i, c]; })), h.mode === "cat" ? "cat" + h.cat : h.mode);
     hl.disabled = false;
+    $("chTitle").value = current.title || ""; $("chUnit").value = current.unit || "";
+    $("chTitle").disabled = $("chUnit").disabled = false;
   }
 
   function summary(P) {
-    return [P.font || "Theme font", P.grid ? "dotted grid" : "no grid", "gap " + P.gap + "%", P.legend === "none" ? "no legend" : "legend " + P.legend].join(", ");
+    return [P.font || "Theme font", P.grid ? "dotted grid" : "no grid", "gap " + P.gap + "%", P.legend === "none" ? "no legend" : P.legend === "side" ? "legend at the side" : "legend " + P.legend].join(", ");
   }
   function tile(P) {
     var col = function (spec, fallback) { return ST.theme.preview(spec) || fallback; };
@@ -206,7 +222,7 @@
         "<label>Dark" + colour("chDark", P.dark) + "</label>" +
         text("chAccents", "Accent order", P.accents.join(", ")) + "</div>" +
       '<div class="group-label">Text</div><div class="prop-grid">' +
-        text("chFont", "Font", P.font, ' list="fontList"') + text("chSize", "Size (pt)", P.size, ' inputmode="decimal"') +
+        text("chFont", "Font", P.font, ' list="fontList"') + text("chSize", "Base size (pt)", P.size, ' inputmode="decimal"') + text("chTitleSize", "Title size (pt)", P.titleSize, ' inputmode="decimal"') +
         "<label>Colour" + colour("chText", P.text) + "</label>" +
         "<label>Bold category labels" + onOff("chCatBold", P.catBold) + "</label></div>" +
       '<div class="group-label">Gridlines and axes</div><div class="prop-grid">' +
@@ -227,7 +243,8 @@
         "<label>Smooth lines" + onOff("chSmooth", P.smooth) + "</label></div>" +
       '<div class="group-label">Labels and legend</div><div class="prop-grid">' +
         '<label>Data labels<select id="chLabels">' + options([["none", "None"], ["end", "At the end"], ["inside", "Inside"]], P.labels) + "</select></label>" +
-        '<label>Legend<select id="chLegend">' + options([["bottom", "Bottom"], ["top", "Top"], ["none", "None"]], P.legend) + "</select></label></div>" +
+        '<label>Legend<select id="chLegend">' + options([["side", "Side"], ["bottom", "Bottom"], ["top", "Top"], ["none", "None"]], P.legend) + "</select></label>" +
+        '<label>Legend columns<select id="chLegendCols">' + options([[1, "1"], [2, "2"], [3, "3"], [4, "4"]], P.legendColumns) + "</select></label></div>" +
       '<div class="btn-row"><button class="btn" id="chCancel">Cancel</button><button class="btn primary" id="chSave">Save</button></div>' +
       '<div class="btn-row"><button class="btn small" id="chDup">Duplicate</button><button class="btn small danger" id="chDel">Delete</button></div></div>';
   }
@@ -260,7 +277,7 @@
     var accents = $("chAccents").value.split(/[,\s]+/).filter(function (a) { return a && (SCHEME.test(a) || /^#[0-9a-f]{6}$/i.test(a)); });
     P.highlight = spec("chHi", P.highlight); P.muted = spec("chMuted", P.muted); P.dark = spec("chDark", P.dark);
     P.accents = accents.length ? accents : P.accents;
-    P.font = $("chFont").value.trim(); P.size = num("chSize", P.size, 72) || P.size; P.text = spec("chText", P.text);
+    P.font = $("chFont").value.trim(); P.size = num("chSize", P.size, 72) || P.size; P.titleSize = num("chTitleSize", P.titleSize, 96) || P.titleSize; P.text = spec("chText", P.text);
     P.catBold = $("chCatBold").value === "1";
     P.grid = $("chGrid").value === "1"; P.gridDash = $("chGridDash").value; P.gridWidth = num("chGridW", P.gridWidth, 20) || 0.25; P.gridColour = spec("chGridC", P.gridColour);
     P.baseline = $("chBase").value === "1"; P.baseWidth = num("chBaseW", P.baseWidth, 20) || 0.25; P.baseColour = spec("chBaseC", P.baseColour);
@@ -268,7 +285,7 @@
     P.gap = Math.round(num("chGap", P.gap, 500)); P.overlap = Math.round(num("chOverlap", P.overlap, 100));
     P.segLine = $("chSeg").value === "1"; P.segColour = spec("chSegC", P.segColour);
     P.lineWidth = num("chLineW", P.lineWidth, 20) || 0.25; P.markers = $("chMarkers").value === "1"; P.smooth = $("chSmooth").value === "1";
-    P.labels = $("chLabels").value; P.legend = $("chLegend").value;
+    P.labels = $("chLabels").value; P.legend = $("chLegend").value; P.legendColumns = +$("chLegendCols").value || 2;
     if (document.querySelector(".chart-editor .err")) { ST.toast("Some colours weren't recognised. Use a hex value or a theme colour such as accent1/50.", true); return; }
     s.name = name; s.props = P; editing = null;
     saveStyles();
@@ -282,6 +299,8 @@
   // ---------- Build ----------
   var MARKUP =
     '<div class="style-status" id="chStatus"></div>' +
+    '<div class="row"><label class="field"><span class="label-row">Title' + ST.info("A text box at the chart's top left, in the style's title size and highlight colour. It replaces the chart's built-in title. Leave both boxes empty for no title.", "About the chart title") + '</span><input type="text" id="chTitle" placeholder="e.g. Investments"></label>' +
+      '<label class="field">Unit line<input type="text" id="chUnit" placeholder="e.g. (MEUR)"></label></div>' +
     '<div class="sublabel label-row">Series' + ST.info("Each series is drawn as bars or a line. <b>Accent</b> takes the next colour in the style's accent order. <b>Highlight</b> colours the highlighted category and mutes the rest. <b>Right axis</b> puts a series on its own scale on the right, such as growth in percent.", "About series roles") + "</div>" +
     '<div class="chart-series-list" id="chSeries"></div>' +
     '<label class="field">Highlight<select id="chHighlight"></select></label>' +
@@ -292,6 +311,8 @@
   function build(body) {
     body.appendChild(ST.html(MARKUP));
     $("chNew").addEventListener("click", newStyle);
+    $("chTitle").addEventListener("input", function () { if (current) current.title = $("chTitle").value; });
+    $("chUnit").addEventListener("input", function () { if (current) current.unit = $("chUnit").value; });
     $("chHighlight").addEventListener("change", function () {
       if (!current) return;
       var v = $("chHighlight").value;
