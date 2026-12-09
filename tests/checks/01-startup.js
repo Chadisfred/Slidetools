@@ -31,7 +31,7 @@ module.exports = [
       const levels = {}; t.IDS.forEach(id => { levels[id] = 3; });
       const p = await t.open({ panels: { v: 2, stacked: true, order: t.IDS, levels, folded: {}, hidden: {} } });
       const n = await p.evaluate(() => [...document.querySelectorAll('#stack .tool')].filter(c => !c.hidden && c.querySelector('.tool-body').children.length > 1).length);
-      t.eq(n, 14, 'tools shown with controls');
+      t.eq(n, t.IDS.length, 'tools shown with controls');
     }
   }
 ];

@@ -340,7 +340,7 @@
   // swapped, so it takes no lock and doesn't check for other people's changes.
   // fn(doc, extra) gets the slide's XML document and extra.files; read resolves to its result.
   // The theme found in the export is kept, so other tools don't export the slide again for it.
-  var themes = {};
+  var themes = {}, lastTheme = null;
   function themeKey(slide) {
     try { return slide.slideMaster && slide.slideMaster.id ? "master:" + slide.slideMaster.id : "slide:" + slide.id; } catch (e) { return "slide:" + slide.id; }
   }
@@ -352,7 +352,7 @@
       return readZip(b64ToBytes(data.value), function (n) { return /\.(xml|rels)$/i.test(n); });
     }).then(function (files) {
       var t = files.filter(function (f) { return /^ppt\/theme\/theme\d+\.xml$/.test(f.name); }).map(function (f) { return { name: f.name, text: f.text }; });
-      if (t.length) themes[themeKey(slide)] = t;
+      if (t.length) { themes[themeKey(slide)] = t; lastTheme = t; }
       return files;
     });
   }
@@ -385,7 +385,32 @@
         });
       });
     },
-    clear: function () { themes = {}; }
+    clear: function () { themes = {}; lastTheme = null; },
+    // The theme parts read most recently, without asking PowerPoint (null before any read)
+    cached: function () { return lastTheme; },
+    // A theme part's colour scheme: { dk1, lt1, dk2, lt2, accent1..6, hlink, folHlink } as
+    // "#RRGGBB", plus tx1, bg1, tx2 and bg2 for the slots slides use.
+    scheme: function (text) {
+      var out = {}, d = new DOMParser().parseFromString(text || "<x/>", "application/xml"), s = d.getElementsByTagNameNS(NS_A, "clrScheme")[0];
+      if (!s) return out;
+      kids(s, NS_A).forEach(function (n) { var hex = ST.theme.colourIn(n); if (hex) out[n.localName] = hex; });
+      [["tx1", "dk1"], ["bg1", "lt1"], ["tx2", "dk2"], ["bg2", "lt2"]].forEach(function (a) { if (out[a[1]]) out[a[0]] = out[a[1]]; });
+      return out;
+    },
+    // The colour inside a theme element (an srgbClr, or a system colour's last value) as "#RRGGBB"
+    colourIn: function (el) {
+      var v = el && el.getElementsByTagNameNS(NS_A, "srgbClr")[0], y = el && el.getElementsByTagNameNS(NS_A, "sysClr")[0];
+      var hex = v ? v.getAttribute("val") : y ? y.getAttribute("lastClr") : null;
+      return hex && /^[0-9a-f]{6}$/i.test(hex) ? "#" + hex.toUpperCase() : null;
+    },
+    // "#RRGGBB" for a colour as specXml takes it, from the cached theme, or null when unknown
+    preview: function (spec) {
+      var p = String(spec || "").split("/");
+      if (/^#[0-9a-f]{6}$/i.test(p[0])) return p[0].toUpperCase();
+      if (!lastTheme) return null;
+      var hex = ST.theme.scheme(lastTheme[0].text)[p[0]];
+      return hex ? ST.color.shade(hex, p[1] ? +p[1] / 100 : 1, p[2] ? +p[2] / 100 : 0) : null;
+    }
   };
 
   // ---------- Parts and relationships ----------
@@ -404,6 +429,26 @@
       .map(function (el) { return { id: el.getAttribute("Id"), type: el.getAttribute("Type") || "", target: el.getAttribute("Target") || "" }; });
   }
 
+  // Colour XML (as text) for a theme colour, optionally darker (lumMod) or lighter (lumMod plus lumOff)
+  // slot: a theme slot such as accent1, or a colour such as #C00000 from the template or your colours.
+  // Darker and lighter variants use the same lumMod and lumOff for both, like PowerPoint's own tints.
+  function colourXml(slot, mod, off, alpha) {
+    var fx = (mod ? '<a:lumMod val="' + mod + '"/>' : "") + (off ? '<a:lumOff val="' + off + '"/>' : "") + (alpha !== null && alpha !== undefined ? '<a:alpha val="' + alpha + '"/>' : "");
+    if (/^#[0-9a-f]{6}$/i.test(slot)) return '<a:srgbClr val="' + slot.slice(1).toUpperCase() + '">' + fx + "</a:srgbClr>";
+    return '<a:schemeClr val="' + slot + '">' + fx + "</a:schemeClr>";
+  }
+  // A colour written as text: "#RRGGBB", a theme slot ("accent1"), or a slot with a darker or
+  // lighter variant as percentages ("accent1/50" is lumMod 50%, "accent1/60/40" adds lumOff 40%).
+  function specXml(spec, alpha) {
+    var p = String(spec || "tx1").split("/");
+    return colourXml(p[0], p[1] ? Math.round(+p[1] * 1000) : 0, p[2] ? Math.round(+p[2] * 1000) : 0, alpha);
+  }
+  function solidXml(colour) { return colour ? "<a:solidFill>" + colour + "</a:solidFill>" : "<a:noFill/>"; }
+  // An outline: width in EMU, colour XML (none for no line), and an optional preset dash such as sysDot
+  function lineXml(w, colour, dash) {
+    if (!colour) return "<a:ln><a:noFill/></a:ln>";
+    return '<a:ln w="' + Math.round(w) + '">' + solidXml(colour) + (dash && dash !== "solid" ? '<a:prstDash val="' + dash + '"/>' : "") + "</a:ln>";
+  }
   // The highest shape id on a slide, so new shapes can take the ids after it
   function maxId(doc) {
     var m = 0;
@@ -416,7 +461,7 @@
     return { l: v("l"), t: v("t"), r: v("r"), b: v("b") };
   }
 
-  ST.rebuild = { NS_P: NS_P, read: read, maxId: maxId, readCrop: readCrop, resolvePath: resolvePath, relsPath: relsPath, relations: relations, NS_R_DOC: NS_R_DOC, NS_A: NS_A, EMU: EMU, crc32: crc32, writeZip: writeZip, bytesToB64: bytesToB64,
+  ST.rebuild = { NS_P: NS_P, read: read, maxId: maxId, readCrop: readCrop, resolvePath: resolvePath, relsPath: relsPath, colourXml: colourXml, specXml: specXml, solidXml: solidXml, lineXml: lineXml, relations: relations, NS_R_DOC: NS_R_DOC, NS_A: NS_A, EMU: EMU, crc32: crc32, writeZip: writeZip, bytesToB64: bytesToB64,
                  kids: kids, kid: kid, make: make, cNvPr: cNvPr, xfrmOf: xfrmOf, readBox: readBox, writeBox: writeBox,
                  matchShapes: matchShapes, missText: missText, supported: supported, edit: edit, _mediaHelper: mediaHelper,
                  isBusy: function () { return busy; }, lastSwap: function () { return lastSwap; } };

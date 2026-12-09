@@ -1,0 +1,97 @@
+[
+ {
+  "groups": [
+   {
+    "type": "barChart",
+    "axes": "-2068027336,-2113994440",
+    "gap": "60",
+    "overlap": "0",
+    "series": [
+     {
+      "name": "Revenue",
+      "fill": "bg1/85",
+      "line": null,
+      "lineW": null,
+      "points": [
+       "4:accent1"
+      ],
+      "marker": null,
+      "labels": null
+     }
+    ]
+   },
+   {
+    "type": "lineChart",
+    "axes": "50000001,50000002",
+    "gap": null,
+    "overlap": null,
+    "series": [
+     {
+      "name": "Growth",
+      "fill": null,
+      "line": "accent1/50",
+      "lineW": "28575",
+      "points": [],
+      "marker": "none",
+      "labels": null
+     }
+    ]
+   }
+  ],
+  "axes": [
+   "catAx -2068027336 delete=0 pos=b fmt= ticks=none lbl=low grid=none line=tx1 bold=1",
+   "valAx -2113994440 delete=0 pos=l fmt=#,##0 ticks=none lbl=nextTo grid=sysDot bg1/65 line=none bold=0",
+   "catAx 50000001 delete=1 pos=b fmt= ticks=out lbl=nextTo grid=none line=none bold=",
+   "valAx 50000002 delete=0 pos=r fmt=0% ticks=none lbl=nextTo grid=none line=none bold=0"
+  ],
+  "title": "1",
+  "legend": "b",
+  "font": "Avenir Next LT Pro"
+ },
+ {
+  "groups": [
+   {
+    "type": "barChart",
+    "axes": "-2068027336,-2113994440",
+    "gap": "60",
+    "overlap": "100",
+    "series": [
+     {
+      "name": "Buildings",
+      "fill": "accent1",
+      "line": "bg1",
+      "lineW": "9525",
+      "points": [],
+      "marker": null,
+      "labels": null
+     },
+     {
+      "name": "Equipment",
+      "fill": "accent2",
+      "line": "bg1",
+      "lineW": "9525",
+      "points": [],
+      "marker": null,
+      "labels": null
+     },
+     {
+      "name": "Software",
+      "fill": "accent3",
+      "line": "bg1",
+      "lineW": "9525",
+      "points": [],
+      "marker": null,
+      "labels": null
+     }
+    ]
+   }
+  ],
+  "axes": [
+   "catAx -2068027336 delete=0 pos=b fmt= ticks=none lbl=low grid=none line=tx1 bold=1",
+   "valAx -2113994440 delete=0 pos=l fmt=#,##0 ticks=none lbl=nextTo grid=sysDot bg1/65 line=none bold=0"
+  ],
+  "title": "1",
+  "legend": "b",
+  "font": "Avenir Next LT Pro"
+ }
+]

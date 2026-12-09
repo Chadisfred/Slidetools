@@ -3,7 +3,8 @@
    Two decks:
      text     (default) two slides of text boxes, a card shape and two tables, with tags
      picture  window.__deck = "picture": one slide exported from tests/fixtures/slide.b64,
-              with a rectangle, lines and pictures, for the tools that rebuild a slide
+              with a rectangle, lines and pictures, for the tools that rebuild a slide.
+              With window.__fixture set to the charts export, it also has the two charts.
 
    window.__count counts PowerPoint runs, syncs, slide exports, inserts and deletes, so
    checks can hold each action to a budget. window.__m is the deck, for checks to read. */
@@ -32,10 +33,11 @@ if (window.__deck === "picture") (function(){
   sh('pic','Image','Photo',100,100,200,100);
   sh('pic2','Image','Cropped photo',100,300,200,100);
   sh('ph','Placeholder','Picture Placeholder 2',500,100,150,150,{placeholderFormat:{containedType:'Image',load:function(){}}});
+  if (window.__fx && window.__fixture === window.__fx.charts) { sh('chart1','Chart','Chart 1',36,108,432,324,{tags:tagsColl(M.chartTags={})}); sh('chart2','Chart','Chart 2',504,108,396,324,{tags:tagsColl({})}); }
   M.shapes=shapes; M.byId=function(id){ return shapes.filter(function(s){return s.id===id;})[0]; };
   function slide(id){ return {id:id, slideMaster:{id:'m1',load:function(){}}, shapes:{items:[],load:function(){}}, setSelectedShapes:function(ids){ M.selectedAfter=ids; }, exportAsBase64:function(){ window.__count.exports++; return {value:window.__fixture}; }, delete:function(){ window.__count.deletes++; M.deleted.push(id); M.slides=M.slides.filter(function(x){return x.id!==id;}); }}; }
   M.slides=[slide('s1'),slide('s2')];
-  function coll(items){ return { items:items, load:function(){} }; }
+  function coll(items){ return { items:items, load:function(){}, getItemAt:function(i){ return items[i]; } }; }
   var presTags=window.__tags||{}; M.presTags=presTags; function tagsColl(store){ return { add:function(k,v){store[k.toUpperCase()]=String(v);}, delete:function(k){delete store[k.toUpperCase()];}, getItemOrNullObject:function(k){ var K=k.toUpperCase(); return { isNullObject:!(K in store), value:store[K], load:function(){} }; } }; }
   window.PowerPoint={ run:function(task){ var ctx={ presentation:{ tags:tagsColl(presTags),
       slides:{ get items(){return M.slides;}, load:function(){}, getItem:function(id){ return M.slides.filter(function(s){return s.id===id;})[0]; } },
