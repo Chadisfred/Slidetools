@@ -1,13 +1,6 @@
 // Round trips to PowerPoint for the heavier actions, and the same results as before.
 // The expected results live in tests/fixtures/*.json. Run with UPDATE_SNAPSHOTS=1 to write them again.
-const fs = require('fs');
-const path = require('path');
-
-function snapshot(t, name, actual) {
-  const file = path.join(__dirname, '..', 'fixtures', name + '.json');
-  if (process.env.UPDATE_SNAPSHOTS || !fs.existsSync(file)) { fs.writeFileSync(file, JSON.stringify(actual, null, 1) + '\n'); return; }
-  t.eq(actual, JSON.parse(fs.readFileSync(file, 'utf8')), name + ' differs from tests/fixtures/' + name + '.json');
-}
+const snapshot = (t, name, actual) => t.snapshot(name, actual);
 
 // Everything a table's formatting can change, as plain data.
 const readTables = () => {

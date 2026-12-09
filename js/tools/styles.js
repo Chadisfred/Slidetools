@@ -22,7 +22,6 @@
 
   // Lucide icon "letter-text" (ISC licence, see THIRD-PARTY-NOTICES.md)
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5h6" /><path d="M15 12h6" /><path d="M3 19h18" /><path d="m3 12 3.553-7.724a.5.5 0 0 1 .894 0L11 12" /><path d="M3.92 10h6.16" /></svg>';
-  var EDIT_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 2.5l3 3L6 13H3v-3l7.5-7.5z"/></svg>';
 
   var styles = [];        // [{ id, name, font, applied }]
   var stylesLoaded = false;
@@ -742,28 +741,18 @@
       list.innerHTML = '<div class="muted-note">No styles yet. Select text, then click Sample.</div>';
     }
     styles.forEach(function (s) {
-      var row = document.createElement("div");
-      row.className = "style-row";
-      row.innerHTML =
-        '<button class="style-apply" title="Apply to the selected text">' +
-          '<span class="aa"></span>' +
-          '<span class="style-text"><span class="style-name"></span><span class="style-sum" data-min="2"></span></span>' +
-          (pending(s) ? '<span class="badge" title="Edited since the last Update all">Edited</span>' : "") +
-        '</button>' +
-        '<button class="icon-btn" title="Edit style" aria-label="Edit style">' + EDIT_ICON + '</button>';
-      var aa = row.querySelector(".aa");
+      var aa = document.createElement("span");
+      aa.className = "aa";
       aa.textContent = s.font.allCaps ? "AA" : "Aa";
       var c = rgb(s.font.color), light = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] > 200;
       aa.setAttribute("style", sampleStyle(s.font) + (light ? "background:#3a3a3c;" : ""));
-      row.querySelector(".style-name").textContent = s.name;
-      row.querySelector(".style-sum").textContent = summary(s.font);
-      row.querySelector(".style-apply").addEventListener("click", function () {
-        var sid = s.id;
-        ST.setRepeat("Apply text style " + s.name, function () { var cur = styles.filter(function (x) { return x.id === sid; })[0]; if (cur) apply(cur); });
-        apply(s);
-      });
-      row.querySelector(".icon-btn").addEventListener("click", function () { editing = editing === s.id ? null : s.id; render(); });
-      list.appendChild(row);
+      ST.ui.styleRow(list, { name: s.name, summary: summary(s.font), title: "Apply to the selected text", tile: aa, edited: pending(s),
+        onApply: function () {
+          var sid = s.id;
+          ST.setRepeat("Apply text style " + s.name, function () { var cur = styles.filter(function (x) { return x.id === sid; })[0]; if (cur) apply(cur); });
+          apply(s);
+        },
+        onEdit: function () { editing = editing === s.id ? null : s.id; render(); } });
       if (editing === s.id) {
         var holder = document.createElement("div");
         holder.innerHTML = editorMarkup(s.name, s.font, false);

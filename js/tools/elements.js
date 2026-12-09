@@ -35,14 +35,7 @@
   // ---------- XML pieces (pure) ----------
   function e(pt) { return Math.round(pt * R.EMU); }
   var x = ST.esc;
-  // A theme colour, optionally darker (lumMod) or lighter (lumMod plus lumOff)
-  // slot: a theme slot such as accent1, or a colour such as #C00000 from the template or your colours.
-  // Darker and lighter variants use the same lumMod and lumOff for both, like PowerPoint's own tints.
-  function clr(slot, mod, off, alpha) {
-    var fx = (mod ? '<a:lumMod val="' + mod + '"/>' : "") + (off ? '<a:lumOff val="' + off + '"/>' : "") + (alpha !== null && alpha !== undefined ? '<a:alpha val="' + alpha + '"/>' : "");
-    if (/^#[0-9a-f]{6}$/i.test(slot)) return '<a:srgbClr val="' + slot.slice(1).toUpperCase() + '">' + fx + "</a:srgbClr>";
-    return '<a:schemeClr val="' + slot + '">' + fx + "</a:schemeClr>";
-  }
+  var clr = R.colourXml;
   function palette(slot) {
     return {
       dark: clr(slot, 75000), base: clr(slot), mid: clr(slot, 60000, 40000), light: clr(slot, 40000, 60000), pale: clr(slot, 20000, 80000),
@@ -76,7 +69,7 @@
     var fill = o.fillXml || (o.fill ? "<a:solidFill>" + o.fill + "</a:solidFill>" : "<a:noFill/>");
     var tx = o.text || txBody([para([{ t: "", sz: 12, c: clr("tx1") }])], { l: 0, t: 0, r: 0, b: 0 });
     return '<p:sp><p:nvSpPr><p:cNvPr id="' + id + '" name="' + x(name) + '"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>' +
-      '<p:spPr>' + xf + '<a:prstGeom prst="' + (o.geom || "rect") + '"><a:avLst/></a:prstGeom>' + fill + (o.line ? '<a:ln w="' + e(o.line.w) + '"><a:solidFill>' + o.line.c + "</a:solidFill></a:ln>" : "<a:ln><a:noFill/></a:ln>") + "</p:spPr>" + tx + "</p:sp>";
+      '<p:spPr>' + xf + '<a:prstGeom prst="' + (o.geom || "rect") + '"><a:avLst/></a:prstGeom>' + fill + R.lineXml(o.line ? e(o.line.w) : 0, o.line ? o.line.c : null) + "</p:spPr>" + tx + "</p:sp>";
   }
   function group(id, name, b, kids) {
     return '<p:grpSp xmlns:p="' + NS_P + '" xmlns:a="' + NS_A + '"><p:nvGrpSpPr><p:cNvPr id="' + id + '" name="' + x(name) + '"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>' +
@@ -239,16 +232,8 @@
   // The theme's colours, for the chips
   function readTheme(files) {
     var t = (files || []).filter(function (f) { return /^ppt\/theme\/theme\d+\.xml$/.test(f.name); })[0], out = {};
-    if (!t) return out;
-    var d = new DOMParser().parseFromString(t.text, "application/xml"), scheme = d.getElementsByTagNameNS(NS_A, "clrScheme")[0];
-    if (!scheme) return out;
-    var map = { accent1: "accent1", accent2: "accent2", accent3: "accent3", accent4: "accent4", accent5: "accent5", accent6: "accent6", dk2: "tx2", lt2: "bg2" };
-    Array.prototype.forEach.call(scheme.childNodes, function (n) {
-      if (n.nodeType !== 1 || !map[n.localName]) return;
-      var v = n.getElementsByTagNameNS(NS_A, "srgbClr")[0], s = n.getElementsByTagNameNS(NS_A, "sysClr")[0];
-      var hex = v ? v.getAttribute("val") : s ? s.getAttribute("lastClr") : null;
-      if (hex) out[map[n.localName]] = "#" + hex.toUpperCase();
-    });
+    var s = t ? ST.theme.scheme(t.text) : {};
+    ["accent1", "accent2", "accent3", "accent4", "accent5", "accent6", "tx2", "bg2"].forEach(function (k) { if (s[k]) out[k] = s[k]; });
     return out;
   }
 

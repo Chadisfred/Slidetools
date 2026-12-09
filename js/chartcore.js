@@ -29,21 +29,228 @@
     });
   }
 
-  // What a chart holds: [{ type, series: [name] }] for each chart group in its plot area
-  function describe(chartDoc) {
-    var plot = chartDoc.getElementsByTagNameNS(NS_C, "plotArea")[0];
-    if (!plot) return [];
-    return R.kids(plot, NS_C).filter(function (el) { return /Chart$/.test(el.localName); }).map(function (g) {
-      return {
-        type: TYPE_NAMES[g.localName] || g.localName.replace(/Chart$/, ""),
-        series: R.kids(g, NS_C, "ser").map(function (s) {
-          var v = s.getElementsByTagNameNS(NS_C, "tx")[0];
-          v = v && v.getElementsByTagNameNS(NS_C, "v")[0];
-          return v ? v.textContent : "Series";
-        })
-      };
+  function els(parent) { return Array.prototype.filter.call(parent.childNodes, function (n) { return n.nodeType === 1; }); }
+  function val(parent, name) { var el = parent && R.kid(parent, NS_C, name); return el ? el.getAttribute("val") : null; }
+  function isGroup(el) { return /Chart$/.test(el.localName); }
+  function isAxis(el) { return /^(catAx|valAx|dateAx|serAx)$/.test(el.localName); }
+  // Cached text of a ser's tx or the points of a cat cache, in index order
+  function points(el) {
+    var out = [];
+    if (el) Array.prototype.forEach.call(el.getElementsByTagNameNS(NS_C, "pt"), function (pt) {
+      var v = R.kid(pt, NS_C, "v"); out[+pt.getAttribute("idx")] = v ? v.textContent : "";
+    });
+    return out;
+  }
+
+  // What a chart holds. groups: [{ type, axis, stacked, series: [name] }] in file order.
+  // series: every series sorted by its order value, which formatting never changes, so saved
+  // roles line up with the same series after a series moves to another chart group.
+  function info(chartDoc) {
+    var plot = chartDoc.getElementsByTagNameNS(NS_C, "plotArea")[0], out = { groups: [], series: [], categories: [], supported: false, bars: 0 };
+    if (!plot) return out;
+    var groups = els(plot).filter(isGroup), first = null;
+    groups.forEach(function (g) {
+      var ax = R.kids(g, NS_C, "axId").map(function (a) { return a.getAttribute("val"); }).join();
+      if (first === null) first = ax;
+      var type = TYPE_NAMES[g.localName] || g.localName.replace(/Chart$/, ""), grouping = val(g, "grouping") || "";
+      var entry = { type: type, axis: ax === first ? 1 : 2, stacked: /stacked/i.test(grouping), series: [] };
+      R.kids(g, NS_C, "ser").forEach(function (s) {
+        var name = points(R.kid(s, NS_C, "tx"))[0];
+        name = name === undefined ? "Series" : name;
+        entry.series.push(name);
+        out.series.push({ name: name, type: type, axis: entry.axis, order: +(val(s, "order") || 0) });
+        if (!out.categories.length) out.categories = points(R.kid(s, NS_C, "cat"));
+        if (type === "bar") out.bars++;
+      });
+      out.groups.push(entry);
+    });
+    out.series.sort(function (a, b) { return a.order - b.order; });
+    out.supported = groups.length > 0 && groups.every(function (g) { return g.localName === "barChart" || g.localName === "lineChart"; });
+    return out;
+  }
+  // [{ type, series: [name] }] for each chart group
+  function describe(chartDoc) { return info(chartDoc).groups.map(function (g) { return { type: g.type, series: g.series }; }); }
+
+  // ---------- Formatting ----------
+  // The schema order of child elements, so each element goes where PowerPoint expects it
+  var ORDER = {};
+  [["chartSpace", "date1904 lang roundedCorners AlternateContent style clrMapOvr pivotSource protection chart spPr txPr externalData printSettings userShapes extLst"],
+   ["chart", "title autoTitleDeleted pivotFmts view3D floor sideWall backWall plotArea legend plotVisOnly dispBlanksAs showDLblsOverMax extLst"],
+   ["plotArea", "layout GROUP AXIS dTable spPr extLst"],
+   ["barChart", "barDir grouping varyColors ser dLbls gapWidth overlap serLines axId extLst"],
+   ["lineChart", "grouping varyColors ser dLbls dropLines hiLowLines upDownBars marker smooth axId extLst"],
+   ["barSer", "idx order tx spPr invertIfNegative pictureOptions dPt dLbls trendline errBars cat val shape extLst"],
+   ["lineSer", "idx order tx spPr marker dPt dLbls trendline errBars cat val smooth extLst"],
+   ["catAx", "axId scaling delete axPos majorGridlines minorGridlines title numFmt majorTickMark minorTickMark tickLblPos spPr txPr crossAx crosses auto lblAlgn lblOffset tickLblSkip tickMarkSkip noMultiLvlLbl extLst"],
+   ["valAx", "axId scaling delete axPos majorGridlines minorGridlines title numFmt majorTickMark minorTickMark tickLblPos spPr txPr crossAx crosses crossBetween majorUnit minorUnit dispUnits extLst"],
+   ["legend", "legendPos legendEntry layout overlay spPr txPr extLst"]
+  ].forEach(function (o) { ORDER[o[0]] = o[1].split(" "); });
+  function rank(kind, el) {
+    var name = el.localName === "crossesAt" ? "crosses" : isGroup(el) ? "GROUP" : isAxis(el) ? "AXIS" : el.localName, i = ORDER[kind].indexOf(name);
+    return i < 0 ? ORDER[kind].length : i;
+  }
+  var parser = null;
+  function node(doc, xml) {
+    parser = parser || new DOMParser();
+    var wrap = parser.parseFromString('<c:w xmlns:c="' + NS_C + '" xmlns:a="' + R.NS_A + '" xmlns:r="' + R.NS_R_DOC + '">' + xml + "</c:w>", "application/xml").documentElement;
+    return doc.importNode(els(wrap)[0], true);
+  }
+  // Puts a child in schema order, after taking out any it replaces
+  function insert(parent, kind, child) {
+    var r = rank(kind, child), before = els(parent).filter(function (el) { return rank(kind, el) > r; })[0];
+    parent.insertBefore(child, before || null);
+    return child;
+  }
+  // Replaces the children called name with the given XML (one string, a list, or null for none)
+  function put(parent, kind, name, xml) {
+    R.kids(parent, NS_C, name).forEach(function (n) { parent.removeChild(n); });
+    [].concat(xml === null || xml === undefined ? [] : xml).forEach(function (x) { insert(parent, kind, node(parent.ownerDocument, x)); });
+  }
+  function v(name, value) { return "<c:" + name + ' val="' + ST.esc(value) + '"/>'; }
+
+  // The house style: past years muted, the current year in the accent, a dark growth line on a
+  // second axis, dotted grey gridlines and a solid baseline. Colours are theme slots, so charts
+  // follow the theme.
+  var DEFAULT_STYLE = {
+    font: "Avenir Next LT Pro", size: 12, text: "tx1", catBold: true,
+    accents: ["accent1", "accent2", "accent3", "accent4", "accent5", "accent6"],
+    highlight: "accent1", muted: "bg1/85", dark: "accent1/50",
+    grid: true, gridDash: "sysDot", gridWidth: 0.75, gridColour: "bg1/65",
+    baseline: true, baseWidth: 1, baseColour: "tx1",
+    numFmt: "#,##0", numFmt2: "0%",
+    gap: 60, overlap: 0, segLine: true, segColour: "bg1", segWidth: 0.75,
+    lineWidth: 2.25, markers: false, smooth: false,
+    labels: "none", legend: "bottom"
+  };
+  // Starting roles: one bar series is the highlight, lines are dark, the rest take accents in turn
+  function defaultRoles(chart) {
+    return chart.series.map(function (s) {
+      return { type: s.type === "line" ? "line" : "bar", axis: s.axis, emphasis: s.type === "line" && chart.bars ? "dark" : s.type === "bar" && chart.bars === 1 ? "highlight" : "auto" };
     });
   }
+
+  function textXml(st, bold) {
+    var font = st.font ? '<a:latin typeface="' + ST.esc(st.font) + '"/><a:cs typeface="' + ST.esc(st.font) + '"/>' : "";
+    return '<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="' + Math.round((+st.size || 12) * 100) + '" b="' + (bold ? 1 : 0) + '">' +
+      R.solidXml(R.specXml(st.text)) + font + '</a:defRPr></a:pPr><a:endParaRPr lang="en-US"/></a:p></c:txPr>';
+  }
+  function spXml(fill, line) { return "<c:spPr>" + (fill === undefined ? "" : R.solidXml(fill)) + (line || "<a:ln><a:noFill/></a:ln>") + "</c:spPr>"; }
+  function numXml(code) { return '<c:numFmt formatCode="' + ST.esc(code || "General") + '" sourceLinked="0"/>'; }
+
+  // Formats a chart part to a style. roles: one per series in info().series order, each
+  // { type: "bar" or "line", axis: 1 or 2, emphasis: "auto", "highlight", "muted" or "dark" }.
+  // highlight: { mode: "last", "none" or "cat", cat: category index }. Series move between bar
+  // and line groups as their roles ask, with a second axis added or removed as needed.
+  function format(chartDoc, style, roles, highlight) {
+    var st = Object.assign({}, DEFAULT_STYLE, style || {}), chart = info(chartDoc);
+    if (!chart.supported) return { ok: false, reason: "Only bar, line and combo charts can be formatted." };
+    var start = defaultRoles(chart);
+    roles = chart.series.map(function (s, i) { return (roles && roles[i]) || start[i]; });
+    if (!roles.some(function (r) { return +r.axis !== 2; })) roles = roles.map(function (r) { return Object.assign({}, r, { axis: 1 }); });
+    var doc = chartDoc, space = doc.documentElement, chartEl = R.kid(space, NS_C, "chart"), plot = R.kid(chartEl, NS_C, "plotArea");
+    var groups = els(plot).filter(isGroup), axes = els(plot).filter(isAxis);
+    var axisById = {}; axes.forEach(function (a) { axisById[val(a, "axId")] = a; });
+    var pairOf = function (g) { return R.kids(g, NS_C, "axId").map(function (a) { return a.getAttribute("val"); }); };
+    var pair1 = pairOf(groups[0]), pair2 = null;
+    groups.forEach(function (g) { var p = pairOf(g); if (p.join() !== pair1.join() && !pair2) pair2 = p; });
+    var barTpl = groups.filter(function (g) { return g.localName === "barChart"; })[0], lineTpl = groups.filter(function (g) { return g.localName === "lineChart"; })[0];
+    var barDir = val(barTpl, "barDir") || "col", barGrouping = val(barTpl, "grouping") || "clustered", stacked = /stacked/i.test(barGrouping);
+
+    // Series in order value order, matched to their roles, then the old groups come out
+    var sers = [];
+    groups.forEach(function (g) { R.kids(g, NS_C, "ser").forEach(function (s) { sers.push(s); }); });
+    sers.sort(function (a, b) { return +(val(a, "order") || 0) - +(val(b, "order") || 0); });
+    groups.forEach(function (g) { plot.removeChild(g); });
+
+    // A second axis pair when a series needs one, and none when nothing uses it
+    var want2 = roles.some(function (r) { return +r.axis === 2; });
+    if (want2 && !pair2) {
+      var ids = Object.keys(axisById).map(Number), id = Math.max.apply(null, ids.concat([50000000])) + 1;
+      pair2 = [String(id), String(id + 1)];
+      var catAx2 = node(doc, "<c:catAx>" + v("axId", pair2[0]) + "<c:scaling>" + v("orientation", "minMax") + "</c:scaling>" + v("delete", 1) + v("axPos", barDir === "bar" ? "l" : "b") +
+        v("majorTickMark", "none") + v("minorTickMark", "none") + v("tickLblPos", "nextTo") + v("crossAx", pair2[1]) + v("crosses", "autoZero") + v("auto", 1) + v("lblAlgn", "ctr") + v("lblOffset", 100) + v("noMultiLvlLbl", 0) + "</c:catAx>");
+      var valAx2 = node(doc, "<c:valAx>" + v("axId", pair2[1]) + "<c:scaling>" + v("orientation", "minMax") + "</c:scaling>" + v("delete", 0) + v("axPos", barDir === "bar" ? "t" : "r") +
+        v("majorTickMark", "none") + v("minorTickMark", "none") + v("tickLblPos", "nextTo") + v("crossAx", pair2[0]) + v("crosses", "max") + v("crossBetween", "between") + "</c:valAx>");
+      insert(plot, "plotArea", catAx2); insert(plot, "plotArea", valAx2);
+      axisById[pair2[0]] = catAx2; axisById[pair2[1]] = valAx2;
+    }
+    if (!want2 && pair2) { pair2.forEach(function (id) { if (axisById[id]) plot.removeChild(axisById[id]); delete axisById[id]; }); pair2 = null; }
+
+    // New chart groups: bars before lines, main axis before second
+    var total = sers.length, hiIdx = !highlight || highlight.mode === "none" ? -1 : highlight.mode === "cat" ? +highlight.cat : chart.categories.length - 1;
+    var accent = 0, labelPos = { bar: { end: stacked ? "ctr" : "outEnd", inside: stacked ? "ctr" : "inEnd" }, line: { end: "t", inside: "ctr" } };
+    [["bar", 1], ["bar", 2], ["line", 1], ["line", 2]].forEach(function (key) {
+      var mine = sers.filter(function (s, i) { return roles[i].type === key[0] && (+roles[i].axis === 2 ? 2 : 1) === key[1]; });
+      if (!mine.length) return;
+      var bar = key[0] === "bar", pair = key[1] === 2 ? pair2 : pair1;
+      var lineGrouping = val(lineTpl, "grouping") || "standard";
+      var g = node(doc, bar ? "<c:barChart>" + v("barDir", barDir) + v("grouping", barGrouping) + v("varyColors", 0) + "</c:barChart>" : "<c:lineChart>" + v("grouping", lineGrouping) + v("varyColors", 0) + "</c:lineChart>");
+      mine.forEach(function (s) { insert(g, key[0] + "Chart", s); });
+      if (bar) { put(g, "barChart", "gapWidth", v("gapWidth", Math.round(+st.gap))); put(g, "barChart", "overlap", v("overlap", stacked ? 100 : Math.round(+st.overlap || 0))); }
+      else put(g, "lineChart", "marker", v("marker", 1));
+      put(g, key[0] + "Chart", "axId", [v("axId", pair[0]), v("axId", pair[1])]);
+      insert(plot, "plotArea", g);
+    });
+
+    // Each series: colour from its role, highlighted point, line or bar look, data labels
+    sers.forEach(function (s, i) {
+      var r = roles[i], bar = r.type === "bar", kind = bar ? "barSer" : "lineSer";
+      ["spPr", "invertIfNegative", "pictureOptions", "dPt", "dLbls", "marker", "smooth", "shape"].forEach(function (n) { put(s, kind, n, null); });
+      var spec = r.emphasis === "highlight" ? st.highlight : r.emphasis === "muted" ? st.muted : r.emphasis === "dark" ? st.dark : st.accents[accent++ % st.accents.length];
+      if (bar) {
+        var edge = stacked && st.segLine ? R.lineXml(+st.segWidth * R.EMU, R.specXml(st.segColour)) : null;
+        var point = r.emphasis === "highlight" && hiIdx >= 0;
+        put(s, kind, "spPr", spXml(R.specXml(point ? st.muted : spec), edge));
+        put(s, kind, "invertIfNegative", v("invertIfNegative", 0));
+        if (point) put(s, kind, "dPt", "<c:dPt>" + v("idx", hiIdx) + v("invertIfNegative", 0) + v("bubble3D", 0) + spXml(R.specXml(spec), edge) + "</c:dPt>");
+      } else {
+        var w = Math.round(+st.lineWidth * R.EMU), colour = R.specXml(spec);
+        put(s, kind, "spPr", '<c:spPr><a:ln w="' + w + '" cap="rnd">' + R.solidXml(colour) + "<a:round/></a:ln></c:spPr>");
+        put(s, kind, "marker", st.markers ? "<c:marker>" + v("symbol", "circle") + v("size", 5) + spXml(colour) + "</c:marker>" : "<c:marker>" + v("symbol", "none") + "</c:marker>");
+        put(s, kind, "smooth", v("smooth", st.smooth ? 1 : 0));
+      }
+      if (st.labels === "end" || st.labels === "inside") {
+        put(s, kind, "dLbls", "<c:dLbls>" + numXml(+r.axis === 2 ? st.numFmt2 : st.numFmt) + "<c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>" + textXml(st, false) +
+          v("dLblPos", labelPos[r.type][st.labels]) + v("showLegendKey", 0) + v("showVal", 1) + v("showCatName", 0) + v("showSerName", 0) + v("showPercent", 0) + v("showBubbleSize", 0) + "</c:dLbls>");
+      }
+    });
+
+    // Axes: a baseline under the categories, no value axis line, no ticks, dotted gridlines on the main axis only
+    function catAxis(a, main) {
+      if (!a) return;
+      if (!main) { put(a, "catAx", "delete", v("delete", 1)); return; }
+      put(a, "catAx", "majorGridlines", null); put(a, "catAx", "minorGridlines", null);
+      put(a, "catAx", "majorTickMark", v("majorTickMark", "none")); put(a, "catAx", "minorTickMark", v("minorTickMark", "none"));
+      put(a, "catAx", "tickLblPos", v("tickLblPos", "low"));
+      put(a, "catAx", "spPr", spXml(undefined, st.baseline ? R.lineXml(+st.baseWidth * R.EMU, R.specXml(st.baseColour)) : null));
+      put(a, "catAx", "txPr", textXml(st, st.catBold));
+    }
+    function valAxis(a, main) {
+      if (!a) return;
+      var kind = a.localName === "valAx" ? "valAx" : "catAx";
+      put(a, kind, "majorGridlines", main && st.grid ? "<c:majorGridlines>" + spXml(undefined, R.lineXml(+st.gridWidth * R.EMU, R.specXml(st.gridColour), st.gridDash)) + "</c:majorGridlines>" : null);
+      put(a, kind, "minorGridlines", null);
+      put(a, kind, "numFmt", numXml(main ? st.numFmt : st.numFmt2));
+      put(a, kind, "majorTickMark", v("majorTickMark", "none")); put(a, kind, "minorTickMark", v("minorTickMark", "none"));
+      put(a, kind, "tickLblPos", v("tickLblPos", "nextTo"));
+      put(a, kind, "spPr", spXml(undefined, null));
+      put(a, kind, "txPr", textXml(st, false));
+    }
+    catAxis(axisById[pair1[0]], true); valAxis(axisById[pair1[1]], true);
+    if (pair2) { catAxis(axisById[pair2[0]], false); valAxis(axisById[pair2[1]], false); }
+
+    // The built-in title goes (titles are text boxes), the legend shows when there is more than one series
+    put(chartEl, "chart", "title", null);
+    put(chartEl, "chart", "autoTitleDeleted", v("autoTitleDeleted", 1));
+    put(chartEl, "chart", "legend", st.legend !== "none" && total > 1 ?
+      "<c:legend>" + v("legendPos", st.legend === "top" ? "t" : "b") + v("overlay", 0) + spXml(null) + textXml(st, false) + "</c:legend>" : null);
+    put(plot, "plotArea", "spPr", spXml(null));
+    put(space, "chartSpace", "roundedCorners", v("roundedCorners", 0));
+    put(space, "chartSpace", "spPr", spXml(null));
+    put(space, "chartSpace", "txPr", textXml(st, false));
+    return { ok: true, series: total };
+  }
+
   function summary(groups) {
     return groups.map(function (g) { return g.type + " with " + g.series.length + " series"; }).join(" and ") || "no series";
   }
@@ -72,5 +279,5 @@
     });
   }
 
-  ST.chartCore = { NS_C: NS_C, chartsIn: chartsIn, describe: describe, testRebuild: testRebuild };
+  ST.chartCore = { NS_C: NS_C, chartsIn: chartsIn, info: info, describe: describe, format: format, defaultRoles: defaultRoles, DEFAULT_STYLE: DEFAULT_STYLE, ORDER: ORDER, testRebuild: testRebuild };
 })();

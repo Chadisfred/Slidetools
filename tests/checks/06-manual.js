@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 
-const STATES = { layout: [[3, 'guides'], [3, 'cells']], resize: [[3]], copies: [[3]], animate: [[2, 'entr'], [2, 'emph']], elements: [[1]], images: [[2]], typography: [[2]], corners: [[3]], arrange: [[3]], match: [[2]], styles: [[2, 'list'], [2, 'editor']], shapestyles: [[2, 'list'], [2, 'editor']], colours: [[2, 'theme'], [2, 'mine']], tables: [[2, 'sel'], [2, 'editor']] };
+const STATES = { layout: [[3, 'guides'], [3, 'cells']], resize: [[3]], copies: [[3]], animate: [[2, 'entr'], [2, 'emph']], elements: [[1]], images: [[2]], typography: [[2]], corners: [[3]], arrange: [[3]], match: [[2]], styles: [[2, 'list'], [2, 'editor']], shapestyles: [[2, 'list'], [2, 'editor']], colours: [[2, 'theme'], [2, 'mine']], tables: [[2, 'sel'], [2, 'editor']], charts: [[2, 'chart'], [2, 'editor']] };
 
 module.exports = [
   {
@@ -55,7 +55,7 @@ module.exports = [
         for (const [lv, mode] of STATES[id]) {
           const hidden = {}; t.IDS.forEach(x => { if (x !== id) hidden[x] = true; });
           const levels = {}; levels[id] = lv;
-          const p = await t.open({ height: 3000, settle: 500, storage: { slideToolsLineMode: 'normal' }, panels: { stacked: true, v: 2, order: t.IDS, levels, folded: {}, hidden } });
+          const p = await t.open({ deck: id === 'charts' ? 'picture' : undefined, before: id === 'charts' ? 'window.__fixture = window.__fx.charts;' : '', height: 3000, settle: 500, storage: { slideToolsLineMode: 'normal' }, panels: { stacked: true, v: 2, order: t.IDS, levels, folded: {}, hidden } });
           await p.evaluate(id => {
             if (id === 'styles') { var f = { name: 'Segoe UI', size: 14, color: '#1D1D1F', bold: false, italic: false, underline: 'None', allCaps: false, smallCaps: false, strikethrough: false, superscript: false, subscript: false }; ST._styles.set([{ id: 1, name: 'Body', font: f, applied: f }]); }
             if (id === 'shapestyles') { var a = { fillType: 'Solid', fillColor: '#0071E3', lineVisible: true, lineColor: '#000000', lineWeight: 1 }; ST._shapeStyles.set([{ id: 1, name: 'Card', props: a, applied: a }]); }
@@ -66,6 +66,7 @@ module.exports = [
           if (mode === 'guides') await p.click('#arrSnapMode [data-v=guides]');
           if (mode === 'cells') await p.click('#arrSnapMode [data-v=cells]');
           if (mode === 'sel' || (mode === 'editor' && id === 'tables')) await p.evaluate(() => { __m.selSlide = 's1'; __m.sel = { shapes: ['tbl'], text: null }; ST.refreshSelection(); });
+          if (id === 'charts') { await p.evaluate(() => { __m.sel = ['chart1']; ST.refreshSelection(); }); await p.waitForTimeout(600); }
           if (mode === 'list' && id !== 'tables') await p.evaluate(() => { __m.selSlide = 's1'; __m.sel = { shapes: ['100'], text: null }; ST.refreshSelection(); });
           await p.waitForTimeout(400);
           if (mode === 'editor') { await p.click(`section.tool[data-tool=${id}] .style-list .icon-btn`); await p.waitForTimeout(300); }

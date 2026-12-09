@@ -282,14 +282,40 @@
   ST.nextId = function (list) { var id = 1; while (list.some(function (s) { return s.id === id; })) id++; return id; };
   var colourCanvas = null;
   ST.color = {
+    // "#RRGGBB" as [hue 0 to 360, saturation 0 to 1, lightness 0 to 1]
+    toHsl: function (hex) {
+      var r = parseInt(hex.substr(1, 2), 16) / 255, g = parseInt(hex.substr(3, 2), 16) / 255, b = parseInt(hex.substr(5, 2), 16) / 255;
+      var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, h = 0, s = 0, d = mx - mn;
+      if (d) {
+        s = d / (1 - Math.abs(2 * l - 1));
+        if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4;
+        h *= 60; if (h < 0) h += 360;
+      }
+      return [h, s, l];
+    },
+    fromHsl: function (h, s, l) {
+      var c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2, r = 0, g = 0, b = 0;
+      if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; } else if (h < 180) { g = c; b = x; }
+      else if (h < 240) { g = x; b = c; } else if (h < 300) { r = x; b = c; } else { r = c; b = x; }
+      // Office rounds halves down, so 50% grey is #7F7F7F.
+      return "#" + [r, g, b].map(function (v) { return ("0" + Math.round((v + m) * 255 - 1e-6).toString(16)).slice(-2); }).join("").toUpperCase();
+    },
+    // A shade the way Office writes it: lightness times mod, plus off (both 0 to 1)
+    shade: function (hex, mod, off) {
+      var h = ST.color.toHsl(hex);
+      return ST.color.fromHsl(h[0], h[1], Math.min(1, Math.max(0, h[2] * (mod === undefined ? 1 : mod) + (off || 0))));
+    },
     // Any CSS colour as "#RRGGBB", or null when it isn't one
     norm: function (c) {
       c = String(c === null || c === undefined ? "" : c).trim();
       if (/^#?[0-9a-f]{6}$/i.test(c)) return ("#" + c.replace("#", "")).toUpperCase();
       try {
         colourCanvas = colourCanvas || document.createElement("canvas").getContext("2d");
+        // A colour the canvas can't read leaves the old fill, so it must give the same answer from two starts
         colourCanvas.fillStyle = "#000000"; colourCanvas.fillStyle = c;
-        return /^#[0-9a-f]{6}$/i.test(colourCanvas.fillStyle) ? colourCanvas.fillStyle.toUpperCase() : null;
+        var a = colourCanvas.fillStyle;
+        colourCanvas.fillStyle = "#ffffff"; colourCanvas.fillStyle = c;
+        return a === colourCanvas.fillStyle && /^#[0-9a-f]{6}$/i.test(a) ? a.toUpperCase() : null;
       } catch (e) { return null; }
     },
     // Perceived brightness of "#RRGGBB", from 0 to 255
@@ -336,6 +362,9 @@
   };
 
   // ---------- Shared controls ----------
+  // The swatch for a colour box: a CSS colour, or a theme colour such as accent1/50 once a theme has been read
+  function swatch(v) { return v ? ST.color.norm(v) || (ST.theme && ST.theme.preview(v)) : null; }
+  var EDIT_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 2.5l3 3L6 13H3v-3l7.5-7.5z"/></svg>';
   ST.ui = {
     // Fills a segmented control with buttons from options [[value, label, title?]]; onPick(value) on click.
     seg: function (el, options, onPick) {
@@ -359,6 +388,43 @@
       });
       el.style.gridTemplateColumns = "repeat(" + count + ", 1fr)";
       el.hidden = count < 2;
+    },
+    // An On/Off select
+    onOff: function (id, on) {
+      return '<select id="' + id + '"><option value="1"' + (on ? " selected" : "") + '>On</option><option value="0"' + (on ? "" : " selected") + ">Off</option></select>";
+    },
+    // A colour picker with its hex box. The text box has the id, the picker id + "Pick".
+    // Wire the pairs with ST.ui.wireColours once they're on the page.
+    colourField: function (id, value, placeholder) {
+      if (ST.palette && ST.palette.ensure) ST.palette.ensure(); // the picker suggests the Colours list
+      var c = swatch(value) || "#000000";
+      return '<div class="color-field"><input type="color" id="' + id + 'Pick" list="paletteList" value="' + c.toLowerCase() + '"><input type="text" id="' + id + '" value="' + ST.esc(value) + '"' + (placeholder ? ' placeholder="' + ST.esc(placeholder) + '"' : "") + "></div>";
+    },
+    wireColours: function (root) {
+      Array.prototype.forEach.call(root.querySelectorAll(".color-field input[type=color]"), function (pick) {
+        var text = document.getElementById(pick.id.replace(/Pick$/, ""));
+        if (!text || text === pick) return;
+        pick.addEventListener("input", function () { text.value = pick.value.toUpperCase(); text.classList.remove("err"); });
+        text.addEventListener("input", function () { var c = swatch(text.value.trim()); if (c) pick.value = c.toLowerCase(); text.classList.remove("err"); });
+      });
+    },
+    // One row of a style list: a button that applies the style (with tile, name, summary and an
+    // Edited badge) and an edit button. o: { name, summary, title, tile (a node), edited, editMin, onApply, onEdit }
+    styleRow: function (list, o) {
+      var row = document.createElement("div");
+      row.className = "style-row";
+      row.innerHTML = '<button class="style-apply"><span class="style-text"><span class="style-name"></span><span class="style-sum" data-min="2"></span></span>' +
+        (o.edited ? '<span class="badge" title="Edited since the last Update all">Edited</span>' : "") +
+        '</button><button class="icon-btn"' + (o.editMin ? ' data-min="' + o.editMin + '"' : "") + ' title="Edit style" aria-label="Edit style">' + EDIT_ICON + "</button>";
+      var apply = row.querySelector(".style-apply");
+      apply.title = o.title || "";
+      if (o.tile) apply.insertBefore(o.tile, apply.firstChild);
+      row.querySelector(".style-name").textContent = o.name;
+      row.querySelector(".style-sum").textContent = o.summary || "";
+      apply.addEventListener("click", o.onApply);
+      row.querySelector(".icon-btn").addEventListener("click", o.onEdit);
+      list.appendChild(row);
+      return row;
     },
     // Marks the button whose data-v is value
     mark: function (el, value) {
@@ -497,13 +563,13 @@
     PowerPoint.run(function (context) {
       var pres = context.presentation, range = null;
       var shapes = pres.getSelectedShapes();
-      shapes.load("items/left,items/top,items/width,items/height,items/type");
+      shapes.load("items/left,items/top,items/width,items/height,items/type,items/name");
       if (withText && pres.getSelectedTextRangeOrNullObject) { range = pres.getSelectedTextRangeOrNullObject(); range.load("start,length"); }
       return context.sync().then(function () {
         if (seq !== selSeq) return;
         var sel = ST.selection;
         sel.items = shapes.items.map(function (s) {
-          return { left: s.left / PT, top: s.top / PT, w: s.width / PT, h: s.height / PT, line: s.type === "Line" || s.width === 0 || s.height === 0 };
+          return { left: s.left / PT, top: s.top / PT, w: s.width / PT, h: s.height / PT, name: s.name, line: s.type === "Line" || s.width === 0 || s.height === 0 };
         });
         sel.count = sel.items.length;
         if (sel.count) { sel.w = sel.items[0].w; sel.h = sel.items[0].h; sel.line = sel.items[0].line; }
@@ -521,6 +587,7 @@
     if (!items.length) return Promise.resolve("none");
     if (types.every(function (t) { return t === "Table"; })) return Promise.resolve("table");
     if (types.every(function (t) { return t === "Image"; })) return Promise.resolve("picture");
+    if (items.length === 1 && types[0] === "Chart") return Promise.resolve("chart");
     return textCursor(context, items, range).then(function (inText) {
       if (inText) return "text";
       // A picture placeholder counts as a picture

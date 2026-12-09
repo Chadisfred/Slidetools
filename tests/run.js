@@ -14,7 +14,7 @@ const FX = {
   charts: fs.readFileSync(path.join(__dirname, 'fixtures/charts.b64'), 'utf8').trim()
 };
 const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.xml': 'application/xml' };
-const IDS = ['layout', 'arrange', 'resize', 'copies', 'animate', 'elements', 'typography', 'colours', 'styles', 'shapestyles', 'images', 'tables', 'corners', 'match'];
+const IDS = ['layout', 'arrange', 'resize', 'copies', 'animate', 'elements', 'typography', 'colours', 'styles', 'shapestyles', 'images', 'tables', 'charts', 'corners', 'match'];
 
 function serve() {
   const server = http.createServer((req, res) => {
@@ -80,6 +80,12 @@ const budgets = [];
           if (actual > max) throw new Error(label + ': ' + actual + ' is over the budget of ' + max);
         },
         ok(cond, msg) { if (!cond) throw new Error(msg); },
+        // Compares with tests/fixtures/<name>.json, written on the first run or with UPDATE_SNAPSHOTS=1
+        snapshot(name, actual) {
+          const file = path.join(__dirname, 'fixtures', name + '.json');
+          if (process.env.UPDATE_SNAPSHOTS || !fs.existsSync(file)) { fs.writeFileSync(file, JSON.stringify(actual, null, 1) + '\n'); return; }
+          t.eq(actual, JSON.parse(fs.readFileSync(file, 'utf8')), name + ' differs from tests/fixtures/' + name + '.json');
+        },
         eq(a, b, msg) { const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) throw new Error((msg || 'values differ') + '\n      got      ' + x + '\n      expected ' + y); },
         errors
       };

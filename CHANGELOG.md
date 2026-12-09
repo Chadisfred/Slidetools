@@ -2,6 +2,26 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.6.0] 2026-12-09
+
+### Added
+
+1. Charts, a new tool in the Content group, formats the selected bar, line or combo chart with a named chart style saved in the presentation, the way Tables formats tables. Selecting a chart opens it.
+2. Each series has a role: bars or a line, a colour (Accent, Highlight, Muted or Dark) and the left or right axis. Changing a series to a line, or moving it to the right axis, rebuilds the chart's groups and adds or removes the right axis as needed. The roles are saved on the chart.
+3. Highlight shows one category, such as the current year, in the highlight colour and mutes the others.
+4. The default chart style: muted past years with the current year in accent1, a dark line without markers on the right axis, dotted grey gridlines, a solid baseline under bold category labels, no value axis lines or tick marks, thousands separators on the left axis and percent on the right. Colours are theme colours, so charts follow the theme. The style editor changes every part.
+5. Selecting a chart reads it once, and selecting it again reads nothing. Formatting takes one slide rebuild. The chart's data workbook is never changed.
+
+### Changed
+
+1. Colour boxes in the style editors show theme colours such as accent1 in their swatch once the theme has been read.
+2. With a tool open, the tool buttons stay in two even rows however many tools are shown.
+3. Theme colour reading, the colour helpers for shades and the drawing helpers for fills and lines are shared by Colours, Elements and Charts instead of kept in each tool. The style list rows, colour boxes and On and Off menus are shared by Tables, Shape styles, Text styles and Charts.
+
+### Fixed
+
+1. A colour box with text that isn't a colour no longer counts it as black.
+
 ## [4.5.3] 2026-12-09
 
 ### Added

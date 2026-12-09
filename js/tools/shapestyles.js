@@ -26,7 +26,6 @@
 
   // Lucide icon "paintbrush" (ISC licence, see THIRD-PARTY-NOTICES.md)
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.622 17.897-10.68-2.913" /><path d="M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z" /><path d="M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15" /></svg>';
-  var EDIT_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 2.5l3 3L6 13H3v-3l7.5-7.5z"/></svg>';
 
   var styles = [], stylesLoaded = false, editing = null, draft = null, review = null, busy = false;
 
@@ -417,11 +416,7 @@
   }
   function tri(id, value) { return sel(id, [["1", "On"], ["0", "Off"]], has(value) ? (value ? "1" : "0") : ""); }
   function pct(v) { return has(v) ? String(Math.round(v * 100)) : ""; }
-  function colorField(idBase, value) {
-    if (ST.palette && ST.palette.ensure) ST.palette.ensure(); // the picker suggests the Colours list
-    var c = norm(value) || "#000000";
-    return '<div class="color-field"><input type="color" id="' + idBase + 'Pick" list="paletteList" value="' + c.toLowerCase() + '"><input type="text" id="' + idBase + '" value="' + esc(value) + '" placeholder="Leave"></div>';
-  }
+  function colorField(idBase, value) { return ST.ui.colourField(idBase, value, "Leave"); }
   function textStyleOptions(value) {
     var opts = textStyles().map(function (t) { return [String(t.id), t.name]; });
     return '<select id="ssText"><option value="">Leave text alone</option>' +
@@ -535,11 +530,7 @@
   }
 
   function wireEditor(id) {
-    [["ssFillC", "ssFillCPick"], ["ssLineC", "ssLineCPick"]].forEach(function (pair) {
-      var text = $(pair[0]), pick = $(pair[1]);
-      pick.addEventListener("input", function () { text.value = pick.value.toUpperCase(); text.classList.remove("err"); });
-      text.addEventListener("input", function () { var c = norm(text.value); if (c) pick.value = c.toLowerCase(); text.classList.remove("err"); });
-    });
+    ST.ui.wireColours($("ssFillC").closest(".style-editor") || document);
     function sync() {
       var fill = $("ssFillType").value === "Solid", line = $("ssLineOn").value !== "0";
       Array.prototype.forEach.call(document.querySelectorAll(".ss-fill"), function (el) { el.hidden = !fill; });
@@ -601,23 +592,16 @@
     if (!stylesLoaded && ST.inOffice) { list.innerHTML = '<div class="muted-note">Reading shape styles from this presentation.</div>'; return; }
     if (!styles.length && editing !== "new") list.innerHTML = '<div class="muted-note">No shape styles yet. Select a shape, then click Sample.</div>';
     styles.forEach(function (s) {
-      var row = document.createElement("div");
-      row.className = "style-row";
-      row.innerHTML =
-        '<button class="style-apply" title="Apply to the selected shapes"><span class="shape-tile"><i></i></span>' +
-          '<span class="style-text"><span class="style-name"></span><span class="style-sum" data-min="2"></span></span>' +
-          (pending(s) ? '<span class="badge" title="Edited since the last Update all">Edited</span>' : "") +
-        '</button><button class="icon-btn" title="Edit style" aria-label="Edit style">' + EDIT_ICON + "</button>";
-      row.querySelector(".shape-tile i").setAttribute("style", tileStyle(s.props));
-      row.querySelector(".style-name").textContent = s.name;
-      row.querySelector(".style-sum").textContent = summary(s.props);
-      row.querySelector(".style-apply").addEventListener("click", function () {
-        var sid = s.id;
-        ST.setRepeat("Apply shape style " + s.name, function () { var cur = styles.filter(function (x) { return x.id === sid; })[0]; if (cur) apply(cur); });
-        apply(s);
-      });
-      row.querySelector(".icon-btn").addEventListener("click", function () { editing = editing === s.id ? null : s.id; render(); });
-      list.appendChild(row);
+      var t = document.createElement("span");
+      t.className = "shape-tile"; t.innerHTML = "<i></i>";
+      t.firstChild.setAttribute("style", tileStyle(s.props));
+      ST.ui.styleRow(list, { name: s.name, summary: summary(s.props), title: "Apply to the selected shapes", tile: t, edited: pending(s),
+        onApply: function () {
+          var sid = s.id;
+          ST.setRepeat("Apply shape style " + s.name, function () { var cur = styles.filter(function (x) { return x.id === sid; })[0]; if (cur) apply(cur); });
+          apply(s);
+        },
+        onEdit: function () { editing = editing === s.id ? null : s.id; render(); } });
       if (editing === s.id) {
         var holder = document.createElement("div");
         holder.innerHTML = editorMarkup(s.name, s.props, false);

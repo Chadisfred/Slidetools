@@ -60,18 +60,18 @@ Ask IT to deploy `slidetools-manifest.xml` from the Microsoft 365 admin center u
 
 Under the title, a ruler shows the selected shape's size in inches and in steps of g, such as `2.778 × 1.389 in` and `≈6.61g × ≈3.31g`, over tick marks spaced at g. With several shapes selected it shows how many.
 
-With no tool open, the tool buttons are shown with their names, under a heading for each job. Once a tool is open, they shrink to two even rows of seven icons, with each name in its tooltip. Every tool shows at once, with no scrolling, and the tool starts near the top of the panel. The icons come from Lucide (see THIRD-PARTY-NOTICES.md):
+With no tool open, the tool buttons are shown with their names, under a heading for each job. Once a tool is open, they shrink to two even rows of icons, with each name in its tooltip. Every tool shows at once, with no scrolling, and the tool starts near the top of the panel. The icons come from Lucide (see THIRD-PARTY-NOTICES.md):
 
 | Group | Tools |
 | --- | --- |
 | Placing shapes | Grid, Position, Size, Copies, Animation, Elements |
 | Text and colour | Typography, Colours, Text styles, Shape styles |
-| Content | Images, Tables, Corners, Similar |
+| Content | Images, Tables, Charts, Corners, Similar |
 
 Click a button to open that tool. The other tools close, so there is little scrolling. Click the open tool's button again to close it.
 
 1. Pin a tool with the pin in its header to keep it open while you open another, for example Size and Position together. Pinned tools show first and have a dot on their button.
-2. The panel follows the selection. Selecting a picture opens Images, a table opens Tables, and clicking into text opens Typography. Selecting shapes never changes what is open. The matching button gets a dashed outline either way, and Open tools with the selection in the settings menu turns the opening off.
+2. The panel follows the selection. Selecting a picture opens Images, a table opens Tables, a chart opens Charts, and clicking into text opens Typography. Selecting shapes never changes what is open. The matching button gets a dashed outline either way, and Open tools with the selection in the settings menu turns the opening off.
 3. Show all tools in one list, in the settings menu, brings back the stacked view, where each tool folds and unfolds on its own.
 
 Every tool header has the same controls:
@@ -446,6 +446,32 @@ Grid-based sizes. With the grid spacing as g:
 
 Check lines. Some PowerPoint versions show table lines the opposite way round, so lines that should show are hidden and the other way round. The first time a table is formatted, the panel adds a small test table with cells A and B and asks which one has a thick line under it. The answer is remembered on this computer and the test table is deleted. Run it again from Check lines at the More level after an Office update.
 
+
+### Charts
+
+Formats the selected bar, line or combo chart with a named chart style saved in the presentation.
+
+| Level | Shows |
+| --- | --- |
+| Basic | The selected chart, a role for each series, what to highlight, chart styles |
+| More | Style editor, New style |
+
+Series roles. Select a chart and each series appears with three choices:
+
+1. Type: Bar or Line. Changing it moves the series between the chart's bar and line groups, so a bar chart becomes a combo chart.
+2. Colour: Accent takes the next colour in the style's accent order. Highlight shows the highlighted category in the highlight colour and the rest muted. Muted and Dark use the style's muted and dark colours.
+3. Axis: Left or Right. A right axis is added when a series needs one, and removed when none does.
+
+Highlight picks the category that Highlight series show in the highlight colour: the last category (such as the current year), none, or any category. The roles and highlight are saved on the chart when it is formatted.
+
+The default style: past years muted in light grey with the current year in accent1, a 2.25 pt line in a darker accent1 with no markers on the right axis, dotted grey gridlines, a solid baseline under bold category labels, no value axis lines or tick marks, `#,##0` on the left axis and `0%` on the right, a 60% gap between bars, thin white edges between stacked segments, Avenir Next LT Pro at 12 pt, and the legend at the bottom when there is more than one series. Colours are theme colours, so charts follow the theme. A colour box takes a hex value or a theme colour such as `accent1`, with `/50` for a darker shade or `/60/40` for a lighter one.
+
+Tips:
+
+1. PowerPoint's add-in API can't format charts, so formatting rebuilds the slide, like Copies and Animation. The chart's data workbook isn't changed, and Edit Data works as before. Needs PowerPoint API 1.8.
+2. Selecting a chart reads it once. Selecting the same chart again reads nothing.
+3. The built-in chart title is turned off. Use a text box for the title.
+4. Pie, area, scatter and 3D charts aren't changed.
 ### Colours
 
 Your template's colours and your own, one click away.
@@ -551,7 +577,7 @@ js/tools/layout.js       Grid tool (id layout)
 js/tools/resize.js       Size tool (id resize: resize, lines, crop, match size, shared reference point)
 js/tools/copies.js       Copies tool
 js/animcore.js           Eases (GSAP-style names) and slide timing XML for animations
-js/chartcore.js          Chart XML: finds the charts on a slide and reads their parts
+js/chartcore.js          Chart XML: finds the charts on a slide, reads their series and formats them
 js/tools/animate.js      Animation tool (custom effects, stagger, presets, capture)
 js/tools/images.js       Images tool (paste into shape, crop position, reset crop)
 js/tools/typography.js   Typography tool (spacing, kerning, baseline, margins, autofit)
@@ -566,6 +592,7 @@ js/tools/match.js        Select similar tool (id match)
 js/tools/styles.js       Styles tool (character styles)
 js/tools/shapestyles.js  Shape styles tool
 js/tools/tables.js       Tables tool (table styles, insert and format)
+js/tools/charts.js       Charts tool (chart styles and series roles)
 js/tools/colours.js      Colours tool (palette)
 js/app.js                Starts everything and connects to PowerPoint
 assets/                  Ribbon icons

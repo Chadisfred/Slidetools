@@ -21,7 +21,6 @@
 
   // Lucide icon "table" (ISC licence, see THIRD-PARTY-NOTICES.md)
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18" /><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M3 9h18" /><path d="M3 15h18" /></svg>';
-  var EDIT_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 2.5l3 3L6 13H3v-3l7.5-7.5z"/></svg>';
 
   var styles = [], stylesLoaded = false, editing = null, busy = false;
   var current = null; // the selected table: { shapeId, slideId, cols, values, roles, styleId }
@@ -1164,22 +1163,16 @@
     list.innerHTML = "";
     if (!stylesLoaded && ST.inOffice) { list.innerHTML = '<div class="muted-note">Reading table styles from this presentation.</div>'; return; }
     styles.forEach(function (s) {
-      var row = document.createElement("div");
-      row.className = "style-row";
-      row.innerHTML = '<button class="style-apply" title="Format the selected table with this style"><span class="shape-tile tbl-tile"></span>' +
-        '<span class="style-text"><span class="style-name"></span><span class="style-sum" data-min="2"></span></span>' +
-        (s.applied && pending(s) ? '<span class="badge" title="Edited since the last Update all">Edited</span>' : "") +
-        '</button><button class="icon-btn" data-min="2" title="Edit style" aria-label="Edit style">' + EDIT_ICON + "</button>";
-      row.querySelector(".tbl-tile").innerHTML = tile(s.props);
-      row.querySelector(".style-name").textContent = s.name;
-      row.querySelector(".style-sum").textContent = summary(s.props);
-      row.querySelector(".style-apply").addEventListener("click", function () {
-        var sid = s.id;
-        ST.setRepeat("Apply table style " + s.name, function () { var cur = styles.filter(function (x) { return x.id === sid; })[0]; if (cur) apply(cur); });
-        apply(s);
-      });
-      row.querySelector(".icon-btn").addEventListener("click", function () { editing = editing === s.id ? null : s.id; render(); });
-      list.appendChild(row);
+      var t = document.createElement("span");
+      t.className = "shape-tile tbl-tile"; t.innerHTML = tile(s.props);
+      ST.ui.styleRow(list, { name: s.name, summary: summary(s.props), title: "Format the selected table with this style", tile: t,
+        edited: s.applied && pending(s), editMin: 2,
+        onApply: function () {
+          var sid = s.id;
+          ST.setRepeat("Apply table style " + s.name, function () { var cur = styles.filter(function (x) { return x.id === sid; })[0]; if (cur) apply(cur); });
+          apply(s);
+        },
+        onEdit: function () { editing = editing === s.id ? null : s.id; render(); } });
       if (editing === s.id) {
         var holder = document.createElement("div");
         holder.innerHTML = editorMarkup(s);
@@ -1202,11 +1195,7 @@
       return '<option value="' + t.id + '"' + (String(value) === String(t.id) ? " selected" : "") + ">" + esc(t.name) + "</option>";
     }).join("") + "</select>";
   }
-  function onOff(id, v) { return '<select id="' + id + '"><option value="1"' + (v ? " selected" : "") + '>On</option><option value="0"' + (v ? "" : " selected") + ">Off</option></select>"; }
-  function colorField(id, value) {
-    if (ST.palette && ST.palette.ensure) ST.palette.ensure(); // the picker suggests the Colours list
-    return '<div class="color-field"><input type="color" id="' + id + 'Pick" list="paletteList" value="' + esc(String(value || "#000000").toLowerCase()) + '"><input type="text" id="' + id + '" value="' + esc(value) + '"></div>';
-  }
+  var onOff = ST.ui.onOff, colorField = function (id, value) { return ST.ui.colourField(id, value); };
   function editorMarkup(s) {
     var P = s.props, html = '<div class="style-editor tbl-editor">' +
       '<label class="field">Style name<input type="text" id="tbName" maxlength="32" value="' + esc(s.name) + '"></label>';
@@ -1251,11 +1240,7 @@
     return html;
   }
   function wireEditor(s) {
-    Array.prototype.forEach.call(document.querySelectorAll(".tbl-editor input[type=color]"), function (pick) {
-      var text = $(pick.id.replace(/Pick$/, ""));
-      pick.addEventListener("input", function () { text.value = pick.value.toUpperCase(); });
-      text.addEventListener("change", function () { if (/^#?[0-9a-f]{6}$/i.test(text.value.trim())) pick.value = ("#" + text.value.trim().replace("#", "")).toLowerCase(); });
-    });
+    ST.ui.wireColours(document.querySelector(".tbl-editor"));
     $("tbCancel").addEventListener("click", function () { editing = null; render(); });
     $("tbSave").addEventListener("click", function () { saveEditor(s); });
     $("tbDup").addEventListener("click", function () {

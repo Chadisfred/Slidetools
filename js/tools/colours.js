@@ -25,23 +25,7 @@
   function textOn(hex) { return ST.color.luma(hex) > 150 ? "#1d1d1f" : "#ffffff"; }
 
   // ---------- Tints and shades, the way Office works them out ----------
-  function rgbToHsl(hex) {
-    var r = parseInt(hex.substr(1, 2), 16) / 255, g = parseInt(hex.substr(3, 2), 16) / 255, b = parseInt(hex.substr(5, 2), 16) / 255;
-    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, h = 0, s = 0, d = mx - mn;
-    if (d) {
-      s = d / (1 - Math.abs(2 * l - 1));
-      if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4;
-      h *= 60; if (h < 0) h += 360;
-    }
-    return [h, s, l];
-  }
-  function hslToHex(h, s, l) {
-    var c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2, r = 0, g = 0, b = 0;
-    if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; } else if (h < 180) { g = c; b = x; }
-    else if (h < 240) { g = x; b = c; } else if (h < 300) { r = x; b = c; } else { r = c; b = x; }
-    // Office rounds halves down, so 50% grey is #7F7F7F.
-    return "#" + [r, g, b].map(function (v) { return ("0" + Math.round((v + m) * 255 - 1e-6).toString(16)).slice(-2); }).join("").toUpperCase();
-  }
+  var rgbToHsl = ST.color.toHsl, hslToHex = ST.color.fromHsl;
   // Five variants per theme colour, matching the rows under PowerPoint's theme colours.
   function variants(c) {
     var hsl = rgbToHsl(c.hex), l = hsl[2], steps;
@@ -59,18 +43,12 @@
 
   // ---------- Template colours from the theme file ----------
   // Reads the theme's colour scheme and Custom Colors list.
-  function colourOf(el) {
-    if (!el) return null;
-    var s = el.getElementsByTagNameNS(DML, "srgbClr")[0];
-    if (s) return norm(s.getAttribute("val"));
-    var y = el.getElementsByTagNameNS(DML, "sysClr")[0];
-    return y ? norm(y.getAttribute("lastClr")) : null;
-  }
+  var colourOf = function (el) { return ST.theme.colourIn(el); };
   function parseTheme(xml) {
     var doc = new DOMParser().parseFromString(xml, "application/xml"), out = { scheme: [], custom: [] };
-    var scheme = doc.getElementsByTagNameNS(DML, "clrScheme")[0];
-    if (scheme) THEME_SLOTS.forEach(function (slot) {
-      var hex = colourOf(scheme.getElementsByTagNameNS(DML, XML_SLOTS[slot])[0]);
+    var hexes = ST.theme.scheme(xml);
+    THEME_SLOTS.forEach(function (slot) {
+      var hex = hexes[XML_SLOTS[slot]];
       if (hex) out.scheme.push({ hex: hex, name: THEME_NAMES[slot], theme: true });
     });
     Array.prototype.forEach.call(doc.getElementsByTagNameNS(DML, "custClr"), function (el, i) {
