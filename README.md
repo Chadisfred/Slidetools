@@ -551,6 +551,7 @@ js/tools/layout.js       Grid tool (id layout)
 js/tools/resize.js       Size tool (id resize: resize, lines, crop, match size, shared reference point)
 js/tools/copies.js       Copies tool
 js/animcore.js           Eases (GSAP-style names) and slide timing XML for animations
+js/chartcore.js          Chart XML: finds the charts on a slide and reads their parts
 js/tools/animate.js      Animation tool (custom effects, stagger, presets, capture)
 js/tools/images.js       Images tool (paste into shape, crop position, reset crop)
 js/tools/typography.js   Typography tool (spacing, kerning, baseline, margins, autofit)
