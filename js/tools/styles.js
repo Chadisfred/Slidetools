@@ -930,8 +930,8 @@
     $("newStyle").addEventListener("click", newStyle);
     $("updateAll").addEventListener("click", updateAll);
     ST.on("ready", ensureStyles);
-    ST.on("selection", refreshStatus);
-    ST.on("layout", refreshStatus);
+    ST.on("selection", refreshStatus, "styles");
+    ST.on("layout", refreshStatus, "styles");
     render();
   }
 

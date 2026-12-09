@@ -290,8 +290,8 @@
     $("matchSmall").addEventListener("click", function () { matchSize(false); });
     ST.anchorGrid("anchor", "anchorName");
     renderRecent();
-    ST.on("change", updateCalc);
-    ST.on("selection", updateCalc);
+    ST.on("change", updateCalc, "resize");
+    ST.on("selection", updateCalc, "resize");
     ST.on("reset", function () {
       lock.checked = !!ST.state.lockAspect;
       renderAnchor();

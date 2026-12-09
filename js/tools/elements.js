@@ -511,7 +511,7 @@
     Array.prototype.forEach.call($("elFdDir").querySelectorAll("button"), function (b) {
       b.addEventListener("click", function (ev) { ev.preventDefault(); var k = b.getAttribute("data-v"); ST.state.elFdDir = k; ST.state.elFdAng = String(COMPASS[k]); ST.save(); renderFade(); });
     });
-    $("elFdAng").addEventListener("input", function () { ST.state.elFdAng = $("elFdAng").value; ST.state.elFdDir = "angle"; ST.save(); renderFade(); });
+    $("elFdAng").addEventListener("input", function () { ST.state.elFdAng = $("elFdAng").value; ST.state.elFdDir = "angle"; ST.saveSoon(); renderFade(); });
     var drop = $("elDrop"), input = $("elFile");
     drop.addEventListener("paste", function (ev) {
       var items = (ev.clipboardData && ev.clipboardData.items) || [], file = null;
@@ -528,8 +528,8 @@
     $("elPlaceBtn").addEventListener("click", function () { place(null); });
     render();
     ST.on("reset", render);
-    ST.on("change", renderPlace);
-    ST.on("layout", function () { loadTheme(); renderColors(); });
+    ST.on("change", renderPlace, "elements");
+    ST.on("layout", function () { loadTheme(); renderColors(); }, "elements");
     ST.on("colours", function () { renderColors(); renderKinds(); });
     ST.on("ready", function () { loadTheme(); if (ST._colours) ST._colours.ensure(); });
   }

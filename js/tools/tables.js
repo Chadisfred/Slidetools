@@ -1270,11 +1270,11 @@
     $("tblNew").addEventListener("click", newStyle);
     $("tblUpdate").addEventListener("click", updateAll);
     ST.on("ready", ensureStyles);
-    ST.on("selection", queueTable);
-    ST.on("layout", queueTable);
+    ST.on("selection", queueTable, "tables");
+    ST.on("layout", queueTable, "tables");
     wireSizes("col");
     wireSizes("row");
-    ST.on("change", renderSizes);
+    ST.on("change", renderSizes, "tables");
     ST.on("textstyles", function () { if (!editing) render(); });
     render();
   }

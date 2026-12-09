@@ -601,8 +601,8 @@
       h.addEventListener("click", function () { var id = h.parentNode.getAttribute("data-sec"); setOpen(id, !openState()[id]); ST.save(); });
     });
     $("anSearch").addEventListener("input", function () { search = $("anSearch").value; renderPresets(); });
-    ST.on("change", renderSections);
-    ST.on("selection", renderSections);
+    ST.on("change", renderSections, "animate");
+    ST.on("selection", renderSections, "animate");
     ST.bindField($("anRepeat"), "anRepeat", { onInput: function () { queuePlay(); } });
     Array.prototype.forEach.call($("anRepeatMode").children, function (b) {
       b.addEventListener("click", function (e) { e.preventDefault(); ST.state.anRepeatMode = b.getAttribute("data-v"); ST.save(); renderSegs(); ST.changed(); play(); });
@@ -623,7 +623,7 @@
     var r = specFrom(snapshot()); $("anPreviewNote").textContent = r.bad || describe(snapshot()) + ", " + ST.nice(r.spec.dur / 1000) + " s" + (r.spec.keys ? ", keyframed" : ", " + r.spec.ease);
     ST.on("reset", function () { renderSegs(); renderPresets(); renderSections(); drawCurve(ST.state.anEase); });
     ST.on("ready", loadPresets);
-    ST.on("layout", function () { if (ST.isOpen && ST.isOpen("animate") && !document.hidden) queuePlay(); });
+    ST.on("layout", function () { if (ST.isOpen && ST.isOpen("animate") && !document.hidden) queuePlay(); }, "animate");
   }
   var playTimer = null;
   function queuePlay() { clearTimeout(playTimer); playTimer = setTimeout(play, 350); }

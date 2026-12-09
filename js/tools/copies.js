@@ -142,8 +142,8 @@
     $("cpGo").addEventListener("click", function () { makeCopies(); });
     if (ST.anchorGrid) ST.anchorGrid("cpAnchor", "cpAnchorName");
     renderMode(); syncUniform();
-    ST.on("change", updateCopies);
-    ST.on("selection", updateCopies);
+    ST.on("change", updateCopies, "copies");
+    ST.on("selection", updateCopies, "copies");
     updateCopies();
     ST.on("reset", function () {
       switches.forEach(function (k) { $(k).checked = !!ST.state[k]; });

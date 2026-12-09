@@ -732,8 +732,8 @@
     $("ssNew").addEventListener("click", newStyle);
     $("ssUpdate").addEventListener("click", updateAll);
     ST.on("ready", ensureStyles);
-    ST.on("selection", refreshStatus);
-    ST.on("layout", refreshStatus);
+    ST.on("selection", refreshStatus, "shapestyles");
+    ST.on("layout", refreshStatus, "shapestyles");
     ST.on("textstyles", function () {
       var box = $("ssText");
       if (box) { var v = box.value; box.outerHTML = textStyleOptions(v); }

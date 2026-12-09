@@ -2,6 +2,16 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.4.1] 2026-12-09
+
+### Fixed
+
+1. Typing in a box saves the settings once you pause, instead of on every key. Anything waiting is saved when the panel closes.
+2. Closed tools no longer redraw while you type or select. A tool catches up with the latest settings and selection when you open it.
+3. The tool buttons at the top are updated in place when the selection changes, instead of being built again.
+4. Reading the selection takes one trip to PowerPoint instead of two when one shape is selected.
+5. Resizing the panel redraws the Grid preview once per frame, and info tips follow the page while scrolling only when one is open.
+
 ## [4.4.0] 2026-12-09
 
 ### Changed
