@@ -15,7 +15,6 @@
   var ST = window.ST, $ = ST.$;
   var STORE_KEY = "SLIDETOOLS_STYLES";   // presentation tags, split into parts
   var SHAPE_TAG = "SLIDETOOLS_USES";     // shape tag: comma separated style IDs
-  var PART_SIZE = 2000;
   var MAX_ID = 63;
   var BATCH = 300;
   var SCAN_BATCH = 1000; // font reads per round trip when scanning; reads are small, so fewer trips is faster
@@ -158,45 +157,24 @@
   function pending(s) { return JSON.stringify(s.font) !== JSON.stringify(s.applied); }
 
   // ---------- Saving in the presentation ----------
-  function loadStyles() {
-    if (!ST.inOffice || !ST.supports("1.3")) { stylesLoaded = true; render(); return; }
-    PowerPoint.run(function (context) {
-      var tags = context.presentation.tags;
-      var count = tags.getItemOrNullObject(STORE_KEY + "_N");
-      count.load("value");
-      return context.sync().then(function () {
-        var n = count.isNullObject ? 0 : parseInt(count.value, 10) || 0;
-        var parts = [];
-        for (var i = 0; i < n; i++) { var t = tags.getItemOrNullObject(STORE_KEY + "_" + i); t.load("value"); parts.push(t); }
-        return context.sync().then(function () {
-          var text = parts.map(function (t) { return t.isNullObject ? "" : t.value; }).join("");
-          styles = text ? JSON.parse(text) : [];
-        });
-      });
-    }).catch(function () {
+  // The list is read from the presentation the first time anything needs it: this tool,
+  // or another tool that uses text styles.
+  var loading = null;
+  function ensureStyles() {
+    if (loading) return loading;
+    if (!ST.inOffice || !ST.supports("1.3")) { stylesLoaded = true; render(); loading = Promise.resolve(styles); return loading; }
+    loading = ST.tagStore.get(STORE_KEY).then(function (v) { styles = v || []; }, function () {
       styles = [];
       ST.toast("Couldn't read the styles saved in this presentation.", true);
-    }).then(function () { stylesLoaded = true; render(); refreshStatus(); ST.emit("textstyles"); });
+    }).then(function () { stylesLoaded = true; render(); refreshStatus(); ST.emit("textstyles"); return styles; });
+    return loading;
   }
 
   function saveStyles() {
     render();
     ST.emit("textstyles");
     if (!ST.inOffice || !ST.supports("1.3")) return Promise.resolve();
-    var text = JSON.stringify(styles), parts = [];
-    for (var i = 0; i < text.length; i += PART_SIZE) parts.push(text.slice(i, i + PART_SIZE));
-    return PowerPoint.run(function (context) {
-      var tags = context.presentation.tags;
-      var old = tags.getItemOrNullObject(STORE_KEY + "_N");
-      old.load("value");
-      return context.sync().then(function () {
-        var oldN = old.isNullObject ? 0 : parseInt(old.value, 10) || 0;
-        parts.forEach(function (p, i) { tags.add(STORE_KEY + "_" + i, p); });
-        for (var j = parts.length; j < oldN; j++) tags.delete(STORE_KEY + "_" + j);
-        tags.add(STORE_KEY + "_N", String(parts.length));
-        return context.sync();
-      });
-    }).catch(function (e) { ST.toast("Couldn't save styles: " + ST.reason(e), true); });
+    return ST.tagStore.save(STORE_KEY, styles).catch(function (e) { ST.toast("Couldn't save styles: " + ST.reason(e), true); });
   }
 
   // ---------- Writing to text ----------
@@ -656,6 +634,7 @@
   function esc(t) { return String(t === null || t === undefined ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
   function editorMarkup(name, f, isNew) {
+    if (ST.palette && ST.palette.ensure) ST.palette.ensure(); // the picker suggests the Colours list
     var caps = f.allCaps ? "all" : f.smallCaps ? "small" : (f.allCaps === false && f.smallCaps === false ? "none" : "");
     var pos = f.superscript ? "super" : f.subscript ? "sub" : (f.superscript === false && f.subscript === false ? "normal" : "");
     var underline = f.underline === null || f.underline === undefined ? "" : (f.underline && f.underline !== "None" ? "1" : "0");
@@ -950,7 +929,7 @@
     $("sampleStyle").addEventListener("click", sample);
     $("newStyle").addEventListener("click", newStyle);
     $("updateAll").addEventListener("click", updateAll);
-    ST.on("ready", loadStyles);
+    ST.on("ready", ensureStyles);
     ST.on("selection", refreshStatus);
     ST.on("layout", refreshStatus);
     render();
@@ -969,6 +948,7 @@
 
   // Used by the Shape styles tool to apply a character style to a shape's text.
   ST.textStyles = {
+    ensure: ensureStyles,
     list: function () { return styles; },
     byId: byId,
     shapeTag: SHAPE_TAG,
@@ -1025,6 +1005,6 @@
   };
 
   // Exposed for testing only
-  ST._styles = { get: function () { return styles; }, set: function (s) { styles = s; stylesLoaded = true; render(); }, put: function (s) { styles = s; stylesLoaded = true; return saveStyles(); }, classify: classify, scanDeck: scanDeck, parseTag: parseTag, tagWith: tagWith,
+  ST._styles = { get: function () { return styles; }, set: function (s) { styles = s; stylesLoaded = true; loading = Promise.resolve(s); render(); }, put: function (s) { styles = s; stylesLoaded = true; loading = Promise.resolve(s); return saveStyles(); }, ensure: ensureStyles, classify: classify, scanDeck: scanDeck, parseTag: parseTag, tagWith: tagWith,
     isWeighted: isWeighted, pptName: pptName, fonts: function () { return { deck: deckFonts, installed: installedFonts, state: rememberedFontCheck() }; } };
 })();

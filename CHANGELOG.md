@@ -2,6 +2,17 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.4.0] 2026-12-09
+
+### Changed
+
+1. The panel starts faster. Each tool is set up the first time you open it, instead of all fourteen at startup, and the panel no longer reads the slide, the theme or saved lists for tools that are closed. Startup now asks PowerPoint for the selection only.
+2. Saved styles, colours and animation presets are read from the presentation the first time a tool needs them, and lists needed at the same time are read together in one step. Tools that use another tool's list, such as Tables with text styles or Elements with your colours, read it themselves while that tool stays closed.
+
+### Added
+
+1. A test suite in the tests folder runs the panel against a simulated PowerPoint and holds startup and common actions to a budget of PowerPoint calls. The panel never loads it.
+
 ## [4.3.0] 2026-12-03
 
 ### Changed

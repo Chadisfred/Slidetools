@@ -31,7 +31,6 @@
                    typography: "text", colours: "text", styles: "text", shapestyles: "text",
                    images: "content", tables: "content", corners: "content", match: "content" };
   var GROUP_NAMES = { place: "Placing shapes", text: "Text and colour", content: "Content", other: "More tools" };
-  ST.ICONS = ICONS;
 
   var layout = { order: [], levels: {}, folded: {}, hidden: {}, pinned: {}, open: "layout", stacked: false, noAutoOpen: false, v: LAYOUT_VERSION };
   var lastPick = 0; // when a launcher button was last clicked, so the selection doesn't override it
@@ -81,9 +80,32 @@
         '<button class="icon-btn fold-btn" title="Fold or unfold" aria-label="Fold or unfold">' + ICONS.chev + ICONS.close + '</button>' +
       '</div>' +
       '<div class="tool-body"></div>';
-    var body = card.querySelector(".tool-body");
     ST.$("stack").appendChild(card); // tools look up their boxes by id, so attach first
-    t.build(body, card);
+    card.querySelector(".tool-title").addEventListener("click", function () { toggleFold(t.id); });
+    card.querySelector(".fold-btn").addEventListener("click", function () { toggleFold(t.id); });
+    if (!single) card.querySelector(".level-btn").addEventListener("click", function () { cycleLevel(t.id); });
+    card.querySelector(".menu-btn").addEventListener("click", function (e) { e.stopPropagation(); showToolMenu(t.id, e.currentTarget); });
+    card.querySelector(".pin-btn").addEventListener("click", function () { togglePin(t.id); });
+    wireDrag(card, card.querySelector(".grip"));
+    cards[t.id] = card;
+    return card;
+  }
+
+  // A tool's controls are built the first time it's shown, so a closed tool costs nothing at
+  // startup. Handlers the tool adds for the selection run once, so it shows the current one.
+  var built = {};
+  function ensureBuilt(id) {
+    var t = tool(id), card = cards[id];
+    if (!t || !card || built[id]) return;
+    built[id] = true;
+    var body = card.querySelector(".tool-body"), mark = ST.handlerCount("selection");
+    try {
+      t.build(body, card);
+    } catch (e) {
+      if (window.console) console.error(e);
+      body.insertAdjacentHTML("afterbegin", '<div class="muted-note">This tool couldn\'t start. Close and reopen the panel.</div>');
+      return;
+    }
     // A tool's i tip lives in its header, so it never covers the tool's first row. Tools
     // describe it as { what: "one line", steps: ["...", "..."] }.
     if (t.tip && !body.querySelector(".res-info")) {
@@ -99,15 +121,7 @@
       head.insertBefore(info, card.querySelector(".level-btn") || card.querySelector(".menu-btn"));
       info.addEventListener("click", function (e) { e.stopPropagation(); });
     }
-
-    card.querySelector(".tool-title").addEventListener("click", function () { toggleFold(t.id); });
-    card.querySelector(".fold-btn").addEventListener("click", function () { toggleFold(t.id); });
-    if (!single) card.querySelector(".level-btn").addEventListener("click", function () { cycleLevel(t.id); });
-    card.querySelector(".menu-btn").addEventListener("click", function (e) { e.stopPropagation(); showToolMenu(t.id, e.currentTarget); });
-    card.querySelector(".pin-btn").addEventListener("click", function () { togglePin(t.id); });
-    wireDrag(card, card.querySelector(".grip"));
-    cards[t.id] = card;
-    return card;
+    if (ST.inOffice && ST.selection.kind !== undefined) ST.handlersFrom("selection", mark).forEach(function (fn) { try { fn(); } catch (e) { if (window.console) console.error(e); } });
   }
 
   // In the launcher view a tool shows when it's the open one or pinned.
@@ -117,6 +131,7 @@
   }
   function applyCard(t) {
     var card = cards[t.id], lv = levelOf(t);
+    if (shown(t.id) && !(layout.stacked && layout.folded[t.id])) ensureBuilt(t.id);
     card.setAttribute("data-level", lv);
     card.classList.toggle("folded", layout.stacked && !!layout.folded[t.id]);
     card.hidden = !shown(t.id);
@@ -437,15 +452,7 @@
   // ---------- Start ----------
   ST.buildPanels = function () {
     loadLayout();
-    // A tool that fails to build shows a note in its card, and the rest of the panel still starts
-    layout.order.forEach(function (id) {
-      try { buildCard(tool(id)); }
-      catch (e) {
-        if (window.console) console.error(e);
-        var card = cards[id] || document.querySelector('section.tool[data-tool="' + id + '"]');
-        if (card) { cards[id] = card; var body = card.querySelector(".tool-body"); if (body) body.insertAdjacentHTML("afterbegin", '<div class="muted-note">This tool couldn\'t start. Close and reopen the panel.</div>'); }
-      }
-    });
+    layout.order.forEach(function (id) { buildCard(tool(id)); });
     try { applyAll(); } catch (e) { if (window.console) console.error(e); }
     ST.$("settingsBtn").addEventListener("click", function (e) { e.stopPropagation(); showSettingsMenu(e.currentTarget); });
     ST.$("repeatBtn").addEventListener("click", function () { ST.runRepeat(); });
@@ -458,6 +465,8 @@
   ST.levelOf = function (id) { return levelOf(tool(id)); };
   ST.isOpen = function (id) { return shown(id) && !(layout.stacked && layout.folded[id]); };
   ST.openTool = function (id) { return openTool(id, false); };
+  ST.ensureBuilt = ensureBuilt;
+  ST.isBuilt = function (id) { return !!built[id]; };
   ST.pinTool = function (id) {
     if (layout.stacked || layout.pinned[id] || layout.hidden[id]) return;
     layout.pinned[id] = true;

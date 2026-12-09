@@ -69,7 +69,8 @@
   try { ST.buildPanels(); } catch (e) { if (window.console) console.error(e); }
   ST.on("selection", setPill);
   ST.on("change", setPill); // a new grid spacing changes the g readout and the ticks
-  try { ST.changed(); } catch (e) { if (window.console) console.error(e); }
+  // The full change runs once, when Office is ready (start). Until then only the grid is worked out.
+  try { ST.calculate(); } catch (e) { if (window.console) console.error(e); }
   applyTheme();
   built = true;
   if (!(window.Office && Office.onReady)) startOnce(null);

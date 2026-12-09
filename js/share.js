@@ -102,6 +102,9 @@
 
   // Merges or replaces each chosen part. Resolves a summary per part.
   function importData(data, which, replace) {
+    return ensureAll().then(function () { return importNow(data, which, replace); });
+  }
+  function importNow(data, which, replace) {
     var summary = [], idMap = {}, jobs = [];
     var mergeNamed = function (have, incoming, make, update) {
       var list = replace ? [] : have.map(clone), added = 0, updated = 0;
@@ -159,7 +162,12 @@
   }
   function checked(prefix, counts) { return counts.filter(function (c) { var b = $(prefix + c.id); return b && b.checked; }).map(function (c) { return c.id; }); }
 
-  ST.openShare = function () {
+  // Styles and colours are read from the presentation on first use, so read them all first.
+  function ensureAll() {
+    return Promise.all([ST._styles, ST._shapeStyles, ST._tables, ST._colours].filter(function (x) { return x && x.ensure; }).map(function (x) { return x.ensure(); }));
+  }
+  ST.openShare = function () { ensureAll().then(showShare); };
+  function showShare() {
     var counts = parts().map(function (p) { return { id: p.id, label: p.label, n: p.get().length }; });
     var body = ST.html(
       '<div class="seg seg2" id="shareTabs"><button data-v="export" class="on">Export</button><button data-v="import">Import</button></div>' +
@@ -219,7 +227,8 @@
         }, function (e) { $("shareGo").disabled = false; ST.toast("Couldn't import: " + ST.reason(e), true); });
       });
     });
-  };
+  }
+
 
   ST._share = { encode: encode, decode: decode, importData: importData, parts: parts };
 })();

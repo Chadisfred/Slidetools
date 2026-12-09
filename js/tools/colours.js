@@ -6,7 +6,6 @@
 
   var ST = window.ST, $ = ST.$;
   var STORE_KEY = "SLIDETOOLS_COLOURS";
-  var PART_SIZE = 2000;
   var SHAPE_TYPES = ["GeometricShape", "TextBox", "Placeholder", "Callout", "Freeform"];
   // PowerPoint's picker order and names.
   var THEME_SLOTS = ["Light1", "Dark1", "Light2", "Dark2", "Accent1", "Accent2", "Accent3", "Accent4", "Accent5", "Accent6"];
@@ -149,7 +148,7 @@
     theme.forEach(function (c) { tints = tints.concat(variants(c)); });
     return theme.concat(tints, template, palette);
   }
-  ST.palette = { list: allColours };
+  ST.palette = { list: allColours, ensure: function () { return ensure(); } };
   ST.zip = { b64ToBytes: b64ToBytes, readZip: readZip }; // also used by Snap to read template guides
   function updateDatalist() {
     var dl = document.getElementById("paletteList");
@@ -160,9 +159,14 @@
   }
 
   // ---------- Saving and loading ----------
-  function load() {
-    if (!ST.inOffice || !ST.supports("1.3")) { loaded = true; render(); return; }
-    PowerPoint.run(function (context) {
+  // Read the first time anything needs them: this tool, Elements, or a style editor's colour
+  // picker. Text styles come along, since colouring styled text keeps its link.
+  var loading = null;
+  function ensure() {
+    if (loading) return loading;
+    if (ST.textStyles) ST.textStyles.ensure();
+    if (!ST.inOffice || !ST.supports("1.3")) { loaded = true; render(); loading = Promise.resolve(palette); return loading; }
+    var themeStep = PowerPoint.run(function (context) {
       var themeResults = [];
       var step = Promise.resolve();
       if (ST.supports("1.10")) {
@@ -179,44 +183,23 @@
           }).catch(function () { theme = []; });
         });
       }
-      step = step.then(function () {
+      return step.then(function () {
         return readTemplate(context).then(function (t) {
           template = t ? t.custom : [];
           if (t && t.scheme.length && theme.length < THEME_SLOTS.length) theme = t.scheme;
         });
       });
-      return step.then(function () {
-        var tags = context.presentation.tags, count = tags.getItemOrNullObject(STORE_KEY + "_N");
-        count.load("value");
-        return context.sync().then(function () {
-          var n = count.isNullObject ? 0 : parseInt(count.value, 10) || 0, parts = [];
-          for (var i = 0; i < n; i++) { var t = tags.getItemOrNullObject(STORE_KEY + "_" + i); t.load("value"); parts.push(t); }
-          return context.sync().then(function () {
-            var text = parts.map(function (t) { return t.isNullObject ? "" : t.value; }).join("");
-            palette = text ? JSON.parse(text) : [];
-          });
-        });
-      });
-    }).catch(function () {
+    }).catch(function () { /* theme colours stay empty */ });
+    var listStep = ST.tagStore.get(STORE_KEY).then(function (v) { palette = v || []; }, function () {
       ST.toast("Couldn't read the colours saved in this presentation.", true);
-    }).then(function () { loaded = true; render(); });
+    });
+    loading = Promise.all([themeStep, listStep]).then(function () { loaded = true; render(); return palette; });
+    return loading;
   }
   function save() {
     render();
     if (!ST.inOffice || !ST.supports("1.3")) return Promise.resolve();
-    var text = JSON.stringify(palette), parts = [];
-    for (var i = 0; i < text.length; i += PART_SIZE) parts.push(text.slice(i, i + PART_SIZE));
-    return PowerPoint.run(function (context) {
-      var tags = context.presentation.tags, old = tags.getItemOrNullObject(STORE_KEY + "_N");
-      old.load("value");
-      return context.sync().then(function () {
-        var oldN = old.isNullObject ? 0 : parseInt(old.value, 10) || 0;
-        parts.forEach(function (p, i) { tags.add(STORE_KEY + "_" + i, p); });
-        for (var j = parts.length; j < oldN; j++) tags.delete(STORE_KEY + "_" + j);
-        tags.add(STORE_KEY + "_N", String(parts.length));
-        return context.sync();
-      });
-    }).catch(function (e) { ST.toast("Couldn't save colours: " + ST.reason(e), true); });
+    return ST.tagStore.save(STORE_KEY, palette).catch(function (e) { ST.toast("Couldn't save colours: " + ST.reason(e), true); });
   }
 
   // ---------- Applying ----------
@@ -224,7 +207,9 @@
     if (!ST.needOffice()) return;
     if (!ST.supports("1.5")) { ST.toast("This PowerPoint version can't work with the selection.", true); return; }
     var target = ST.state.colTarget;
-    ST.run(function (context) {
+    // Styled text keeps its link, so the text styles must be read first
+    var ready = target === "text" && ST.textStyles ? ST.textStyles.ensure() : Promise.resolve();
+    ready.then(function () { return ST.run(function (context) {
       if (target === "text") return applyText(context, c);
       var shapes = context.presentation.getSelectedShapes();
       shapes.load("items/type");
@@ -239,7 +224,7 @@
           ST.toast((target === "fill" ? "Filled " : "Outlined ") + ST.plural(list.length, "shape") + " with " + (c.name || c.hex) + ".");
         });
       });
-    });
+    }); });
   }
 
   function applyText(context, c) {
@@ -382,8 +367,8 @@
   function render() {
     var themeRow = $("colTheme"), mine = $("colMine"), edit = $("colEdit");
     ST.emit("colours"); // other tools that offer these colours, such as Elements, follow along
-    if (!themeRow) return;
     updateDatalist();
+    if (!themeRow) return;
     Array.prototype.forEach.call($("colTarget").children, function (b) { b.classList.toggle("on", b.getAttribute("data-v") === ST.state.colTarget); });
     themeRow.innerHTML = ""; mine.innerHTML = ""; edit.innerHTML = "";
     // Base theme colours, then five rows of tints and shades under each, like PowerPoint.
@@ -470,7 +455,7 @@
     $("colAdd").addEventListener("click", function () { addColour(hex.value || pick.value); hex.value = ""; });
     hex.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); addColour(hex.value); hex.value = ""; } });
     $("colFromSel").addEventListener("click", addFromSelection);
-    ST.on("ready", load);
+    ST.on("ready", ensure);
     ST.on("reset", render);
     render();
   }
@@ -487,5 +472,5 @@
   });
 
   // Exposed for testing only
-  ST._colours = { get: function () { return palette; }, theme: function () { return theme; }, template: function () { return template; }, put: function (list) { palette = list; return save(); } };
+  ST._colours = { get: function () { return palette; }, theme: function () { return theme; }, template: function () { return template; }, put: function (list) { palette = list; loaded = true; loading = Promise.resolve(list); return save(); }, ensure: function () { return ensure(); } };
 })();

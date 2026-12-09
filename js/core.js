@@ -25,13 +25,85 @@
   ST.$ = function (id) { return document.getElementById(id); };
 
   // ---------- Events ----------
-  var handlers = {};
-  ST.on = function (name, fn) { (handlers[name] = handlers[name] || []).push(fn); };
+  // Tools are built when first opened, which can be after "ready". A "ready" handler added
+  // late runs straight away, so a tool built later starts the same way as one built at load.
+  var handlers = {}, readyFired = false;
+  ST.on = function (name, fn) {
+    (handlers[name] = handlers[name] || []).push(fn);
+    if (name === "ready" && readyFired) setTimeout(function () { try { fn(); } catch (e) { if (window.console) console.error(e); } }, 0);
+  };
   ST.emit = function (name, data) {
-    (handlers[name] || []).forEach(function (fn) {
+    if (name === "ready") readyFired = true;
+    (handlers[name] || []).slice().forEach(function (fn) {
       try { fn(data); } catch (e) { if (window.console) console.error(e); }
     });
   };
+  // Lets a tool built late catch up: the handlers added since a count was taken.
+  ST.handlerCount = function (name) { return (handlers[name] || []).length; };
+  ST.handlersFrom = function (name, from) { return (handlers[name] || []).slice(from); };
+
+  // ---------- Lists saved in the presentation ----------
+  // Styles, colours and presets are saved as JSON in presentation tags, split into parts
+  // because a tag holds a limited length: KEY_N is the number of parts, KEY_0... the parts.
+  // Lists asked for together are read together: two round trips for all of them.
+  var TAG_PART = 2000, tagCache = {}, tagQueue = null;
+  ST.tagStore = {
+    // Resolves to the saved value, or null when nothing is saved. Read once, then cached.
+    get: function (key) {
+      if (tagCache[key]) return tagCache[key];
+      if (!tagQueue) {
+        tagQueue = {};
+        setTimeout(readTags, 0);
+      }
+      var job = tagQueue[key] = {};
+      tagCache[key] = new Promise(function (resolve, reject) { job.resolve = resolve; job.reject = reject; });
+      // A failed read can be tried again later
+      tagCache[key].catch(function () { delete tagCache[key]; });
+      return tagCache[key];
+    },
+    save: function (key, value) {
+      tagCache[key] = Promise.resolve(value);
+      var text = JSON.stringify(value), parts = [];
+      for (var i = 0; i < text.length; i += TAG_PART) parts.push(text.slice(i, i + TAG_PART));
+      return PowerPoint.run(function (context) {
+        var tags = context.presentation.tags, old = tags.getItemOrNullObject(key + "_N");
+        old.load("value");
+        return context.sync().then(function () {
+          var oldN = old.isNullObject ? 0 : parseInt(old.value, 10) || 0;
+          parts.forEach(function (p, i) { tags.add(key + "_" + i, p); });
+          for (var j = parts.length; j < oldN; j++) tags.delete(key + "_" + j);
+          tags.add(key + "_N", String(parts.length));
+          return context.sync();
+        });
+      });
+    },
+    // For testing: forget what was read
+    clear: function () { tagCache = {}; }
+  };
+  function readTags() {
+    var jobs = tagQueue, keys = Object.keys(jobs);
+    tagQueue = null;
+    PowerPoint.run(function (context) {
+      var tags = context.presentation.tags;
+      var counts = keys.map(function (k) { var c = tags.getItemOrNullObject(k + "_N"); c.load("value"); return c; });
+      return context.sync().then(function () {
+        var parts = counts.map(function (c, n) {
+          var len = c.isNullObject ? 0 : parseInt(c.value, 10) || 0, list = [];
+          for (var i = 0; i < len; i++) { var t = tags.getItemOrNullObject(keys[n] + "_" + i); t.load("value"); list.push(t); }
+          return list;
+        });
+        var any = parts.some(function (l) { return l.length; });
+        return (any ? context.sync() : Promise.resolve()).then(function () {
+          keys.forEach(function (k, n) {
+            try {
+              var text = parts[n].map(function (t) { return t.isNullObject ? "" : t.value; }).join("");
+              jobs[k].resolve(text ? JSON.parse(text) : null);
+            } catch (e) { jobs[k].reject(e); }
+          });
+        });
+      });
+    }).catch(function (e) { keys.forEach(function (k) { jobs[k].reject(e); }); });
+  }
 
   // ---------- Saved settings ----------
   // Tool values live in one flat object so older saved settings keep working.

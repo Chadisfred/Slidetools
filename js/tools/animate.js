@@ -8,7 +8,7 @@
   "use strict";
 
   var ST = window.ST, $ = ST.$, R = ST.rebuild, A = ST.anim;
-  var STORE_KEY = "SLIDETOOLS_ANIMPRESETS", PART_SIZE = 2000;
+  var STORE_KEY = "SLIDETOOLS_ANIMPRESETS";
   var SHAPE_KINDS = ["sp", "pic", "grpSp", "cxnSp", "graphicFrame"];
   // Lucide icon "clapperboard" (ISC licence, see THIRD-PARTY-NOTICES.md)
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12.296 3.464 3.02 3.956" /><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z" /><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><path d="m6.18 5.276 3.1 3.899" /></svg>';
@@ -336,37 +336,18 @@
   }
 
   // ---------- Presets in the presentation ----------
+  var loading = null;
   function loadPresets() {
-    if (!ST.inOffice || !ST.supports("1.3")) { presetsLoaded = true; renderPresets(); return; }
-    PowerPoint.run(function (context) {
-      var tags = context.presentation.tags, count = tags.getItemOrNullObject(STORE_KEY + "_N");
-      count.load("value");
-      return context.sync().then(function () {
-        var n = count.isNullObject ? 0 : parseInt(count.value, 10) || 0, parts = [];
-        for (var i = 0; i < n; i++) { var t = tags.getItemOrNullObject(STORE_KEY + "_" + i); t.load("value"); parts.push(t); }
-        return context.sync().then(function () {
-          var text = parts.map(function (t) { return t.isNullObject ? "" : t.value; }).join("");
-          presets = text ? JSON.parse(text) : [];
-        });
-      });
-    }).catch(function () { presets = []; }).then(function () { presetsLoaded = true; renderPresets(); });
+    if (loading) return loading;
+    if (!ST.inOffice || !ST.supports("1.3")) { presetsLoaded = true; renderPresets(); loading = Promise.resolve(presets); return loading; }
+    loading = ST.tagStore.get(STORE_KEY).then(function (v) { presets = v || []; }, function () { presets = []; })
+      .then(function () { presetsLoaded = true; renderPresets(); return presets; });
+    return loading;
   }
   function savePresets() {
     renderPresets();
     if (!ST.inOffice || !ST.supports("1.3")) return Promise.resolve();
-    var text = JSON.stringify(presets), parts = [];
-    for (var i = 0; i < text.length; i += PART_SIZE) parts.push(text.slice(i, i + PART_SIZE));
-    return PowerPoint.run(function (context) {
-      var tags = context.presentation.tags, old = tags.getItemOrNullObject(STORE_KEY + "_N");
-      old.load("value");
-      return context.sync().then(function () {
-        var oldN = old.isNullObject ? 0 : parseInt(old.value, 10) || 0;
-        parts.forEach(function (p, i) { tags.add(STORE_KEY + "_" + i, p); });
-        for (var j = parts.length; j < oldN; j++) tags.delete(STORE_KEY + "_" + j);
-        tags.add(STORE_KEY + "_N", String(parts.length));
-        return context.sync();
-      });
-    }).catch(function (e) { ST.toast("Couldn't save animation presets: " + ST.reason(e), true); });
+    return ST.tagStore.save(STORE_KEY, presets).catch(function (e) { ST.toast("Couldn't save animation presets: " + ST.reason(e), true); });
   }
   function savePreset() {
     var name = String(ST.state.anPresetName || "").trim();
@@ -658,5 +639,5 @@
     build: build
   });
 
-  ST._animate = { copySet: copySet, pasteSet: pasteSet, repeatSet: repeatSet, copied: function () { return copied; }, specFrom: specFrom, STARTERS: STARTERS, KEYED: KEYED, GROUPS: GROUPS, CATS: CATS, effectsFor: effectsFor, apply: apply, presets: function () { return presets; }, setPresets: function (p) { presets = p; renderPresets(); }, usePreset: usePreset, play: play };
+  ST._animate = { copySet: copySet, pasteSet: pasteSet, repeatSet: repeatSet, copied: function () { return copied; }, specFrom: specFrom, STARTERS: STARTERS, KEYED: KEYED, GROUPS: GROUPS, CATS: CATS, effectsFor: effectsFor, apply: apply, presets: function () { return presets; }, setPresets: function (p) { presets = p; presetsLoaded = true; loading = Promise.resolve(p); renderPresets(); }, usePreset: usePreset, play: play };
 })();
