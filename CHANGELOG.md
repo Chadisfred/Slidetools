@@ -2,6 +2,17 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.5.1] 2026-12-09
+
+### Fixed
+
+1. Snapping to guides is much quicker on large decks. Presentation guides are read from only the parts of the file that hold them, instead of the whole file, which on a deck with pictures or video meant copying every byte of it. On a mock deck of about 9 MB, the first read went from the whole file to 2 slices of 1 MB.
+2. The presentation guides found are saved with the presentation, so snapping after you reopen the panel or the file doesn't read the file again. Moving to another slide doesn't read it again either. Read again reads the file and saves the new guides.
+
+### Added
+
+1. Guides from, at the More level under Snap, picks Presentation, Template or Both. Presentation never copies the slide, so it's the quickest. The guide report says when the presentation guides were read.
+
 ## [4.5.0] 2026-12-09
 
 ### Changed

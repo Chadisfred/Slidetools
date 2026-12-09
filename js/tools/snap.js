@@ -1,4 +1,4 @@
-/* Snap: moves shapes onto the template guides, the grid's columns and rows, or steps of g.
+/* Snap: moves shapes onto the guides, the grid's columns and rows, or steps of g.
    Shown inside the Grid tool (js/tools/layout.js) and the Position tool (js/tools/arrange.js), which
    each call ST._snap.build. Both copies share their settings and the guides read from the file. */
 (function () {
@@ -6,7 +6,7 @@
 
   var ST = window.ST, PT = ST.PT, $ = ST.$;
 
-  var defaults = { arrSnap: "cells", arrSnapEdges: false, arrSnapResize: false };
+  var defaults = { arrSnap: "cells", arrSnapEdges: false, arrSnapResize: false, arrGuideFrom: "both" };
   ST.addDefaults(defaults);
 
   var MARKUP =
@@ -14,8 +14,10 @@
     '<div class="seg seg3" id="arrSnapMode" data-snap="mode"></div>' +
     '<div class="toggle arr-cells" data-min="2">Resize to the cells it covers<label class="switch"><input type="checkbox" id="arrSnapResize" data-snap="arrSnapResize"><span></span></label></div>' +
     '<div class="toggle arr-edges" data-min="2">Snap all four edges<label class="switch"><input type="checkbox" id="arrSnapEdges" data-snap="arrSnapEdges"><span></span></label></div>' +
-    '<div class="arr-guides" data-min="2"><div class="help" id="arrGuideInfo" data-snap="info"></div>' +
-      '<div class="btn-row"><button class="btn small" id="arrGuideRead" data-snap="read" title="Read the guides from this slide\'s layout and master again">Read again</button>' +
+    '<div class="arr-guides" data-min="2"><div class="group-label label-row">Guides from' + ST.info("<b>Presentation</b> the guides you drag on any slide with View, Guides. They're read from the file once and saved with the presentation.<br><b>Template</b> the guides in this slide's layout and master.<br><b>Both</b> all of them.", "About guides from") + '</div>' +
+      '<div class="seg seg3" id="arrGuideFrom" data-snap="from"></div>' +
+      '<div class="help" id="arrGuideInfo" data-snap="info"></div>' +
+      '<div class="btn-row"><button class="btn small" id="arrGuideRead" data-snap="read" title="Read the guides from the file again, after moving or adding guides">Read again</button>' +
       '<button class="btn small" id="arrGuideUse" data-snap="use" title="Set the grid spacing and the grid area\'s left and top from the guides">Use for grid</button></div></div>' +
     '<button class="btn snap-go" id="arrSnap" data-snap="go">Snap</button>';
 
@@ -31,14 +33,18 @@
     for (var r = 0; r < g.rows; r++) { ys.push(y * PT); ye.push((y + g.heights[r]) * PT); y += g.heights[r] + g.gapV; }
     return { xs: xs, xe: xe, ys: ys, ye: ye, grid: g };
   }
-  // ---------- Template guides ----------
+  // ---------- Guides ----------
   // Guides live in two places, with positions in eighths of a point:
   //   ppt/viewProps.xml  <p:guide>    presentation guides, draggable on any slide
   //   master and layout  <p15:guide>  template guides, locked outside Slide Master view
-  // The whole open file is read (read only) so both kinds are found. If that isn't possible,
-  // a copy of the slide gives its layout and master, but not the presentation guides.
-  var guides = null; // { slideId, v: [pt], h: [pt], sources: [label], whole: bool }
-  var fileBytes = null; // cached copy of the whole file, cleared by Read again
+  // Presentation guides are only in the whole file, which PowerPoint hands over in slices.
+  // Only the slices that hold the parts needed are fetched, and the presentation guides
+  // found are saved in the presentation, so reopening the panel doesn't read the file again.
+  // Template guides come from the same read or from a copy of the slide, kept per layout.
+  var TAG = "SLIDETOOLS_GUIDES", SLICE = 1048576;
+  var pres = null;     // { v, h, at, saved } presentation guides, or { none: true } when the file couldn't be read
+  var templates = {};  // layout key: { v, h, sources }
+  var guides = null;   // what snapping uses: { v, h, sources, from, pres, tpl }
   function canReadWholeFile() {
     try { return !!(Office.context.document && Office.context.document.getFileAsync && Office.FileType && Office.FileType.Compressed); }
     catch (e) { return false; }
@@ -57,49 +63,143 @@
     });
     return { v: v, h: h };
   }
-  // parts: [{ label, text }]. Returns sorted, de-duplicated guides and the labels that had any.
+  // parts: [{ label, text }] or [{ label, v, h }]. Returns sorted, de-duplicated guides and the labels that had any.
   function collectGuides(parts) {
     var v = {}, h = {}, sources = [];
     parts.forEach(function (p) {
-      if (!p.text) return;
-      var g = guidesIn(p.text);
+      var g = p.v ? p : p.text ? guidesIn(p.text) : null;
+      if (!g) return;
       g.v.forEach(function (x) { v[x] = true; });
       g.h.forEach(function (y) { h[y] = true; });
-      if (g.v.length || g.h.length) sources.push(p.label);
+      if (g.v.length || g.h.length) (p.sources || [p.label]).forEach(function (s) { if (sources.indexOf(s) < 0) sources.push(s); });
     });
     function list(o) { return Object.keys(o).map(Number).sort(function (a, b) { return a - b; }); }
     return { v: list(v), h: list(h), sources: sources };
   }
 
-  // Reads the open presentation as a zip, slice by slice. Resolves to bytes, or null.
-  function readWholeFile(force) {
-    if (!force && fileBytes) return Promise.resolve(fileBytes);
+  // ---------- Reading the file ----------
+  // Opens a compressed copy of the presentation. Resolves to { count, size, slice(i), close }, or null.
+  // Slices are fetched one at a time and kept until the file is closed.
+  function openFile() {
     if (!canReadWholeFile()) return Promise.resolve(null);
     return new Promise(function (resolve) {
       try {
-        Office.context.document.getFileAsync(Office.FileType.Compressed, { sliceSize: 4194304 }, function (res) {
+        Office.context.document.getFileAsync(Office.FileType.Compressed, { sliceSize: SLICE }, function (res) {
           if (res.status !== "succeeded" || !res.value) { resolve(null); return; }
-          var file = res.value, count = file.sliceCount, chunks = [], total = 0;
-          function done(bytes) { try { file.closeAsync(function () {}); } catch (e) { /* already closed */ } resolve(bytes); }
-          function next(i) {
-            if (i >= count) {
-              var out = new Uint8Array(total), at = 0;
-              chunks.forEach(function (c) { out.set(c, at); at += c.length; });
-              fileBytes = out;
-              done(out);
-              return;
-            }
-            file.getSliceAsync(i, function (s) {
-              if (s.status !== "succeeded" || !s.value) { done(null); return; }
-              var c = s.value.data instanceof Uint8Array ? s.value.data : new Uint8Array(s.value.data);
-              chunks.push(c); total += c.length;
-              next(i + 1);
-            });
-          }
-          next(0);
+          var file = res.value, cache = {}, chain = Promise.resolve();
+          resolve({
+            count: file.sliceCount,
+            size: file.size,
+            slice: function (i) {
+              if (!cache[i]) {
+                cache[i] = chain.then(function () {
+                  return new Promise(function (ok, fail) {
+                    file.getSliceAsync(i, function (s) {
+                      if (s.status !== "succeeded" || !s.value) { fail(new Error("slice " + i)); return; }
+                      ok(s.value.data instanceof Uint8Array ? s.value.data : new Uint8Array(s.value.data));
+                    });
+                  });
+                });
+                chain = cache[i].catch(function () { /* the next slice is still asked for */ });
+              }
+              return cache[i];
+            },
+            close: function () { cache = {}; try { file.closeAsync(function () {}); } catch (e) { /* already closed */ } }
+          });
         });
       } catch (e) { resolve(null); }
     });
+  }
+  function textOf(bytes, method) {
+    return (method === 8 ? ST.zip.inflate(bytes) : Promise.resolve(bytes)).then(function (raw) { return new TextDecoder().decode(raw); });
+  }
+  // Reads single parts of the zip by fetching only the slices that hold them: the end of the
+  // file first, where the zip lists its parts, then the slices under each part asked for.
+  function sliceReader(file) {
+    var size = file.size, dir = null;
+    function range(a, b) {
+      if (b <= a) return Promise.resolve(new Uint8Array(0));
+      var first = Math.floor(a / SLICE), last = Math.floor((b - 1) / SLICE), jobs = [];
+      for (var i = first; i <= last; i++) jobs.push(file.slice(i));
+      return Promise.all(jobs).then(function (parts) {
+        var out = new Uint8Array(b - a), at = 0;
+        parts.forEach(function (p, k) {
+          var base = (first + k) * SLICE, from = Math.max(0, a - base), to = Math.min(p.length, b - base);
+          if (to > from) { out.set(p.subarray(from, to), at); at += to - from; }
+        });
+        if (at !== b - a) throw new Error("short read");
+        return out;
+      });
+    }
+    function directory() {
+      if (dir) return dir;
+      var sizeStep = size > 0 ? Promise.resolve(size) : file.slice(file.count - 1).then(function (p) { return (file.count - 1) * SLICE + p.length; });
+      // The end record is in the last 22 to 65557 bytes: look in the last slice first
+      function findEnd(tail) {
+        var view = new DataView(tail.buffer, tail.byteOffset, tail.byteLength);
+        for (var i = tail.length - 22; i >= 0; i--) {
+          if (view.getUint32(i, true) === 0x06054b50) return { at: view.getUint32(i + 16, true), size: view.getUint32(i + 12, true) };
+        }
+        return null;
+      }
+      dir = sizeStep.then(function (n) {
+        size = n;
+        var lastStart = (Math.ceil(n / SLICE) - 1) * SLICE;
+        return range(lastStart, n).then(function (tail) {
+          return findEnd(tail) || (lastStart > 0 ? range(Math.max(0, n - 65557), n).then(findEnd) : null);
+        });
+      }).then(function (end) {
+        if (!end) throw new Error("not a zip");
+        return range(end.at, end.at + end.size);
+      }).then(function (cd) {
+        var view = new DataView(cd.buffer, cd.byteOffset, cd.byteLength), dec = new TextDecoder(), entries = {}, p = 0;
+        while (p + 46 <= cd.length && view.getUint32(p, true) === 0x02014b50) {
+          var nameLen = view.getUint16(p + 28, true), extraLen = view.getUint16(p + 30, true), commentLen = view.getUint16(p + 32, true);
+          entries[dec.decode(cd.subarray(p + 46, p + 46 + nameLen))] = { method: view.getUint16(p + 10, true), csize: view.getUint32(p + 20, true), local: view.getUint32(p + 42, true) };
+          p += 46 + nameLen + extraLen + commentLen;
+        }
+        return entries;
+      });
+      return dir;
+    }
+    return {
+      part: function (name) {
+        return directory().then(function (entries) {
+          var e = entries[name];
+          if (!e) return null;
+          return range(e.local, e.local + 30).then(function (h) {
+            var v = new DataView(h.buffer, h.byteOffset, 30);
+            if (v.getUint32(0, true) !== 0x04034b50) throw new Error("bad part");
+            var start = e.local + 30 + v.getUint16(26, true) + v.getUint16(28, true);
+            return range(start, start + e.csize);
+          }).then(function (data) { return textOf(data, e.method); });
+        });
+      }
+    };
+  }
+  // For a host that only hands slices over in order: reads the whole file once, keeping its XML.
+  function wholeReader(file) {
+    var files = null;
+    function load() {
+      if (files) return files;
+      var chunks = [], total = 0, i = 0;
+      function next() {
+        if (i >= file.count) return Promise.resolve();
+        return file.slice(i++).then(function (c) { chunks.push(c); total += c.length; return next(); });
+      }
+      files = next().then(function () {
+        var out = new Uint8Array(total), at = 0;
+        chunks.forEach(function (c) { out.set(c, at); at += c.length; });
+        chunks = null;
+        return ST.zip.readZip(out, function (n) { return /\.(xml|rels)$/i.test(n); });
+      }).then(function (list) {
+        var map = {};
+        list.forEach(function (f) { map[f.name] = f.text; });
+        return map;
+      });
+      return files;
+    }
+    return { part: function (name) { return load().then(function (m) { return m[name] != null ? m[name] : null; }); } };
   }
 
   // Zip paths: a target in a .rels file is relative to the folder of the part it belongs to.
@@ -115,35 +215,49 @@
     return Array.prototype.filter.call(doc.getElementsByTagName("*"), function (el) { return el.localName === "Relationship"; })
       .map(function (el) { return { id: el.getAttribute("Id"), type: el.getAttribute("Type") || "", target: el.getAttribute("Target") || "" }; });
   }
-  function relTarget(files, part, typeEnd) {
-    var r = relations(files[relsPath(part)]).filter(function (x) { return x.type.slice(x.type.lastIndexOf("/") + 1) === typeEnd; })[0];
+  function relTarget(part, relsText, typeEnd) {
+    var r = relations(relsText).filter(function (x) { return x.type.slice(x.type.lastIndexOf("/") + 1) === typeEnd; })[0];
     return r ? resolvePath(part, r.target) : null;
   }
 
-  // Finds the guides for the slide at index from the whole file's bytes.
-  function guidesFromFile(bytes, index) {
-    var zip = ST.zip, files = {};
-    var first = /^(ppt\/viewProps\.xml|ppt\/presentation\.xml|ppt\/_rels\/presentation\.xml\.rels|ppt\/slides\/_rels\/[^\/]+\.rels|ppt\/slideLayouts\/_rels\/[^\/]+\.rels)$/;
-    return zip.readZip(bytes, function (n) { return first.test(n); }).then(function (list) {
-      list.forEach(function (f) { files[f.name] = f.text; });
-      var pres = new DOMParser().parseFromString(files["ppt/presentation.xml"] || "<x/>", "application/xml");
-      var ids = Array.prototype.filter.call(pres.getElementsByTagName("*"), function (el) { return el.localName === "sldId"; });
-      var sld = ids[index], rid = null;
-      if (sld) Array.prototype.forEach.call(sld.attributes, function (a) { if (a.localName === "id" && a.namespaceURI && /relationships$/.test(a.namespaceURI)) rid = a.value; });
-      var rel = rid ? relations(files["ppt/_rels/presentation.xml.rels"]).filter(function (r) { return r.id === rid; })[0] : null;
-      var slidePart = rel ? resolvePath("ppt/presentation.xml", rel.target) : null;
-      var layoutPart = slidePart ? relTarget(files, slidePart, "slideLayout") : null;
-      var masterPart = layoutPart ? relTarget(files, layoutPart, "slideMaster") : null;
-      var wanted = [layoutPart, masterPart].filter(Boolean);
-      return (wanted.length ? zip.readZip(bytes, function (n) { return wanted.indexOf(n) >= 0; }) : Promise.resolve([])).then(function (more) {
-        more.forEach(function (f) { files[f.name] = f.text; });
-        var g = collectGuides([
-          { label: "presentation guides", text: files["ppt/viewProps.xml"] },
-          { label: "slide layout", text: layoutPart && files[layoutPart] },
-          { label: "slide master", text: masterPart && files[masterPart] }
-        ]);
-        g.whole = true;
-        return g;
+  // Resolves to { pres, tpl }: the presentation guides, and when wantTpl the guides of the
+  // layout and master of the slide at index. Reads only the parts it needs.
+  function guidesFromFile(reader, index, wantTpl) {
+    var out = { pres: null, tpl: null };
+    return reader.part("ppt/viewProps.xml").then(function (text) {
+      out.pres = collectGuides([{ label: "presentation guides", text: text }]);
+      if (!wantTpl) return out;
+      return Promise.all([reader.part("ppt/presentation.xml"), reader.part("ppt/_rels/presentation.xml.rels")]).then(function (r) {
+        var doc = new DOMParser().parseFromString(r[0] || "<x/>", "application/xml");
+        var sld = Array.prototype.filter.call(doc.getElementsByTagName("*"), function (el) { return el.localName === "sldId"; })[index], rid = null;
+        if (sld) Array.prototype.forEach.call(sld.attributes, function (a) { if (a.localName === "id" && a.namespaceURI && /relationships$/.test(a.namespaceURI)) rid = a.value; });
+        var rel = rid ? relations(r[1]).filter(function (x) { return x.id === rid; })[0] : null;
+        var slidePart = rel ? resolvePath("ppt/presentation.xml", rel.target) : null;
+        if (!slidePart) return out;
+        return reader.part(relsPath(slidePart)).then(function (rels) {
+          var layoutPart = relTarget(slidePart, rels, "slideLayout");
+          if (!layoutPart) return out;
+          return Promise.all([reader.part(layoutPart), reader.part(relsPath(layoutPart))]).then(function (l) {
+            var masterPart = relTarget(layoutPart, l[1], "slideMaster");
+            return (masterPart ? reader.part(masterPart) : Promise.resolve(null)).then(function (m) {
+              out.tpl = collectGuides([{ label: "slide layout", text: l[0] }, { label: "slide master", text: m }]);
+              return out;
+            });
+          });
+        });
+      });
+    });
+  }
+  // Tries the slices it needs first, then the whole file. Resolves to { pres, tpl }, or null.
+  function readFile(index, wantTpl) {
+    return openFile().then(function (file) {
+      if (!file) return null;
+      return guidesFromFile(sliceReader(file), index, wantTpl).then(function (g) { file.close(); return g; }, function () {
+        file.close();
+        return openFile().then(function (again) {
+          if (!again) return null;
+          return guidesFromFile(wholeReader(again), index, wantTpl).then(function (g) { again.close(); return g; }, function () { again.close(); return null; });
+        });
       });
     });
   }
@@ -153,27 +267,63 @@
     return context.sync().then(function () {
       return ST.zip.readZip(ST.zip.b64ToBytes(data.value), function (n) { return /^ppt\/(slideMasters\/slideMaster\d+|slideLayouts\/slideLayout\d+)\.xml$/.test(n); });
     }).then(function (files) {
-      var g = collectGuides(files.map(function (f) { return { label: /Master/.test(f.name) ? "slide master" : "slide layout", text: f.text }; }));
-      g.whole = false;
-      return g;
+      return collectGuides(files.map(function (f) { return { label: /Master/.test(f.name) ? "slide master" : "slide layout", text: f.text }; }));
     });
   }
+
+  // ---------- Saved presentation guides ----------
+  function loadSaved() {
+    if (!ST.supports("1.3")) return Promise.resolve(null);
+    return ST.tagStore.get(TAG).then(function (s) {
+      return s && Array.isArray(s.v) && Array.isArray(s.h) ? { v: s.v, h: s.h, at: s.at, saved: true } : null;
+    }, function () { return null; });
+  }
+  function savePres(p) {
+    if (!ST.supports("1.3")) return;
+    ST.tagStore.save(TAG, { v: p.v, h: p.h, at: p.at }).catch(function () { /* read from the file next time */ });
+  }
+  function layoutKey(context, slide) {
+    var fallback = "slide:" + slide.id;
+    try { if (!slide.layout) return Promise.resolve(fallback); slide.layout.load("id"); } catch (e) { return Promise.resolve(fallback); }
+    return context.sync().then(function () { return slide.layout.id ? "layout:" + slide.layout.id : fallback; }, function () { return fallback; });
+  }
+
+  // Resolves to the guides for the selected slide, from the kinds chosen in Guides from.
+  // force reads the file again, ignoring what was saved or read before.
   function loadGuides(context, force) {
     if (!guidesSupported() || !ST.zip) return Promise.resolve(null);
+    var from = ST.state.arrGuideFrom || "both", wantPres = from !== "template", wantTpl = from !== "pres";
     var sel = context.presentation.getSelectedSlides(), all = context.presentation.slides;
     sel.load("items/id"); all.load("items/id");
+    var slide, key, tpl = null;
     return context.sync().then(function () {
-      var slide = sel.items[0] || all.items[0];
+      slide = sel.items[0] || all.items[0];
       if (!slide) return null;
-      if (!force && guides && guides.slideId === slide.id) return guides;
       var index = Math.max(0, all.items.map(function (s) { return s.id; }).indexOf(slide.id));
-      return readWholeFile(force).then(function (bytes) {
-        return bytes ? guidesFromFile(bytes, index).catch(function () { return null; }) : null;
-      }).then(function (g) {
-        return g || guidesFromCopy(context, slide);
-      }).then(function (g) {
-        if (!g) return null;
-        g.slideId = slide.id;
+      return (wantTpl ? layoutKey(context, slide) : Promise.resolve(null)).then(function (k) {
+        key = k;
+        if (force) { pres = null; templates = {}; }
+        tpl = wantTpl ? templates[key] || null : null;
+        return wantPres && !pres && !force ? loadSaved() : null;
+      }).then(function (saved) {
+        if (saved) pres = saved;
+        var needPres = wantPres && !pres, needTpl = wantTpl && !tpl;
+        // The file is read for presentation guides. Template guides alone come from a copy of
+        // the slide, which is far smaller than the file of a deck with pictures or video.
+        return (needPres ? readFile(index, needTpl) : Promise.resolve(null)).then(function (f) {
+          if (needPres) {
+            if (f && f.pres) { pres = { v: f.pres.v, h: f.pres.h, at: Date.now() }; savePres(pres); }
+            else pres = { none: true };
+          }
+          if (needTpl && f && f.tpl) tpl = templates[key] = f.tpl;
+          if (needTpl && !tpl) return guidesFromCopy(context, slide).then(function (g) { if (g) tpl = templates[key] = g; });
+        });
+      }).then(function () {
+        var parts = [];
+        if (wantPres && pres && !pres.none) parts.push({ label: "presentation guides", v: pres.v, h: pres.h });
+        if (wantTpl && tpl) parts.push(tpl);
+        var g = collectGuides(parts);
+        g.from = from; g.pres = wantPres ? pres : null; g.tpl = wantTpl ? tpl : null;
         guides = g;
         renderGuideInfo();
         return g;
@@ -216,21 +366,25 @@
   var roots = [];
   function each(key, fn) { roots.forEach(function (r) { var el = r.querySelector('[data-snap="' + key + '"]'); if (el) fn(el, r); }); }
   function renderGuideInfo() { each("info", renderGuideInfoIn); }
+  var WHERE = { pres: "the presentation guides", template: "this slide's layout or its master", both: "the presentation guides, this slide's layout or its master" };
+  function when(at) {
+    try { return new Date(at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; }
+  }
   function renderGuideInfoIn(el) {
-    if (!ST.inOffice) { el.textContent = "Guides are read from your template once the panel is open in PowerPoint."; return; }
-    if (!guidesSupported()) { el.textContent = "This PowerPoint version can't read template guides."; return; }
-    if (!guides) { el.textContent = "Guides haven't been read yet. They're read the first time you snap."; return; }
-    if (!guides.v.length && !guides.h.length) {
-      el.textContent = guides.whole
-        ? "No guides found in the presentation guides, this slide's layout or its master."
-        : "No guides found in this slide's layout or master. The whole file couldn't be read, so guides drawn on the slides weren't checked.";
-      return;
-    }
-    el.textContent = describe(guides.v, "vertical") + " " + describe(guides.h, "horizontal") + " Found in the " + joinWords(guides.sources) + ".";
+    if (!ST.inOffice) { el.textContent = "Guides are read from your presentation once the panel is open in PowerPoint."; return; }
+    if (!guidesSupported()) { el.textContent = "This PowerPoint version can't read guides."; return; }
+    if (!guides) { el.textContent = "Guides haven't been read yet. They're read the first time you snap, then saved with the presentation."; return; }
+    var text = guides.v.length || guides.h.length
+      ? describe(guides.v, "vertical") + " " + describe(guides.h, "horizontal") + " Found in the " + joinWords(guides.sources) + "."
+      : "No guides found in " + WHERE[guides.from || "both"] + ".";
+    var p = guides.pres;
+    if (p && p.none) text += " The file couldn't be read, so presentation guides weren't checked.";
+    else if (p && p.at) text += " Presentation guides were read on " + when(p.at) + " and saved with the presentation. Use Read again after moving them.";
+    el.textContent = text;
   }
   function readGuidesNow(force) {
     if (!ST.needOffice()) return;
-    if (!guidesSupported()) { ST.toast("This PowerPoint version can't read template guides.", true); return; }
+    if (!guidesSupported()) { ST.toast("This PowerPoint version can't read guides.", true); return; }
     ST.run(function (context) {
       return loadGuides(context, force).then(function (g) {
         if (g) ST.toast(g.v.length + g.h.length ? "Read " + ST.plural(g.v.length + g.h.length, "guide") + "." : "No guides found.", !(g.v.length + g.h.length));
@@ -254,7 +408,7 @@
       shapes.load("items/left,items/top,items/width,items/height");
       return loadGuides(context, false).then(function (g) {
         return context.sync().then(function () {
-          if (!g) { ST.toast("This PowerPoint version can't read template guides.", true); return; }
+          if (!g) { ST.toast("This PowerPoint version can't read guides.", true); return; }
           if (!g.v.length && !g.h.length) { ST.toast("No guides found. See the guide report at the More level.", true); return; }
           var items = shapes.items;
           if (!items.length) { ST.toast("Select the shapes on your slide first.", true); return; }
@@ -269,7 +423,7 @@
               if (edges) { var bs = g.h.filter(function (y) { return y > s.top; }); if (bs.length) s.height = bs[nearest(bs, b)] - s.top; }
             }
           });
-          return context.sync().then(function () { ST.toast("Snapped " + ST.plural(items.length, "shape") + " to the template guides."); ST.refreshSelection(); });
+          return context.sync().then(function () { ST.toast("Snapped " + ST.plural(items.length, "shape") + " to the guides."); ST.refreshSelection(); });
         });
       });
     });
@@ -278,7 +432,7 @@
   function snap() {
     if (ST.state.arrSnap === "guides") {
       if (!ST.needOffice()) return;
-      if (!guidesSupported()) { ST.toast("This PowerPoint version can't read template guides.", true); return; }
+      if (!guidesSupported()) { ST.toast("This PowerPoint version can't read guides.", true); return; }
       snapToGuides(!!ST.state.arrSnapEdges);
       return;
     }
@@ -317,13 +471,14 @@
     var el = $("arrSnapNote");
     if (!el) return;
     var mode = ST.state.arrSnap, g = ST.calculate();
-    if (mode === "guides") el.textContent = "Moves each shape's top left corner to the nearest guide in your template.";
+    if (mode === "guides") el.textContent = "Moves each shape's top left corner to the nearest guide.";
     else if (mode === "cells") el.textContent = "Moves each shape's top left corner to the nearest column and row corner of the grid (" + g.cols + " x " + g.rows + ").";
     else el.textContent = "Moves each shape's top left corner to the nearest step of g (" + ST.exact(g.spacing) + " in), counted from the grid area's top left.";
   }
 
   function renderSegs() {
     each("mode", function (seg) { Array.prototype.forEach.call(seg.children, function (b) { b.classList.toggle("on", b.getAttribute("data-v") === ST.state.arrSnap); }); });
+    each("from", function (seg) { Array.prototype.forEach.call(seg.children, function (b) { b.classList.toggle("on", b.getAttribute("data-v") === (ST.state.arrGuideFrom || "both")); }); });
     var mode = ST.state.arrSnap;
     function show(sel, on) { Array.prototype.forEach.call(document.querySelectorAll(sel), function (el) { el.classList.toggle("off", !on); }); }
     show(".arr-cells", mode === "cells");
@@ -352,6 +507,18 @@
         if (o[0] === "guides" && !guides && ST.inOffice && guidesSupported()) readGuidesNow(false);
       });
       el.appendChild(b);
+    });
+    var from = q("from");
+    [["pres", "Presentation"], ["template", "Template"], ["both", "Both"]].forEach(function (o) {
+      var b = document.createElement("button");
+      b.textContent = o[1];
+      b.setAttribute("data-v", o[0]);
+      b.addEventListener("click", function () {
+        if (ST.state.arrGuideFrom === o[0]) return;
+        ST.state.arrGuideFrom = o[0]; ST.save(); guides = null; renderSegs(); renderGuideInfo();
+        if (ST.state.arrSnap === "guides" && ST.inOffice && guidesSupported()) readGuidesNow(false);
+      });
+      from.appendChild(b);
     });
     q("read").addEventListener("click", function () { readGuidesNow(true); });
     q("use").addEventListener("click", useInLayout);
