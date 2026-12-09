@@ -126,19 +126,13 @@
     });
     return out;
   }
+  // The template's colours come from the theme, which is read once per master and shared
+  // with Elements and Typography (ST.theme in js/rebuild.js).
   function readTemplate(context) {
-    if (!ST.supports("1.8") || typeof DecompressionStream !== "function") return Promise.resolve(null);
-    var slides = context.presentation.slides;
-    slides.load("items/id");
-    return context.sync().then(function () {
-      if (!slides.items.length) return null;
-      var data = slides.items[0].exportAsBase64();
-      return context.sync().then(function () {
-        return readZip(b64ToBytes(data.value), function (n) { return /^ppt\/theme\/theme\d+\.xml$/.test(n); });
-      }).then(function (files) {
-        var themes = files.map(function (f) { return parseTheme(f.text); });
-        return themes.filter(function (t) { return t.custom.length; })[0] || themes.filter(function (t) { return t.scheme.length; })[0] || null;
-      });
+    if (!ST.supports("1.8") || typeof DecompressionStream !== "function" || !ST.theme) return Promise.resolve(null);
+    return ST.theme.get(context).then(function (files) {
+      var themes = files.map(function (f) { return parseTheme(f.text); });
+      return themes.filter(function (t) { return t.custom.length; })[0] || themes.filter(function (t) { return t.scheme.length; })[0] || null;
     }).catch(function () { return null; });
   }
 
@@ -251,9 +245,37 @@
       // Read each shape's style tag. If PowerPoint can't find the shape behind the
       // selected text, colour it as plain text.
       jobs.forEach(function (j) { j.tag = j.shape.tags.getItemOrNullObject(tagKey); j.tag.load("value"); });
+      var batched = !!(ST.textStyles && ST.textStyles.recolorMany);
+      // Each text's length and colour come in the same trip, for colouring them all together
+      if (batched) jobs.forEach(function (j) { j.range.load("length"); j.range.font.load("color"); });
       return context.sync().catch(function () {
+        // Without the extra reads, try the tags on their own, as before
+        if (!batched) throw new Error("tags");
+        batched = false;
+        jobs.forEach(function (j) { j.tag = j.shape.tags.getItemOrNullObject(tagKey); j.tag.load("value"); });
+        return context.sync();
+      }).catch(function () {
         jobs.forEach(function (j) { j.tag = { isNullObject: true }; });
       }).then(function () {
+        return batched ? together().catch(function (e) { if (window.console) console.error("Colour together, trying one by one:", e); return oneByOne(); }) : oneByOne();
+      }).then(function (linked) {
+        ST.toast("Coloured the text " + (c.name || c.hex) + "." + (linked ? " Styled text stays linked to its style." : ""));
+      }, function (e) {
+        // Name the PowerPoint call that refused, so a report can say exactly where it failed
+        var where = e && e.debugInfo && e.debugInfo.errorLocation ? " (" + e.debugInfo.errorLocation + ")" : "";
+        if (window.console) console.error(e);
+        ST.toast("PowerPoint wouldn't colour this text" + where + ". " + ST.errorText(e), true);
+      });
+      // Plain text and styled text are coloured in one write for every shape
+      function together() {
+        var styled = jobs.filter(function (j) { return !j.tag.isNullObject && j.tag.value; });
+        jobs.forEach(function (j) { if (styled.indexOf(j) < 0) j.range.font.color = c.hex; });
+        var items = styled.map(function (j) { return { range: j.range, shape: j.shape, tagValue: j.tag.value }; });
+        return ST.textStyles.recolorMany(context, items, c.hex).then(function (counts) {
+          return context.sync().then(function () { return counts.reduce(function (a, b) { return a + b; }, 0); });
+        });
+      }
+      function oneByOne() {
         var linked = 0, i = 0;
         function next() {
           if (i >= jobs.length) return Promise.resolve();
@@ -266,15 +288,8 @@
             : plain();
           return step.then(function (n) { linked += n || 0; return next(); });
         }
-        return next().then(function () {
-          ST.toast("Coloured the text " + (c.name || c.hex) + "." + (linked ? " Styled text stays linked to its style." : ""));
-        }, function (e) {
-          // Name the PowerPoint call that refused, so a report can say exactly where it failed
-          var where = e && e.debugInfo && e.debugInfo.errorLocation ? " (" + e.debugInfo.errorLocation + ")" : "";
-          if (window.console) console.error(e);
-          ST.toast("PowerPoint wouldn't colour this text" + where + ". " + ST.errorText(e), true);
-        });
-      });
+        return next().then(function () { return linked; });
+      }
     }
   }
 

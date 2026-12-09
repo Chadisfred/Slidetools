@@ -255,7 +255,7 @@
     ST.withSelection(["id", "name", "type", "left", "top", "width", "height"], function (context, items) {
       items = orderItems(items, ST.state.anOrder);
       var set = null, missing = false;
-      return R.edit(context, function (doc) {
+      return R.read(context, function (doc) {
         var t = spidsOf(doc, items);
         missing = t.some(function (x) { return !x; });
         // The set's shapes follow the panel's order rather than the order they first animate
@@ -266,7 +266,6 @@
           set.effects.forEach(function (fx) { fx.src = remap[fx.src]; });
           set.shapes = Math.max.apply(null, remap) + 1;
         }
-        return { count: 0 }; // read only: nothing is swapped
       }).then(function () {
         if (!set || !set.effects.length) { ST.toast(missing ? R.missText() : "The selected shapes have no animations of their own.", true); return; }
         copied = { effects: set.effects, shapes: set.shapes };
@@ -321,10 +320,9 @@
     var name = String(ST.state.anPresetName || "").trim();
     ST.withSelection(["id", "name", "type", "left", "top", "width", "height"], function (context, items) {
       var found = null;
-      return R.edit(context, function (doc) {
+      return R.read(context, function (doc) {
         var el = R.matchShapes(doc, boxesOf([items[0]]), SHAPE_KINDS)[0], c = el && R.cNvPr(el);
         if (c) found = A.capture(doc, c.getAttribute("id"));
-        return { count: 0 }; // read only: nothing is swapped
       }).then(function () {
         if (!found || !found.length) { ST.toast("The selected shape has no animations of its own to capture.", true); return; }
         var p = { id: "u" + Date.now(), name: name || (items[0].name || "Captured") , captured: found };

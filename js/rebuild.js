@@ -292,7 +292,60 @@
     });
   }
 
-  ST.rebuild = { NS_P: NS_P, NS_A: NS_A, EMU: EMU, crc32: crc32, writeZip: writeZip, bytesToB64: bytesToB64,
+  // ---------- Reading without changing ----------
+  // Exports the selected slide and unpacks its XML parts only, never pictures. Nothing is
+  // swapped, so it takes no lock and doesn't check for other people's changes.
+  // fn(doc, extra) gets the slide's XML document and extra.files; read resolves to its result.
+  // The theme found in the export is kept, so other tools don't export the slide again for it.
+  var themes = {};
+  function themeKey(slide) {
+    try { return slide.slideMaster && slide.slideMaster.id ? "master:" + slide.slideMaster.id : "slide:" + slide.id; } catch (e) { return "slide:" + slide.id; }
+  }
+  function loadMaster(slide) { try { slide.slideMaster.load("id"); } catch (e) { /* older host: keyed by slide */ } }
+  function exportParts(context, slide) {
+    var data = slide.exportAsBase64();
+    loadMaster(slide);
+    return context.sync().then(function () {
+      return ST.zip.readZip(ST.zip.b64ToBytes(data.value), function (n) { return /\.(xml|rels)$/i.test(n); });
+    }).then(function (files) {
+      var t = files.filter(function (f) { return /^ppt\/theme\/theme\d+\.xml$/.test(f.name); }).map(function (f) { return { name: f.name, text: f.text }; });
+      if (t.length) themes[themeKey(slide)] = t;
+      return files;
+    });
+  }
+  function read(context, fn) {
+    var sel = context.presentation.getSelectedSlides();
+    sel.load("items/id");
+    return context.sync().then(function () {
+      if (!sel.items.length) throw new Error("No slide");
+      return exportParts(context, sel.items[0]);
+    }).then(function (files) {
+      var part = files.filter(function (f) { return /^ppt\/slides\/slide\d+\.xml$/.test(f.name); })[0];
+      var doc = part ? new DOMParser().parseFromString(part.text, "application/xml") : null;
+      return fn(doc, { files: files });
+    });
+  }
+  // The theme parts ({ name, text }) of the selected slide's master. Read from an export the
+  // first time, then kept for every slide with that master.
+  ST.theme = {
+    get: function (context) {
+      var sel = context.presentation.getSelectedSlides(), all = context.presentation.slides;
+      sel.load("items/id"); all.load("items/id");
+      return context.sync().then(function () {
+        var slide = sel.items[0] || all.items[0];
+        if (!slide) return [];
+        loadMaster(slide);
+        return context.sync().catch(function () { /* keyed by slide */ }).then(function () {
+          var have = themes[themeKey(slide)];
+          if (have) return have;
+          return exportParts(context, slide).then(function () { return themes[themeKey(slide)] || []; });
+        });
+      });
+    },
+    clear: function () { themes = {}; }
+  };
+
+  ST.rebuild = { NS_P: NS_P, read: read, NS_A: NS_A, EMU: EMU, crc32: crc32, writeZip: writeZip, bytesToB64: bytesToB64,
                  kids: kids, kid: kid, make: make, cNvPr: cNvPr, xfrmOf: xfrmOf, readBox: readBox, writeBox: writeBox,
                  matchShapes: matchShapes, missText: missText, supported: supported, edit: edit, _mediaHelper: mediaHelper,
                  isBusy: function () { return busy; }, lastSwap: function () { return lastSwap; } };

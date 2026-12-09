@@ -997,6 +997,71 @@
         });
       });
     },
+    // Recolours several texts together, in as few trips as possible. Each item is
+    // { range, shape, tagValue } with range.length and range.font.color already loaded.
+    // Mixed colours are read character by character, all texts at once; texts over 400
+    // characters are split in halves first. Queues the changes and resolves to the number of linked runs per
+    // item; the caller syncs once.
+    recolorMany: function (context, items, color) {
+      color = String(color).toUpperCase();
+      var pending = [];
+      items.forEach(function (it) {
+        it.n = it.range.length; it.pieces = [];
+        if (!it.n) return;
+        var col = it.range.font.color;
+        if (col || it.n === 1) it.pieces.push({ start: 0, len: it.n, color: col || null });
+        else pending.push({ it: it, start: 0, len: it.n });
+      });
+      function round(list) {
+        if (!list.length) return Promise.resolve();
+        var asked = [];
+        list.forEach(function (p) {
+          // Up to 400 characters are read one by one in this trip. Longer texts are split in
+          // halves first, so no text asks for more than 400 pieces at a time.
+          var parts = [];
+          if (p.len <= 400) for (var i = 0; i < p.len; i++) parts.push([p.start + i, 1]);
+          else { var half = Math.floor(p.len / 2); parts.push([p.start, half], [p.start + half, p.len - half]); }
+          parts.forEach(function (a) {
+            var r = p.it.range.getSubstring(a[0], a[1]);
+            r.font.load("color");
+            asked.push({ it: p.it, start: a[0], len: a[1], r: r });
+          });
+        });
+        return context.sync().then(function () {
+          var again = [];
+          asked.forEach(function (q) {
+            if (q.r.font.color || q.len === 1) q.it.pieces.push({ start: q.start, len: q.len, color: q.r.font.color || null });
+            else again.push(q);
+          });
+          return round(again);
+        });
+      }
+      return round(pending).then(function () {
+        return items.map(function (it) {
+          if (!it.n) return 0;
+          var tags = parseTag(it.tagValue), runs = [];
+          function linkedId(col) {
+            if (!col) return 0;
+            var id = decodeId(col), st = byId(id), b = base(col);
+            return st && tags[id] && (b === base(st.font.color) || b === base(st.applied.color) || tags[id].indexOf(b) >= 0) ? id : 0;
+          }
+          it.pieces.sort(function (a, b) { return a.start - b.start; }).forEach(function (pc) {
+            var id = linkedId(pc.color), last = runs[runs.length - 1];
+            if (last && last.id === id) last.len += pc.len; else runs.push({ start: pc.start, len: pc.len, id: id });
+          });
+          var value = it.tagValue, kept = false;
+          runs.forEach(function (r) {
+            var target = r.start === 0 && r.len === it.n ? it.range : it.range.getSubstring(r.start, r.len);
+            if (r.id) {
+              target.font.color = encode(color, r.id);
+              if (base(color) !== base(byId(r.id).font.color)) { value = tagWith(value, r.id, color); kept = true; }
+            } else target.font.color = color;
+          });
+          if (kept) it.shape.tags.add(SHAPE_TAG, value);
+          return runs.filter(function (r) { return r.id; }).length;
+        });
+      });
+    },
     // Returns the text style a whole text uses, or null.
     detect: function (font, tagValue) {
       var c = classify(readFont(font), parseTag(tagValue));

@@ -90,9 +90,8 @@
         // and nothing is read while another rebuild is running
         var swap = R.lastSwap && R.lastSwap();
         if (swap && swap.from === st.fontSlide && swap.to === slideId) st.fontSlide = slideId;
-        var fonts = slideId && slideId !== st.fontSlide && R.supported() && !(R.isBusy && R.isBusy()) ? R.edit(context, function (doc, extra) {
+        var fonts = slideId && slideId !== st.fontSlide && R.supported() && !(R.isBusy && R.isBusy()) ? R.read(context, function (doc, extra) {
           st.fonts = fontsIn(doc, extra && extra.files); st.fontSlide = slideId; renderFontList();
-          return { count: 0 };
         }).catch(function () {}) : Promise.resolve();
         if (!s) return fonts.then(function () { return null; });
         var tr = s.textFrame.textRange;

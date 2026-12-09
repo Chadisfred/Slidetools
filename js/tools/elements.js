@@ -357,13 +357,13 @@
       }, function (err) { ST.toast("Couldn't change the slide. " + (ST.errorText ? ST.errorText(err) : ""), true); });
     }
   }
-  // Reads the theme colours once, from a copy of the slide that is never swapped
+  // Reads the theme colours once, from the theme shared with Colours and Typography
   var themeRead = false;
   function loadTheme() {
     if (themeRead || !ST.inOffice || !R.supported() || !(ST.isOpen && ST.isOpen("elements"))) return;
     themeRead = true;
     PowerPoint.run(function (context) {
-      return R.edit(context, function (doc, extra) { themeHex = readTheme(extra && extra.files); return { count: 0 }; });
+      return ST.theme.get(context).then(function (files) { themeHex = readTheme(files); });
     }).catch(function () { themeRead = false; }).then(function () { renderColors(); renderKinds(); });
   }
 
