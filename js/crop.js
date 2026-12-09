@@ -29,10 +29,7 @@
   }
 
   // ---------- Slide XML ----------
-  function readCrop(pic) {
-    var bf = kid(pic, NS_P, "blipFill"), r = bf && kid(bf, NS_A, "srcRect"), v = function (k) { return r && r.getAttribute(k) ? +r.getAttribute(k) / 100000 : 0; };
-    return { l: v("l"), t: v("t"), r: v("r"), b: v("b") };
-  }
+  var readCrop = R.readCrop;
   function writePicture(doc, pic, frame, crop) {
     var bf = kid(pic, NS_P, "blipFill");
     var r = kid(bf, NS_A, "srcRect");

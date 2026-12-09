@@ -21,19 +21,8 @@
 
   var palette = [], theme = [], template = [], loaded = false;
 
-  function norm(c) {
-    c = String(c || "").trim();
-    if (/^#?[0-9a-f]{6}$/i.test(c)) return ("#" + c.replace("#", "")).toUpperCase();
-    try {
-      var ctx = document.createElement("canvas").getContext("2d");
-      ctx.fillStyle = "#000000"; ctx.fillStyle = c;
-      return /^#[0-9a-f]{6}$/i.test(ctx.fillStyle) ? ctx.fillStyle.toUpperCase() : null;
-    } catch (e) { return null; }
-  }
-  function textOn(hex) {
-    var r = parseInt(hex.substr(1, 2), 16), g = parseInt(hex.substr(3, 2), 16), b = parseInt(hex.substr(5, 2), 16);
-    return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#1d1d1f" : "#ffffff";
-  }
+  var norm = ST.color.norm;
+  function textOn(hex) { return ST.color.luma(hex) > 150 ? "#1d1d1f" : "#ffffff"; }
 
   // ---------- Tints and shades, the way Office works them out ----------
   function rgbToHsl(hex) {
@@ -69,43 +58,7 @@
   ST.colourVariants = variants; // exposed for testing
 
   // ---------- Template colours from the theme file ----------
-  // Exports a copy of the first slide (never changes the deck), unzips it in the browser
-  // and reads the theme's colour scheme and Custom Colors list.
-  function b64ToBytes(b64) {
-    var bin = atob(b64), out = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
-  }
-  function inflate(bytes) {
-    var ds = new DecompressionStream("deflate-raw");
-    var stream = new Blob([bytes]).stream().pipeThrough(ds);
-    return new Response(stream).arrayBuffer().then(function (buf) { return new Uint8Array(buf); });
-  }
-  // Minimal ZIP reader: returns the text of entries whose names pass the filter. When the
-  // filter returns "raw", the entry is kept as its stored bytes, not inflated, so pictures
-  // can be written back unchanged without holding a second, inflated copy in memory.
-  function readZip(bytes, want) {
-    var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), eocd = -1;
-    for (var i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) { if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
-    if (eocd < 0) return Promise.reject(new Error("not a zip"));
-    var count = view.getUint16(eocd + 10, true), p = view.getUint32(eocd + 16, true), dec = new TextDecoder(), jobs = [];
-    for (var n = 0; n < count; n++) {
-      if (view.getUint32(p, true) !== 0x02014b50) break;
-      var method = view.getUint16(p + 10, true), crc = view.getUint32(p + 16, true), csize = view.getUint32(p + 20, true), usize = view.getUint32(p + 24, true);
-      var nameLen = view.getUint16(p + 28, true), extraLen = view.getUint16(p + 30, true), commentLen = view.getUint16(p + 32, true);
-      var local = view.getUint32(p + 42, true), name = dec.decode(bytes.subarray(p + 46, p + 46 + nameLen));
-      p += 46 + nameLen + extraLen + commentLen;
-      var w = want(name);
-      if (!w) continue;
-      var start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
-      var data = bytes.subarray(start, start + csize);
-      if (w === "raw") { jobs.push(Promise.resolve({ name: name, raw: true, bytes: data, method: method, crc: crc, usize: usize })); continue; }
-      jobs.push((method === 8 ? inflate(data) : Promise.resolve(data)).then((function (nm) {
-        return function (raw) { return { name: nm, bytes: raw, get text() { return dec.decode(raw); } }; };
-      })(name)));
-    }
-    return Promise.all(jobs);
-  }
+  // Reads the theme's colour scheme and Custom Colors list.
   function colourOf(el) {
     if (!el) return null;
     var s = el.getElementsByTagNameNS(DML, "srgbClr")[0];
@@ -143,7 +96,6 @@
     return theme.concat(tints, template, palette);
   }
   ST.palette = { list: allColours, ensure: function () { return ensure(); } };
-  ST.zip = { b64ToBytes: b64ToBytes, readZip: readZip, inflate: inflate }; // also used by Snap to read template guides
   function updateDatalist() {
     var dl = document.getElementById("paletteList");
     if (!dl) { dl = document.createElement("datalist"); dl.id = "paletteList"; document.body.appendChild(dl); }
@@ -384,7 +336,7 @@
     ST.emit("colours"); // other tools that offer these colours, such as Elements, follow along
     updateDatalist();
     if (!themeRow) return;
-    Array.prototype.forEach.call($("colTarget").children, function (b) { b.classList.toggle("on", b.getAttribute("data-v") === ST.state.colTarget); });
+    ST.ui.mark($("colTarget"), ST.state.colTarget);
     themeRow.innerHTML = ""; mine.innerHTML = ""; edit.innerHTML = "";
     // Base theme colours, then five rows of tints and shades under each, like PowerPoint.
     theme.forEach(function (c, i) { themeRow.appendChild(swatch(c, i)); });
@@ -404,13 +356,7 @@
     // Tabs: hide Theme or Template when the deck doesn't have them.
     var tabs = { theme: theme.length > 0, template: template.length > 0, mine: true };
     var tab = tabs[ST.state.colTab] ? ST.state.colTab : (tabs.theme ? "theme" : tabs.template ? "template" : "mine");
-    Array.prototype.forEach.call($("colTabs").children, function (b) {
-      var v = b.getAttribute("data-v");
-      b.hidden = !tabs[v]; b.classList.toggle("on", v === tab);
-    });
-    var tabCount = Object.keys(tabs).filter(function (k) { return tabs[k]; }).length;
-    $("colTabs").style.gridTemplateColumns = "repeat(" + tabCount + ", 1fr)";
-    $("colTabs").hidden = tabCount < 2;
+    ST.ui.tabs($("colTabs"), tabs, tab);
     $("colThemeWrap").hidden = tab !== "theme";
     $("colTemplateWrap").hidden = tab !== "template";
     $("colMineWrap").hidden = tab !== "mine";
@@ -454,13 +400,7 @@
 
   function build(body) {
     body.appendChild(ST.html(MARKUP));
-    var seg = $("colTarget");
-    [["fill", "Fill"], ["line", "Outline"], ["text", "Text"]].forEach(function (o) {
-      var b = document.createElement("button");
-      b.textContent = o[1]; b.setAttribute("data-v", o[0]);
-      b.addEventListener("click", function () { ST.state.colTarget = o[0]; ST.save(); render(); });
-      seg.appendChild(b);
-    });
+    ST.ui.seg($("colTarget"), [["fill", "Fill"], ["line", "Outline"], ["text", "Text"]], function (v) { ST.state.colTarget = v; ST.save(); render(); });
     Array.prototype.forEach.call($("colTabs").children, function (b) {
       b.addEventListener("click", function () { ST.state.colTab = b.getAttribute("data-v"); ST.save(); render(); });
     });

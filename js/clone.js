@@ -75,11 +75,7 @@
     var g = el.getElementsByTagNameNS(NS_A, "graphicData")[0];
     return !!g && /table$/.test(g.getAttribute("uri") || "");
   }
-  function maxId(doc) {
-    var m = 0;
-    Array.prototype.forEach.call(doc.getElementsByTagNameNS(NS_P, "cNvPr"), function (c) { m = Math.max(m, +c.getAttribute("id") || 0); });
-    return m;
-  }
+  var maxId = R.maxId;
   function removeAll(root, ns, name) { Array.prototype.slice.call(root.getElementsByTagNameNS(ns, name)).forEach(function (n) { n.parentNode.removeChild(n); }); }
   // A copy needs its own ids and name, and must not claim the original's placeholder slot or connections.
   function tidyCopy(el, ids, name) {

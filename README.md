@@ -544,7 +544,7 @@ slidetools-manifest.xml  Office install file (ribbon button, panel address, shar
 shortcuts.json           Keyboard shortcut keys, linked from the manifest
 version.json             The current panel and install versions, read by the panel to offer updates
 css/panel.css            All styling, light and dark themes, detail level rules
-js/core.js               Shared state, saved settings, formula evaluator, grid maths, PowerPoint helpers
+js/core.js               Shared state, saved settings, formula evaluator, grid maths, PowerPoint helpers, saved lists, deck walk, shared controls
 js/panels.js             Panel framework: tool buttons, pins, following the selection, headers, detail levels, folding, drag to reorder, menus
 js/tools/snap.js         Snap, shown inside Grid (guides, columns, steps)
 js/tools/layout.js       Grid tool (id layout)
@@ -554,7 +554,7 @@ js/animcore.js           Eases (GSAP-style names) and slide timing XML for anima
 js/tools/animate.js      Animation tool (custom effects, stagger, presets, capture)
 js/tools/images.js       Images tool (paste into shape, crop position, reset crop)
 js/tools/typography.js   Typography tool (spacing, kerning, baseline, margins, autofit)
-js/rebuild.js            In-memory slide rebuild used to crop pictures and make copies
+js/rebuild.js            In-memory slide rebuild used to crop pictures and make copies, plus zip reading and the shared theme cache
 js/crop.js               Picture cropping for Size
 js/clone.js              Copy maths and slide edits for Copies
 js/shortcuts.js          Keyboard shortcuts: names each action and connects it to the tools

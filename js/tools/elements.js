@@ -33,8 +33,8 @@
   var themeHex = {}; // slot: "#RRGGBB", read from the presentation's theme for the chips
 
   // ---------- XML pieces (pure) ----------
-  function e(pt) { return Math.round(pt * 12700); }
-  function x(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function e(pt) { return Math.round(pt * R.EMU); }
+  var x = ST.esc;
   // A theme colour, optionally darker (lumMod) or lighter (lumMod plus lumOff)
   // slot: a theme slot such as accent1, or a colour such as #C00000 from the template or your colours.
   // Darker and lighter variants use the same lumMod and lumOff for both, like PowerPoint's own tints.
@@ -236,11 +236,6 @@
     var name = "Element " + built.name + " " + firstId;
     return { xml: group(firstId, name, { x: box.x, y: box.y, w: box.w, h: built.h }, built.kids), name: name, h: built.h, used: ids.next - firstId };
   }
-  function maxId(doc) {
-    var m = 1;
-    Array.prototype.forEach.call(doc.getElementsByTagNameNS(NS_P, "cNvPr"), function (c) { m = Math.max(m, +c.getAttribute("id") || 0); });
-    return m;
-  }
   // The theme's colours, for the chips
   function readTheme(files) {
     var t = (files || []).filter(function (f) { return /^ppt\/theme\/theme\d+\.xml$/.test(f.name); })[0], out = {};
@@ -266,8 +261,7 @@
     if (S.elFdText === "light") return false;
     var h = hexOf(S.elColor || "accent1");
     if (!h) return true;
-    var n = parseInt(h.slice(1), 16), lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
-    return lum > 0.55;
+    return ST.color.luma(h) / 255 > 0.55;
   }
 
   // ---------- Placing ----------
@@ -331,7 +325,7 @@
               S2._pic = { xml: new XMLSerializer().serializeToString(old) };
             } else { noPicture = true; return { count: 0 }; }
           }
-          var built = elementXml(S.elKind, S2, box, S.elColor || "accent1", maxId(doc) + 1);
+          var built = elementXml(S.elKind, S2, box, S.elColor || "accent1", Math.max(1, R.maxId(doc)) + 1);
           var node = doc.importNode(new DOMParser().parseFromString(built.xml, "application/xml").documentElement, true);
           if (old) { old.parentNode.insertBefore(node, old); old.parentNode.removeChild(old); replaced = true; }
           else tree.appendChild(node);
@@ -450,9 +444,7 @@
     var L = colourLists(), have = { theme: true, template: L.template.length > 0, mine: L.mine.length > 0 };
     var cur = ST.state.elColor || "accent1", inTab = function (k) { return L[k].some(function (c) { return c.v === cur; }); };
     var tab = have[ST.state.elColTab] ? ST.state.elColTab : (inTab("template") ? "template" : inTab("mine") ? "mine" : "theme");
-    Array.prototype.forEach.call(tabs.children, function (b) { var v = b.getAttribute("data-v"); b.hidden = !have[v]; b.classList.toggle("on", v === tab); });
-    tabs.hidden = !have.template && !have.mine;
-    tabs.style.gridTemplateColumns = "repeat(" + Object.keys(have).filter(function (k) { return have[k]; }).length + ", 1fr)";
+    ST.ui.tabs(tabs, have, tab);
     box.innerHTML = "";
     L[tab].forEach(function (c) {
       var b = document.createElement("button");
@@ -467,7 +459,7 @@
   }
   function renderPlace() {
     var size = ST.state.elPlace === "size";
-    Array.prototype.forEach.call($("elPlace").children, function (b) { b.classList.toggle("on", b.getAttribute("data-v") === ST.state.elPlace); });
+    ST.ui.mark($("elPlace"), ST.state.elPlace);
     document.querySelector(".el-size").hidden = !size;
     var help = $("elPlaceHelp");
     if (!size) { help.textContent = "Draw a shape where the element should go, select it, then click Place element."; help.classList.remove("bad"); return; }
@@ -476,7 +468,7 @@
     help.classList.toggle("bad", !!r.bad);
   }
   function renderFade() {
-    Array.prototype.forEach.call($("elFdText").children, function (b) { b.classList.toggle("on", b.getAttribute("data-v") === ST.state.elFdText); });
+    ST.ui.mark($("elFdText"), ST.state.elFdText);
     var fa = fadeAngle(ST.state), typed = ST.state.elFdDir === "angle", bad = typed && angleOf(ST.state.elFdAng) === null;
     Array.prototype.forEach.call($("elFdDir").querySelectorAll("button"), function (b) {
       var hit = b.getAttribute("data-v") === fa.point && !bad;

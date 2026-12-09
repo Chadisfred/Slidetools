@@ -542,14 +542,14 @@
 
   function renderSegs() {
     [["anKind", "anKind"], ["anDir", "anDir"], ["anStart", "anStart"], ["anOrder", "anOrder"]].forEach(function (p) {
-      Array.prototype.forEach.call($(p[0]).children, function (b) { b.classList.toggle("on", b.getAttribute("data-v") === ST.state[p[1]]); });
+      ST.ui.mark($(p[0]), ST.state[p[1]]);
     });
     var e = A.readEase(ST.state.anEase) || { family: "power2", dir: "out" };
     $("anFamily").value = e.family === "power0" ? "none" : e.family;
     Array.prototype.forEach.call($("anEaseDir").children, function (b) { b.classList.toggle("on", b.getAttribute("data-v") === e.dir); b.disabled = e.family === "none"; });
     var emph = ST.state.anKind === "emph", exit = ST.state.anKind === "exit";
     var mode = ST.state.anRepeatMode || "count";
-    Array.prototype.forEach.call($("anRepeatMode").children, function (b) { b.classList.toggle("on", b.getAttribute("data-v") === mode); });
+    ST.ui.mark($("anRepeatMode"), mode);
     document.querySelector(".an-repeat").hidden = !emph;
     document.querySelector(".an-repeat-count").hidden = mode !== "count";
     document.querySelector(".an-move-group").hidden = emph;

@@ -64,7 +64,7 @@
   ST.runRepeat = function () { if (repeat) repeat.run(); };
 
   // ---------- Settings code ----------
-  function clone(x) { return JSON.parse(JSON.stringify(x)); }
+  var clone = ST.deepCopy;
   function key(name) { return String(name || "").trim().toLowerCase(); }
   function nextId(list) { return list.reduce(function (m, s) { return Math.max(m, +s.id || 0); }, 0) + 1; }
 

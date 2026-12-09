@@ -350,7 +350,7 @@
     return { step: step, off: off, regular: counts[step] === gaps.length };
   }
   function inch(pt) { return ST.exact(pt / PT); }
-  function joinWords(list) { return list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + " and " + list[list.length - 1]; }
+  var joinWords = ST.joinWords;
   function describe(list, word) {
     if (!list.length) return "No " + word + " guides.";
     var a = analyse(list), text = ST.plural(list.length, word + " guide");
@@ -477,8 +477,8 @@
   }
 
   function renderSegs() {
-    each("mode", function (seg) { Array.prototype.forEach.call(seg.children, function (b) { b.classList.toggle("on", b.getAttribute("data-v") === ST.state.arrSnap); }); });
-    each("from", function (seg) { Array.prototype.forEach.call(seg.children, function (b) { b.classList.toggle("on", b.getAttribute("data-v") === (ST.state.arrGuideFrom || "both")); }); });
+    each("mode", function (seg) { ST.ui.mark(seg, ST.state.arrSnap); });
+    each("from", function (seg) { ST.ui.mark(seg, ST.state.arrGuideFrom || "both"); });
     var mode = ST.state.arrSnap;
     function show(sel, on) { Array.prototype.forEach.call(document.querySelectorAll(sel), function (el) { el.classList.toggle("off", !on); }); }
     show(".arr-cells", mode === "cells");
@@ -497,28 +497,14 @@
     var first = !roots.length;
     roots.push(root);
     var q = function (key) { return root.querySelector('[data-snap="' + key + '"]'); };
-    var el = q("mode");
-    [["guides", "Guides"], ["cells", "Columns"], ["fine", "Steps"]].forEach(function (o) {
-      var b = document.createElement("button");
-      b.textContent = o[1];
-      b.setAttribute("data-v", o[0]);
-      b.addEventListener("click", function () {
-        ST.state.arrSnap = o[0]; ST.save(); renderSegs();
-        if (o[0] === "guides" && !guides && ST.inOffice && guidesSupported()) readGuidesNow(false);
-      });
-      el.appendChild(b);
+    ST.ui.seg(q("mode"), [["guides", "Guides"], ["cells", "Columns"], ["fine", "Steps"]], function (v) {
+      ST.state.arrSnap = v; ST.save(); renderSegs();
+      if (v === "guides" && !guides && ST.inOffice && guidesSupported()) readGuidesNow(false);
     });
-    var from = q("from");
-    [["pres", "Presentation"], ["template", "Template"], ["both", "Both"]].forEach(function (o) {
-      var b = document.createElement("button");
-      b.textContent = o[1];
-      b.setAttribute("data-v", o[0]);
-      b.addEventListener("click", function () {
-        if (ST.state.arrGuideFrom === o[0]) return;
-        ST.state.arrGuideFrom = o[0]; ST.save(); guides = null; renderSegs(); renderGuideInfo();
-        if (ST.state.arrSnap === "guides" && ST.inOffice && guidesSupported()) readGuidesNow(false);
-      });
-      from.appendChild(b);
+    ST.ui.seg(q("from"), [["pres", "Presentation"], ["template", "Template"], ["both", "Both"]], function (v) {
+      if (ST.state.arrGuideFrom === v) return;
+      ST.state.arrGuideFrom = v; ST.save(); guides = null; renderSegs(); renderGuideInfo();
+      if (ST.state.arrSnap === "guides" && ST.inOffice && guidesSupported()) readGuidesNow(false);
     });
     q("read").addEventListener("click", function () { readGuidesNow(true); });
     q("use").addEventListener("click", useInLayout);

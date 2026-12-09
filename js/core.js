@@ -132,7 +132,7 @@
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null"); } catch (e) { saved = null; }
     var merged = {};
-    Object.keys(ST.defaults).forEach(function (k) { merged[k] = clone(ST.defaults[k]); });
+    Object.keys(ST.defaults).forEach(function (k) { merged[k] = ST.deepCopy(ST.defaults[k]); });
     if (saved) Object.keys(saved).forEach(function (k) { merged[k] = saved[k]; });
     ST.state = merged;
   };
@@ -151,10 +151,9 @@
   window.addEventListener("pagehide", flushSave);
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flushSave(); });
   ST.resetKeys = function (keys) {
-    keys.forEach(function (k) { ST.state[k] = clone(ST.defaults[k]); });
+    keys.forEach(function (k) { ST.state[k] = ST.deepCopy(ST.defaults[k]); });
     ST.save();
   };
-  function clone(v) { return v && typeof v === "object" ? JSON.parse(JSON.stringify(v)) : v; }
 
   // ---------- Formula evaluator ----------
   // Supports + - * / brackets, numbers, names, and implicit multiplication like 2col.
@@ -267,10 +266,105 @@
   // steps of g) in the mono face, so figures read like a ruler and messages read like sentences.
   ST.readout = function (el, text) {
     if (!el) return;
-    var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
-    el.innerHTML = esc(text || "").replace(/(≈|about )?-?\d[\d.,]*(?:\s?(?:in|pt|cm|mm|g|%|s))?(?:\s?[x×]\s?(?:≈|about )?-?\d[\d.,]*(?:\s?(?:in|pt|cm|mm|g|%|s))?)*/g, function (m) { return '<span class="num">' + m + "</span>"; });
+    el.innerHTML = ST.esc(text).replace(/(≈|about )?-?\d[\d.,]*(?:\s?(?:in|pt|cm|mm|g|%|s))?(?:\s?[x×]\s?(?:≈|about )?-?\d[\d.,]*(?:\s?(?:in|pt|cm|mm|g|%|s))?)*/g, function (m) { return '<span class="num">' + m + "</span>"; });
   };
   ST.plural = function (n, word) { return n + " " + word + (n === 1 ? "" : "s"); };
+
+  // ---------- Small shared helpers ----------
+  // Text made safe for innerHTML and attributes. null and undefined give "".
+  ST.esc = function (t) {
+    return String(t === null || t === undefined ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
+  };
+  // ["a", "b", "c"] gives "a, b and c"
+  ST.joinWords = function (list) { return list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + " and " + list[list.length - 1]; };
+  ST.deepCopy = function (v) { return v && typeof v === "object" ? JSON.parse(JSON.stringify(v)) : v; };
+  // The number after the highest id in a list of { id }
+  ST.nextId = function (list) { var id = 1; while (list.some(function (s) { return s.id === id; })) id++; return id; };
+  var colourCanvas = null;
+  ST.color = {
+    // Any CSS colour as "#RRGGBB", or null when it isn't one
+    norm: function (c) {
+      c = String(c === null || c === undefined ? "" : c).trim();
+      if (/^#?[0-9a-f]{6}$/i.test(c)) return ("#" + c.replace("#", "")).toUpperCase();
+      try {
+        colourCanvas = colourCanvas || document.createElement("canvas").getContext("2d");
+        colourCanvas.fillStyle = "#000000"; colourCanvas.fillStyle = c;
+        return /^#[0-9a-f]{6}$/i.test(colourCanvas.fillStyle) ? colourCanvas.fillStyle.toUpperCase() : null;
+      } catch (e) { return null; }
+    },
+    // Perceived brightness of "#RRGGBB", from 0 to 255
+    luma: function (hex) {
+      var n = parseInt(String(hex).replace("#", ""), 16);
+      return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+    }
+  };
+
+  // ---------- Walking the deck ----------
+  ST.deck = {
+    // Every shape in the deck that keep(shape) accepts, looking inside groups where the host can.
+    // Resolves to { entries: [{ shape, si, sid, path }], slides } where path leads through groups.
+    walk: function (context, keep) {
+      var slides = context.presentation.slides, entries = [], groups = [], useGroups = ST.supports("1.8");
+      slides.load("items/id");
+      function collect(sh, si, sid, path) {
+        if (sh.type === "Group") { if (useGroups) groups.push({ shape: sh, si: si, sid: sid, path: path }); return; }
+        if (keep(sh)) entries.push({ shape: sh, si: si, sid: sid, path: path });
+      }
+      function expand() {
+        if (!groups.length) return Promise.resolve();
+        var gs = groups; groups = [];
+        gs.forEach(function (g) { g.shape.group.shapes.load("items/id,items/type"); });
+        return context.sync().then(function () {
+          gs.forEach(function (g) { g.shape.group.shapes.items.forEach(function (c) { collect(c, g.si, g.sid, g.path.concat([c.id])); }); });
+          return expand();
+        });
+      }
+      return context.sync().then(function () {
+        slides.items.forEach(function (sl) { sl.shapes.load("items/id,items/type"); });
+        return context.sync();
+      }).then(function () {
+        slides.items.forEach(function (sl, si) { sl.shapes.items.forEach(function (sh) { collect(sh, si, sl.id, [sh.id]); }); });
+        return expand();
+      }).then(function () { return { entries: entries, slides: slides.items }; });
+    },
+    // The shape at path on slide sid, as walk found it
+    shapeAt: function (context, sid, path) {
+      var shape = context.presentation.slides.getItem(sid).shapes.getItem(path[0]);
+      for (var i = 1; i < path.length; i++) shape = shape.group.shapes.getItem(path[i]);
+      return shape;
+    }
+  };
+
+  // ---------- Shared controls ----------
+  ST.ui = {
+    // Fills a segmented control with buttons from options [[value, label, title?]]; onPick(value) on click.
+    seg: function (el, options, onPick) {
+      options.forEach(function (o) {
+        var b = document.createElement("button");
+        b.textContent = o[1];
+        b.setAttribute("data-v", o[0]);
+        if (o[2]) b.title = o[2];
+        b.addEventListener("click", function () { onPick(o[0]); });
+        el.appendChild(b);
+      });
+      return el;
+    },
+    // Tab buttons: shows those whose data-v is in have, marks tab, and hides the row when only one is left
+    tabs: function (el, have, tab) {
+      var count = 0;
+      Array.prototype.forEach.call(el.children, function (b) {
+        var v = b.getAttribute("data-v");
+        b.hidden = !have[v]; b.classList.toggle("on", v === tab);
+        if (have[v]) count++;
+      });
+      el.style.gridTemplateColumns = "repeat(" + count + ", 1fr)";
+      el.hidden = count < 2;
+    },
+    // Marks the button whose data-v is value
+    mark: function (el, value) {
+      if (el) Array.prototype.forEach.call(el.children, function (b) { b.classList.toggle("on", b.getAttribute("data-v") === String(value)); });
+    }
+  };
 
   // ---------- Grid maths ----------
   ST.presetById = function (id) {

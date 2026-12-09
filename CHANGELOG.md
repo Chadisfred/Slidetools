@@ -2,6 +2,12 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.5.2] 2026-12-09
+
+### Changed
+
+1. Shared code for the panel's tools is kept in one place: reading zip files, safe text for the page, colour helpers, button groups and tabs, walking the deck through groups, and slide XML helpers such as shape ids and picture crops. Tools that had their own copies now use the shared ones. Nothing changes in how the panel works.
+
 ## [4.5.1] 2026-12-09
 
 ### Fixed

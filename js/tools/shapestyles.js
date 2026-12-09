@@ -31,9 +31,9 @@
   var styles = [], stylesLoaded = false, editing = null, draft = null, review = null, busy = false;
 
   // ---------- Helpers ----------
-  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  var clone = ST.deepCopy;
   function byId(id) { return styles.filter(function (s) { return s.id === id; })[0]; }
-  function nextId() { var id = 1; while (byId(id)) id++; return id; }
+  function nextId() { return ST.nextId(styles); }
   function pending(s) { return JSON.stringify(s.props) !== JSON.stringify(s.applied); }
   function blank() { var p = {}; KEYS.forEach(function (k) { p[k] = null; }); return p; }
   function has(v) { return v !== null && v !== undefined && v !== ""; }
@@ -42,18 +42,8 @@
     if (typeof a === "number" && typeof b === "number") return Math.abs(a - b) < 0.05;
     return String(a).toUpperCase() === String(b).toUpperCase();
   }
-  var canvas = null;
-  function norm(c) {
-    if (!has(c)) return null;
-    c = String(c).trim();
-    if (/^#?[0-9a-f]{6}$/i.test(c)) return ("#" + c.replace("#", "")).toUpperCase();
-    try {
-      canvas = canvas || document.createElement("canvas").getContext("2d");
-      canvas.fillStyle = "#000000"; canvas.fillStyle = c;
-      return /^#[0-9a-f]{6}$/i.test(canvas.fillStyle) ? canvas.fillStyle.toUpperCase() : null;
-    } catch (e) { return null; }
-  }
-  function esc(t) { return String(has(t) ? t : "").replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function norm(c) { return has(c) ? ST.color.norm(c) : null; }
+  var esc = ST.esc;
   function round1(v) { return Math.round(v * 10) / 10; }
   function textStyles() { return ST.textStyles ? ST.textStyles.list() : []; }
   function textStyleName(id) { var t = ST.textStyles && ST.textStyles.byId(id); return t ? t.name : null; }
@@ -321,29 +311,9 @@
 
   // ---------- Scanning (normal slides only) ----------
   function scanDeck(context) {
-    var slides = context.presentation.slides;
-    slides.load("items/id");
-    var found = [], groups = [], useGroups = ST.supports("1.8");
-    function collect(sh, si, sid, path) {
-      if (sh.type === "Group") { if (useGroups) groups.push({ shape: sh, si: si, sid: sid, path: path }); return; }
-      if (SHAPE_TYPES.indexOf(sh.type) >= 0) found.push({ shape: sh, si: si, sid: sid, path: path });
-    }
-    function expand() {
-      if (!groups.length) return Promise.resolve();
-      var gs = groups; groups = [];
-      gs.forEach(function (g) { g.shape.group.shapes.load("items/id,items/type"); });
-      return context.sync().then(function () {
-        gs.forEach(function (g) { g.shape.group.shapes.items.forEach(function (c) { collect(c, g.si, g.sid, g.path.concat([c.id])); }); });
-        return expand();
-      });
-    }
-    return context.sync().then(function () {
-      slides.items.forEach(function (sl) { sl.shapes.load("items/id,items/type"); });
-      return context.sync();
-    }).then(function () {
-      slides.items.forEach(function (sl, si) { sl.shapes.items.forEach(function (sh) { collect(sh, si, sl.id, [sh.id]); }); });
-      return expand();
-    }).then(function () {
+    var found, slideCount = 0;
+    return ST.deck.walk(context, function (sh) { return SHAPE_TYPES.indexOf(sh.type) >= 0; }).then(function (w) {
+      found = w.entries; slideCount = w.slides.length;
       var out = [], i = 0;
       function next() {
         if (i >= found.length) return Promise.resolve();
@@ -354,14 +324,10 @@
           return next();
         });
       }
-      return next().then(function () { return { infos: out, slideCount: slides.items.length }; });
+      return next().then(function () { return { infos: out, slideCount: slideCount }; });
     });
   }
-  function getShape(context, sid, path) {
-    var shape = context.presentation.slides.getItem(sid).shapes.getItem(path[0]);
-    for (var i = 1; i < path.length; i++) shape = shape.group.shapes.getItem(path[i]);
-    return shape;
-  }
+  var getShape = ST.deck.shapeAt;
 
   // ---------- Update all ----------
   function updateAll() {
