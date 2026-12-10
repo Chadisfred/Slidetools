@@ -157,59 +157,70 @@
 
   // ---------- Formula evaluator ----------
   // Supports + - * / brackets, numbers, names, and implicit multiplication like 2col.
-  ST.evaluate = function (text, vars, ownName) {
-    var t = String(text || "").toLowerCase().replace(/\s+/g, "").replace(/"/g, "");
-    // Units: points, centimetres and millimetres become inches; "in" is just dropped
-    t = t.replace(/(\d*\.?\d+)pt/g, "($1/72)").replace(/(\d*\.?\d+)cm/g, "($1/2.54)").replace(/(\d*\.?\d+)mm/g, "($1/25.4)").replace(/in/g, "");
+  // opts.plain (optional): what a plain number means in a length box, in inches (g, for steps of
+  // g). Each value then carries a degree, 0 for a plain number and 1 for a length (a unit, the own
+  // name, or a name in opts.lengths), and a plain number added to a length, or a plain result, is
+  // multiplied by opts.plain. Without opts, plain numbers are inches, as always.
+  var UNIT = "unitq"; // a reserved name for "one inch", which has no "in" in it
+  ST.evaluate = function (text, vars, ownName, opts) {
+    var t = String(text || "").toLowerCase().replace(/\s+/g, "").replace(/"/g, "in");
+    // Units: points, centimetres, millimetres and inches become lengths in inches
+    t = t.replace(/(\d*\.?\d+)pt/g, "($1/72*" + UNIT + ")").replace(/(\d*\.?\d+)cm/g, "($1/2.54*" + UNIT + ")")
+      .replace(/(\d*\.?\d+)mm/g, "($1/25.4*" + UNIT + ")").replace(/(\d*\.?\d+)in/g, "($1*" + UNIT + ")").replace(/in/g, "");
     if (!t) return null;
     if (ownName && "*/+".indexOf(t.charAt(0)) >= 0) t = ownName + t;
+    var plain = opts && opts.plain > 0 ? opts.plain : 0, lengths = (opts && opts.lengths) || {};
     var pos = 0;
     function peek() { return t.charAt(pos); }
     function fail() { throw new Error("bad"); }
+    // A plain number next to a length becomes a length
+    function lift(x, other) { return plain && x.d === 0 && other.d === 1 ? { v: x.v * plain, d: 1 } : x; }
     function sum() {
       var v = product();
       while (peek() === "+" || peek() === "-") {
-        var op = t.charAt(pos++);
-        v = op === "+" ? v + product() : v - product();
+        var op = t.charAt(pos++), r = product();
+        var a = lift(v, r), b = lift(r, v);
+        v = { v: op === "+" ? a.v + b.v : a.v - b.v, d: Math.max(a.d, b.d) };
       }
       return v;
     }
     function product() {
-      var v = factor();
+      var v = factor(), r;
       for (;;) {
         var c = peek();
-        if (c === "*") { pos++; v *= factor(); }
-        else if (c === "/") { pos++; var d = factor(); if (d === 0) fail(); v /= d; }
-        else if (c === "(" || /[a-z]/.test(c)) { v *= factor(); }
+        if (c === "*") { pos++; r = factor(); v = { v: v.v * r.v, d: v.d + r.d }; }
+        else if (c === "/") { pos++; r = factor(); if (r.v === 0) fail(); v = { v: v.v / r.v, d: v.d - r.d }; }
+        else if (c === "(" || /[a-z]/.test(c)) { r = factor(); v = { v: v.v * r.v, d: v.d + r.d }; }
         else break;
       }
       return v;
     }
     function factor() {
-      var c = peek();
-      if (c === "-") { pos++; return -factor(); }
+      var c = peek(), v;
+      if (c === "-") { pos++; v = factor(); return { v: -v.v, d: v.d }; }
       if (c === "+") { pos++; return factor(); }
-      if (c === "(") { pos++; var v = sum(); if (peek() !== ")") fail(); pos++; return v; }
+      if (c === "(") { pos++; v = sum(); if (peek() !== ")") fail(); pos++; return v; }
       var m = /^\d*\.?\d+|^\d+\.?/.exec(t.slice(pos));
-      if (m) { pos += m[0].length; return parseFloat(m[0]); }
+      if (m) { pos += m[0].length; return { v: parseFloat(m[0]), d: 0 }; }
       m = /^[a-z]+/.exec(t.slice(pos));
       if (m) {
         pos += m[0].length;
+        if (m[0] === UNIT) return { v: 1, d: 1 };
         if (!vars || !(m[0] in vars) || vars[m[0]] === null) fail();
-        return vars[m[0]];
+        return { v: vars[m[0]], d: m[0] === ownName || lengths[m[0]] ? 1 : 0 };
       }
       fail();
     }
     try {
       var result = sum();
-      if (pos !== t.length || !isFinite(result)) return null;
-      return result;
+      if (pos !== t.length || !isFinite(result.v)) return null;
+      return plain && result.d === 0 ? result.v * plain : result.v;
     } catch (e) { return null; }
   };
   // Explains why a formula can't be read, in a few words, or returns "" when it reads fine.
-  ST.formulaProblem = function (text, vars) {
+  ST.formulaProblem = function (text, vars, opts) {
     var raw = String(text || "").trim();
-    if (!raw || ST.evaluate(raw, vars, null) !== null) return "";
+    if (!raw || ST.evaluate(raw, vars, null, opts) !== null) return "";
     var t = raw.toLowerCase().replace(/\s+/g, "");
     var last = t.charAt(t.length - 1);
     if ("+-*/(".indexOf(last) >= 0) return "ends with " + last;
@@ -476,6 +487,20 @@
     return { g: g.spacing, col: g.widths[0], row: g.cellH, gap: g.gapH, vgap: g.gapV,
              w: shapeW === undefined ? null : shapeW, h: shapeH === undefined ? null : shapeH };
   };
+  // Length boxes (Size, Position, Copies): plain numbers are inches, or steps of g when the
+  // "Plain numbers are steps of g" setting is on. Typed units always win.
+  ST.addDefaults({ unitG: false });
+  var LENGTH_NAMES = { g: 1, col: 1, row: 1, gap: 1, vgap: 1, w: 1, h: 1 };
+  ST.lengthOpts = function () {
+    var g = ST.state && ST.state.unitG && ST.grid && ST.grid.spacing;
+    return g > 0 ? { plain: g, lengths: LENGTH_NAMES } : null;
+  };
+  ST.evalLength = function (text, vars, ownName) { return ST.evaluate(text, vars, ownName, ST.lengthOpts()); };
+  ST.lengthProblem = function (text, vars) { return ST.formulaProblem(text, vars, ST.lengthOpts()); };
+  ST.inText = function (inches) { return ST.nice(inches) + " in"; };
+  // A length for a readout, in the unit plain numbers use, and the other form for its tooltip
+  ST.lenText = function (inches) { return ST.lengthOpts() ? ST.gText(inches) : ST.inText(inches); };
+  ST.lenAlt = function (inches) { return ST.lengthOpts() ? ST.inText(inches) : ST.gText(inches); };
 
   // Call after any value changes: recalculates, saves and lets every tool update.
   ST.changed = function () {

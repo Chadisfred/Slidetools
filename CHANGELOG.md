@@ -2,6 +2,17 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.9.0] 2026-12-10
+
+### Added
+
+1. Plain numbers are steps of g, in the settings menu. With it on, a plain number in Size, Position and Copies means steps of g instead of inches, so `1.5` is `1.5g`. A number added to a size is in g too (`w+1` is the width plus one step, `+1` grows by one step), numbers that multiply or divide stay plain (`w*2` doubles), and typed units such as `1in`, `12pt` and `2cm` always win.
+2. With the setting on, the Size and Position readouts and the ruler under the title show g first, with inches in their tooltips.
+
+### Changed
+
+1. Formulas know which values are lengths, so units, names and plain numbers combine correctly. Without the setting every formula gives the same result as before.
+
 ## [4.8.1] 2026-12-10
 
 ### Fixed
