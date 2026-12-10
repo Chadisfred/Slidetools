@@ -202,7 +202,7 @@ Puts pictures into shapes like a picture placeholder, and moves or resets their 
 | Level | Shows |
 | --- | --- |
 | Basic | Paste into shape, Crop position, Reset crop |
-| More | Crop pictures to fit (used by Size) |
+| More | Crop pictures to fit (used by Size), Resolution |
 
 Tips:
 
@@ -210,7 +210,7 @@ Tips:
 2. The whole picture is kept, so PowerPoint's Crop button can pan or zoom it afterwards. Pasting onto a picture swaps its image and keeps its frame.
 3. Crop position sets which part of the picture stays in view. With pictures selected, clicking a point moves their crop there. Reset crop shows the whole picture again.
 4. The slide is swapped for an identical copy, in memory, to place or crop pictures, so slide comments may not carry over and Undo takes more than one step. Text in a shape is removed when a picture is placed in it.
-5. Pictures are placed at full resolution and in their own format. A very large photo can make PowerPoint's Crop slow. Select it and use Picture Format, Compress Pictures to speed it up. Swapping a picture removes the old image from the slide, so it doesn't add to the file size.
+5. Pictures are placed in their own format. One with far more pixels than its frame can show is made smaller to the Resolution setting (220 ppi, 330 ppi, or Full to keep it as it is), since very large photos make PowerPoint slow to move, crop or recolour. The whole picture is kept, so the crop can still change. For pictures placed before, use Picture Format, Compress Pictures. Swapping a picture removes the old image from the slide, so it doesn't add to the file size.
 
 ### Animation
 
@@ -258,7 +258,7 @@ Tips:
 5. In a Stat card, a value starting with + gets ▲, one starting with - gets ▼, and 0 gets ▶.
 6. Elements use as few boxes as possible, with the text inside its band and real bullets. The Stat card and the Big number are PowerPoint tables: their rows grow as you type, and where two bands meet there is one shared line. The Pointer card is a group of three bands and two small pointers, and the Image fade is the picture plus one fade shape that holds the headline.
 7. Add-ins can't set bullets or theme tints directly, so the slide is swapped for an identical copy with the element, in memory.
-8. Image fade takes a picture you choose, drop or paste, or a picture selected on the slide. Fade from is a compass of the four sides and four corners, where the colour is solid. A corner fades straight across to the opposite corner, whatever the picture's shape. Angle takes any angle instead, with 0 at the top turning clockwise, so 30 is a little right of the top. Solid until and Clear by set where the fade starts and ends, and the headline sits in the solid part. Headline colour Auto picks dark text on a light colour and white on a dark one. A chosen file goes in at full resolution and in its own format, cropped to fill the box. A selected picture keeps its crop, and PowerPoint's Crop still works on it inside the group.
+8. Image fade takes a picture you choose, drop or paste, or a picture selected on the slide. Fade from is a compass of the four sides and four corners, where the colour is solid. A corner fades straight across to the opposite corner, whatever the picture's shape. Angle takes any angle instead, with 0 at the top turning clockwise, so 30 is a little right of the top. Solid until and Clear by set where the fade starts and ends, and the headline sits in the solid part. Headline colour Auto picks dark text on a light colour and white on a dark one. A chosen file goes in at full resolution and in its own format, cropped to fill the box. A selected picture keeps its crop, and PowerPoint's Crop still works on it inside the group. A very large picture is made smaller to suit the element, following the Resolution setting in Images.
 9. Stat tiles take one tile per line as `number | label`, and a Number stack one entry per line as `label | number | unit`. Info grid items are separated by an empty line: the first line is the bold heading, and a line such as `Since: 2020` gets a bold label. Progress ring takes a Value and an optional Goal as percentages.
 
 ### Typography

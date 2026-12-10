@@ -2,6 +2,17 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.11.0] 2026-12-10
+
+### Added
+
+1. Images: a Resolution setting (220 ppi, 330 ppi or Full, 330 by default). A picture with far more pixels than its frame can show is made smaller when it is placed, like PowerPoint's own Insert. Very large photos, such as 90 megapixel camera files, made PowerPoint slow to move, crop or recolour. The whole picture is kept, so the crop can still be changed. Image fade in Elements follows the same setting.
+
+### Changed
+
+1. Pictures placed by the add-in are marked so PowerPoint may compress them on save, as it marks pictures it inserts itself.
+2. A shape turned into a picture no longer carries a style entry whose outline is hidden and that has no effect.
+
 ## [4.10.1] 2026-12-10
 
 ### Fixed

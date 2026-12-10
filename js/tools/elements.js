@@ -305,7 +305,7 @@
   function picXml(id, b, pic) {
     var c = pic.crop || {}, r = function (k) { var v = Math.round((c[k] || 0) * 100000); return v ? " " + k + '="' + v + '"' : ""; };
     return '<p:pic xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:nvPicPr><p:cNvPr id="' + id + '" name="Picture"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>' +
-      '<p:blipFill><a:blip r:embed="' + pic.rId + '"/><a:srcRect' + r("l") + r("t") + r("r") + r("b") + '/><a:stretch><a:fillRect/></a:stretch></p:blipFill>' +
+      '<p:blipFill><a:blip r:embed="' + pic.rId + '"><a:extLst><a:ext uri="{28A0092B-C50C-407E-A947-70E740481C1C}"><a14:useLocalDpi xmlns:a14="http://schemas.microsoft.com/office/drawing/2010/main" val="0"/></a:ext></a:extLst></a:blip><a:srcRect' + r("l") + r("t") + r("r") + r("b") + '/><a:stretch><a:fillRect/></a:stretch></p:blipFill>' +
       '<p:spPr><a:xfrm><a:off x="' + e(b.x) + '" y="' + e(b.y) + '"/><a:ext cx="' + e(b.w) + '" cy="' + e(b.h) + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>';
   }
   function fadeImage(S, b, slot, ids) {
@@ -414,7 +414,15 @@
     });
     function go(context, items) {
       if (t.fromSelection && !items.length) { ST.toast("Select a shape to replace, or choose Type a size and give a width.", true); return; }
+      var pre = t.fromSelection ? { w: items[0].width / PT, h: items[0].height / PT } : t.box ? { w: t.box.w / PT, h: (t.box.h || 0) / PT } : null;
+      var full = S._img, useImg = full;
       return ST.confirmSwap("place an element").then(function (ok) {
+        if (!ok) return null;
+        // A huge picture is made smaller to suit the frame, as the Images tool does. The chosen
+        // picture is kept as it is, so placing again works out the size afresh.
+        var fit = S.elKind === "fade" && full && pre ? ST._images.capped(full, [{ w: pre.w, h: pre.h || pre.w * full.h / full.w }]) : Promise.resolve(full);
+        return fit.then(function (im) { useImg = im; return true; });
+      }).then(function (ok) {
         if (!ok) return null;
         return R.edit(context, function (doc, extra) {
           var tree = doc.getElementsByTagNameNS(NS_P, "spTree")[0], box = t.box, old = null;
@@ -427,9 +435,9 @@
           var S2 = S;
           if (S.elKind === "fade") {
             S2 = Object.assign({}, S, { _dark: titleDark(S) });
-            if (S._img) {
-              var rId = extra.addImage(S._img.bytes, S._img.ext), h = box.h || box.w * S._img.h / S._img.w;
-              S2._pic = { rId: rId, iw: S._img.w, ih: S._img.h, crop: ST._images.coverCrop(S._img.w, S._img.h, box.w, h, { x: 0.5, y: 0.5 }) };
+            if (useImg) {
+              var rId = extra.addImage(useImg.bytes, useImg.ext), h = box.h || box.w * useImg.h / useImg.w;
+              S2._pic = { rId: rId, iw: useImg.w, ih: useImg.h, crop: ST._images.coverCrop(useImg.w, useImg.h, box.w, h, { x: 0.5, y: 0.5 }) };
               box = { x: box.x, y: box.y, w: box.w, h: h };
             } else if (old && old.localName === "pic") {
               S2._pic = { xml: new XMLSerializer().serializeToString(old) };
@@ -455,7 +463,7 @@
         if (missing) { ST.toast(R.missText(), true); return; }
         if (noPicture) { ST.toast("Choose a picture, or select one on the slide.", true); return; }
         if (!res || !res.count) { ST.toast("Couldn't place the element.", true); return; }
-        ST.toast(S.elKind === "fade" ? (S._img ? "Placed an image fade. Use PowerPoint's Crop to adjust the picture." : "Added a fade and headline over the picture. Use PowerPoint's Crop to adjust it.")
+        ST.toast(S.elKind === "fade" ? (S._img ? "Placed an image fade. Use PowerPoint's Crop to adjust the picture." + ST._images.shrunkText(useImg) : "Added a fade and headline over the picture. Use PowerPoint's Crop to adjust it.")
           : (replaced ? "Replaced the shape with the " : "Placed the ") + kindName.toLowerCase() + ". Edit its text on the slide.");
         ST.refreshSelection();
       }, function (err) { ST.toast("Couldn't change the slide. " + (ST.errorText ? ST.errorText(err) : ""), true); });

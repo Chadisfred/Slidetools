@@ -15,7 +15,7 @@
   var KEEP = { png: 1, jpeg: 1, gif: 1, bmp: 1 };
   var FILLS = ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"];
 
-  var defaults = { imgPos: 4 };
+  var defaults = { imgPos: 4, imgPpi: "330" };
   ST.addDefaults(defaults);
 
   function factors(i) { return { x: (i % 3) / 2, y: Math.floor(i / 3) / 2 }; }
@@ -41,7 +41,27 @@
     return { left: box.left - c.l * W, top: box.top - c.t * H, width: W, height: H };
   }
 
+  // How much to shrink an iw x ih picture so it has at most ppi pixels per inch in the largest
+  // frame it fills (boxes in inches). 1 keeps it: no limit, or no more than a quarter over.
+  var SLACK = 1.25;
+  function capFactor(iw, ih, boxes, ppi) {
+    if (!(ppi > 0) || !(iw > 0) || !(ih > 0)) return 1;
+    var need = 0;
+    boxes.forEach(function (b) { if (b.w > 0 && b.h > 0) need = Math.max(need, ppi * Math.max(b.w / iw, b.h / ih)); });
+    return need > 0 && need * SLACK < 1 ? need : 1;
+  }
+
   // ---------- Slide XML ----------
+  // Lets PowerPoint compress the picture on save, as it marks pictures it inserts itself
+  var DPI_EXT = "{28A0092B-C50C-407E-A947-70E740481C1C}", NS_A14 = "http://schemas.microsoft.com/office/drawing/2010/main";
+  function allowCompress(doc, blip) {
+    var list = kid(blip, NS_A, "extLst");
+    if (list && kids(list, NS_A, "ext").some(function (e) { return e.getAttribute("uri") === DPI_EXT; })) return;
+    if (!list) { list = make(doc, NS_A, "extLst"); blip.appendChild(list); }
+    var ext = make(doc, NS_A, "ext"); ext.setAttribute("uri", DPI_EXT);
+    var d = doc.createElementNS(NS_A14, "a14:useLocalDpi"); d.setAttribute("val", "0");
+    ext.appendChild(d); list.appendChild(ext);
+  }
   function writeCrop(doc, pic, c) {
     var bf = kid(pic, NS_P, "blipFill"), r = kid(bf, NS_A, "srcRect");
     if (!r) { r = make(doc, NS_A, "srcRect"); var blip = kid(bf, NS_A, "blip"); bf.insertBefore(r, blip ? blip.nextSibling : bf.firstChild); }
@@ -65,7 +85,7 @@
     if (keepPh) nvPr.appendChild(ph.cloneNode(true));
     nv.appendChild(c); nv.appendChild(cp); nv.appendChild(nvPr);
     var bf = make(doc, NS_P, "blipFill"), blip = make(doc, NS_A, "blip");
-    blip.setAttributeNS(NS_R, "r:embed", rId); bf.appendChild(blip);
+    blip.setAttributeNS(NS_R, "r:embed", rId); allowCompress(doc, blip); bf.appendChild(blip);
     var spPr = (kid(sp, NS_P, "spPr") || make(doc, NS_P, "spPr")).cloneNode(true);
     kids(spPr, NS_A).forEach(function (n) { if (FILLS.indexOf(n.localName) >= 0) spPr.removeChild(n); });
     // A placeholder without its own frame or outline shape keeps inheriting them from the layout
@@ -76,7 +96,9 @@
     }
     pic.appendChild(nv); pic.appendChild(bf); pic.appendChild(spPr);
     // Keep the theme outline the shape had, but not its theme fill behind the picture
-    var style = kid(sp, NS_P, "style");
+    // A style whose outline is hidden and that has no effect adds nothing to a picture
+    var style = kid(sp, NS_P, "style"), ln = kid(spPr, NS_A, "ln"), er = style && kid(style, NS_A, "effectRef");
+    if (style && ln && kid(ln, NS_A, "noFill") && (!er || er.getAttribute("idx") === "0")) style = null;
     if (style) { style = style.cloneNode(true); var fr = kid(style, NS_A, "fillRef"); if (fr) fr.setAttribute("idx", "0"); pic.appendChild(style); }
     if (!keepPh && !R.readBox(pic)) R.writeBox(pic, apiBox);
     writeCrop(doc, pic, crop);
@@ -93,12 +115,34 @@
       img.src = url;
     }).then(function (img) {
       var size = { w: img.naturalWidth, h: img.naturalHeight };
-      if (KEEP[ext]) return file.arrayBuffer().then(function (buf) { return { bytes: new Uint8Array(buf), ext: ext, w: size.w, h: size.h }; });
+      URL.revokeObjectURL(img.src);
+      if (KEEP[ext]) return file.arrayBuffer().then(function (buf) { return { bytes: new Uint8Array(buf), ext: ext, w: size.w, h: size.h, file: file }; });
       // PowerPoint may not read other formats, such as WebP, so they become PNG
       var c = document.createElement("canvas"); c.width = size.w; c.height = size.h; c.getContext("2d").drawImage(img, 0, 0);
       return new Promise(function (res) { c.toBlob(res, "image/png"); }).then(function (b) { return b.arrayBuffer(); })
-        .then(function (buf) { return { bytes: new Uint8Array(buf), ext: "png", w: size.w, h: size.h }; });
+        .then(function (buf) { return { bytes: new Uint8Array(buf), ext: "png", w: size.w, h: size.h, file: file }; });
     });
+  }
+  // Resolves to the picture, or a smaller copy when it has far more pixels than the frames it
+  // fills (boxes in inches) can show at the Resolution setting. Huge photos make PowerPoint slow
+  // to move or recolour them. The whole picture is kept, so the crop can still be changed.
+  // GIFs are kept, since a smaller copy would lose any animation.
+  function capped(im, boxes) {
+    var ppi = ST.state.imgPpi === "full" ? 0 : (+ST.state.imgPpi || 330);
+    var k = capFactor(im.w, im.h, boxes, ppi);
+    if (k >= 1 || im.ext === "gif" || !im.file || typeof createImageBitmap !== "function") return Promise.resolve(im);
+    var w = Math.max(1, Math.round(im.w * k)), h = Math.max(1, Math.round(im.h * k)), jpeg = im.ext === "jpeg";
+    return createImageBitmap(im.file, { resizeWidth: w, resizeHeight: h, resizeQuality: "high" }).then(function (bmp) {
+      var c = document.createElement("canvas"); c.width = w; c.height = h;
+      c.getContext("2d").drawImage(bmp, 0, 0, w, h);
+      if (bmp.close) bmp.close();
+      return new Promise(function (res) { c.toBlob(res, jpeg ? "image/jpeg" : "image/png", jpeg ? 0.92 : undefined); });
+    }).then(function (b) { return b.arrayBuffer(); }).then(function (buf) {
+      return { bytes: new Uint8Array(buf), ext: jpeg ? "jpeg" : "png", w: w, h: h, file: im.file, shrunk: { w: im.w, h: im.h, ppi: ppi } };
+    }).catch(function () { return im; });
+  }
+  function shrunkText(im) {
+    return im && im.shrunk ? " The picture was " + im.shrunk.w + " x " + im.shrunk.h + " pixels, so it was made smaller (" + im.w + " x " + im.h + ") to suit " + im.shrunk.ppi + " ppi." : "";
   }
 
   function ready() {
@@ -129,6 +173,10 @@
         if (!list.length) { ST.toast("Select a shape or picture to place the picture in. Groups, tables and lines can't hold one.", true); return; }
         return ST.confirmSwap("place the picture").then(function (ok) {
           if (!ok) return { cancelled: true };
+          return capped(image, list.map(function (s) { return { w: s.width / ST.PT, h: s.height / ST.PT }; }));
+        }).then(function (im) {
+          if (im.cancelled) return im;
+          image = im;
           var out = { placed: 0, text: 0, names: [] };
           return R.edit(context, function (doc, extra) {
             var boxes = list.map(function (s) { return { left: s.left, top: s.top, width: s.width, height: s.height, name: s.name, id: s.id }; });
@@ -140,6 +188,7 @@
               if (el.localName === "pic") {
                 var blip = kid(kid(el, NS_P, "blipFill"), NS_A, "blip");
                 blip.setAttributeNS(NS_R, "r:embed", rId);
+                allowCompress(doc, blip);
                 writeCrop(doc, el, crop);
               } else {
                 var tb = kid(el, NS_P, "txBody");
@@ -156,7 +205,7 @@
         }).then(function (r) {
           if (r.cancelled) { ST.toast("The picture wasn't placed."); return; }
           if (!r.placed) { ST.toast(R.missText(), true); return; }
-          ST.toast("Placed the picture in " + ST.plural(r.placed, "shape") + ". Use PowerPoint's Crop button to pan or zoom it." + (r.text ? " Text in the shape was removed, since pictures can't hold text." : ""));
+          ST.toast("Placed the picture in " + ST.plural(r.placed, "shape") + ". Use PowerPoint's Crop button to pan or zoom it." + (r.text ? " Text in the shape was removed, since pictures can't hold text." : "") + shrunkText(image));
           ST.refreshSelection();
         }, function (e) { ST.toast(failText(e), true); });
       });
@@ -216,6 +265,7 @@
     '<input type="file" id="imgFile" accept="image/*" hidden>' +
     '<div class="anchor-row"><span class="anchor-text"><span class="label-row">Crop position' + ST.info("Where new pictures are cropped from. With pictures selected, clicking a point also moves their crop there, keeping how much is cropped.", "About crop position") + '</span><b id="imgPosName"></b></span><div class="anchor" id="imgPos"></div></div>' +
     '<button class="btn" id="imgReset" title="Remove the crop so the whole picture shows">Reset crop</button>' +
+    '<div class="field" data-min="2"><span class="label-row">Resolution' + ST.info("New pictures with far more pixels than their frame can show are made smaller to this many pixels per inch, the way PowerPoint's own Insert does. Very large photos make PowerPoint slow to move or recolour. The whole picture is kept, so you can still change the crop. <b>Full</b> keeps every picture as it is.", "About resolution") + '</span><div class="seg seg3" id="imgPpi"></div></div>' +
     '<div class="toggle" data-min="2"><span class="label-row">Crop pictures to fit' + ST.info("When Size changes a picture\'s frame shape, the picture is cropped to fill it instead of being stretched. The slide is swapped for an identical copy with the new crop. Turn this off to keep pictures in proportion instead.", "About cropping pictures") + '</span><label class="switch"><input type="checkbox" id="cropPictures"><span></span></label></div>';
 
   function renderPos() {
@@ -252,8 +302,10 @@
     var crop = $("cropPictures");
     crop.checked = ST.state.cropPictures !== false;
     crop.addEventListener("change", function () { ST.state.cropPictures = crop.checked; ST.save(); });
+    ST.ui.seg($("imgPpi"), [["220", "220 ppi"], ["330", "330 ppi"], ["full", "Full"]], function (v) { ST.state.imgPpi = v; ST.save(); ST.ui.mark($("imgPpi"), v); });
+    ST.ui.mark($("imgPpi"), ST.state.imgPpi || "330");
     renderPos();
-    ST.on("reset", function () { crop.checked = ST.state.cropPictures !== false; renderPos(); });
+    ST.on("reset", function () { crop.checked = ST.state.cropPictures !== false; ST.ui.mark($("imgPpi"), ST.state.imgPpi || "330"); renderPos(); });
   }
 
   ST.registerTool({
@@ -267,5 +319,5 @@
     build: build
   });
 
-  ST._images = { imageOf: imageOf, coverCrop: coverCrop, movedCrop: movedCrop, uncroppedBox: uncroppedBox, place: place, moveCrop: moveCrop, resetCrop: resetCrop, _pictureFrom: pictureFrom };
+  ST._images = { imageOf: imageOf, capped: capped, capFactor: capFactor, shrunkText: shrunkText, _allowCompress: allowCompress, coverCrop: coverCrop, movedCrop: movedCrop, uncroppedBox: uncroppedBox, place: place, moveCrop: moveCrop, resetCrop: resetCrop, _pictureFrom: pictureFrom };
 })();
