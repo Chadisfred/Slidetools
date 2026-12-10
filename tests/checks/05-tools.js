@@ -171,8 +171,18 @@ module.exports = [
       await p.evaluate(() => { ST.state.arrNudge = '1'; return ST._arrange.nudge(1, 0); }); await p.waitForTimeout(300);
       const moved = await p.evaluate(b => Math.round((__m.byId('100').left - b) * 100) / 100, before2);
       t.eq(moved, Math.round(g.spacing * 72 * 100) / 100, 'Nudge by 1 moves one g');
+      // Use selection fills the boxes with the same size the ruler shows, not inches read as g
+      await select(p, ['100']);
+      await p.evaluate(() => { var s = __m.byId('100'); s.width = ST.grid.spacing * 72 * 6; s.height = 101; ST.refreshSelection(); }); await p.waitForTimeout(350);
+      await p.click('#useSel'); await p.waitForTimeout(150);
+      const used = await p.evaluate(() => ({ w: ST.state.resW, h: ST.state.resH, wv: ST.evalLength(ST.state.resW, ST.formulaVars()), hv: ST.evalLength(ST.state.resH, ST.formulaVars()), sw: ST.selection.w, sh: ST.selection.h }));
+      t.eq(used.w, '6g', 'a width of a whole number of g reads as g');
+      t.ok(/in$/.test(used.h) && Math.abs(used.hv - used.sh) < 0.001 && Math.abs(used.wv - used.sw) < 0.001, 'Use selection reads back as the same size: ' + used.w + ' x ' + used.h);
+      await p.fill('#resW', '6'); await p.waitForTimeout(200);
       await toggle();
       t.ok(/^Width = 6 in/.test(await p.$eval('#calc', e => e.textContent)), 'back to inches');
+      await p.click('#useSel'); await p.waitForTimeout(150);
+      t.ok(!/[a-z]/.test(await p.evaluate(() => ST.state.resH)), 'plain inches again with the setting off');
     }
   },
   {

@@ -2,6 +2,14 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.10.1] 2026-12-10
+
+### Fixed
+
+1. Size: Use selection, with plain numbers as steps of g, put the size in as inches that were then read as g. It now puts in g for a whole step, such as 6g, and inches with the unit otherwise, so the boxes match the size at the top of the panel. The boxes filled after a resize work the same way.
+2. Snap: the guides found are shown as soon as the panel opens in a saved presentation, in Grid, Position and Size, instead of reading as not read yet until the first snap.
+3. Snap: template guides from the slide layout and master are saved with the presentation too, so snapping after reopening doesn't read the file or copy the slide again.
+
 ## [4.10.0] 2026-12-10
 
 ### Added
