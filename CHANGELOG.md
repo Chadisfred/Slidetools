@@ -2,6 +2,12 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.8.1] 2026-12-10
+
+### Fixed
+
+1. Elements: the Stat card header has no seam between the title and the value. The edge between the two cells is a line in the header colour.
+
 ## [4.8.0] 2026-12-10
 
 ### Changed
