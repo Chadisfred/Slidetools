@@ -82,14 +82,16 @@
     var hList = list.reduce(function (n, t) { return n + textH(t, bSz, inW - marL) + gap; }, 0) - gap + 2.4 * pad;
     var hFoot = fSz * 1.2 + 2.4 * pad;
     var hs = fit([hHead, hSub, hList, hFoot], 2, b.h).map(Math.round);
+    // The line between the title and the value matches the header fill: it can't be seen, and it
+    // closes the hairline some renderers draw between two filled cells with no line
     var rule = Math.max(1, Math.round(k * 4) / 4 + 0.25), L = { w: rule, c: c.dark };
     var inset = { l: pad, t: pad, r: pad, b: pad };
     var valParas = [para([{ t: S.elStValue, b: true, sz: tSz, c: c.white, mj: true }], { align: "r" })];
     if (arrow) valParas.push(para([{ t: arrow, sz: tSz * 0.8, c: c.white }], { align: "r" }));
     var rows = [
       { h: hs[0], cells: [
-        { paras: [para([{ t: S.elStTitle, b: true, sz: tSz, c: c.white, mj: true }])], fill: c.dark, inset: inset, lines: { l: L, t: L } },
-        { paras: valParas, fill: c.dark, inset: { l: 0, t: pad, r: pad, b: pad }, lines: { r: L, t: L } }] },
+        { paras: [para([{ t: S.elStTitle, b: true, sz: tSz, c: c.white, mj: true }])], fill: c.dark, inset: inset, lines: { l: L, t: L, r: L } },
+        { paras: valParas, fill: c.dark, inset: { l: 0, t: pad, r: pad, b: pad }, lines: { l: L, r: L, t: L } }] },
       { h: hs[1], cells: [{ span: 2, paras: [para([{ t: S.elStSub, i: true, sz: sSz, c: c.text }])], fill: c.tint, inset: inset, anchor: "ctr", lines: { l: L, r: L, b: L } }] },
       { h: hs[2], cells: [{ span: 2, paras: list.map(function (t, i) { return para([{ t: t, sz: bSz, c: c.text }], { bullet: { ch: "▪", c: c.dark }, marL: marL, spcBef: i ? gap : 0 }); }),
         fill: c.mist, inset: { l: pad, t: pad * 1.2, r: pad, b: pad * 1.2 }, lines: { l: L, r: L, t: L, b: L } }] },

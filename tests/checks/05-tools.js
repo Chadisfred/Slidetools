@@ -42,9 +42,9 @@ module.exports = [
           root: s.localName, name: stat.name, sp: (stat.xml.match(/<p:sp>/g) || []).length, cols: all(s, 'gridCol').length, rows: rows.length,
           spans: rows.map(tr => all(tr, 'tc').map(tc => tc.getAttribute('gridSpan') || (tc.getAttribute('hMerge') ? 'm' : '1')).join()),
           bullets: all(rows[2], 'buChar').length, style: all(s, 'tableStyleId').length,
-          // the outline and the two rules, in the dark shade, and no line between the title and the value
+          // the outline and the two rules, in the dark shade, and a header coloured line between the title and the value
           lines: rows.map(tr => { var tc = all(tr, 'tc')[0]; return ['lnL', 'lnT', 'lnR', 'lnB'].map(n => all(tc, n)[0].getAttribute('w') === '0' ? '-' : n.slice(2)).join(''); }),
-          inner: all(all(rows[0], 'tc')[0], 'lnR')[0].getAttribute('w')
+          inner: all(all(rows[0], 'tc')[0], 'lnR')[0].getAttribute('w') !== '0' && all(all(rows[0], 'tc')[1], 'lnL')[0].getAttribute('w') !== '0'
         };
         var big = parse(E.elementXml('bignum', Object.assign({}, ST.state), box, 'accent1', 10).xml), cell = all(big, 'tc')[0];
         out.big = { root: big.localName, cells: all(big, 'tc').length, lines: ['lnL', 'lnT', 'lnR', 'lnB'].map(n => all(cell, n)[0].getAttribute('w') !== '0') };
@@ -60,7 +60,7 @@ module.exports = [
         return out;
       });
       t.eq(r.stat, { root: 'graphicFrame', name: 'Element Stat card 10', sp: 0, cols: 2, rows: 4, spans: ['1,1', '2,m', '2,m', '2,m'], bullets: 2, style: 0,
-        lines: ['LT--', 'L-RB', 'LTRB', 'LTRB'], inner: '0' }, 'stat card is one table');
+        lines: ['LTR-', 'L-RB', 'LTRB', 'LTRB'], inner: true }, 'stat card is one table');
       t.eq(r.big, { root: 'graphicFrame', cells: 1, lines: [true, false, false, false] }, 'big number is one cell with a left line');
       t.eq(r.pointer, { count: 5, touching: true }, 'pointer card: 3 touching bands and 2 pointers');
       t.eq(r.fade, ['pic,sp true', 'pic,sp true', 'pic,sp true'], 'image fade: picture and one fade holding the headline');
