@@ -2,6 +2,16 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.8.0] 2026-12-10
+
+### Changed
+
+1. Elements: the Stat card is now one PowerPoint table. The title and value share the header row, and the summary, bullets and footer are rows below it. The outline and the rules between bands are cell lines, so where two bands meet there is one line, and each row grows as you type. It used to be seven shapes, with the value and the lines laid over the bands.
+2. Elements: the Big number is now one table cell, with a thick left line in the colour as the bar, instead of a bar shape beside a text box.
+3. Elements: the Image fade holds its headline inside the fade shape, kept in the solid part by the text margins, so it is the picture and one shape instead of three.
+4. Elements: Pointer card bands start and end on whole points, so they meet with no gap.
+5. A shared table builder writes tables in the slide rebuild, with theme colours, per cell lines, merged cells and real bullets.
+
 ## [4.7.0] 2026-12-09
 
 ### Added

@@ -484,6 +484,35 @@
       '<p:grpSpPr><a:xfrm><a:off x="' + emu(b.x) + '" y="' + emu(b.y) + '"/><a:ext cx="' + emu(b.w) + '" cy="' + emu(b.h) + '"/><a:chOff x="' + emu(b.x) + '" y="' + emu(b.y) + '"/><a:chExt cx="' + emu(b.w) + '" cy="' + emu(b.h) + '"/></a:xfrm></p:grpSpPr>' + kids.join("") + "</p:grpSp>";
   }
 
+  // A table as one graphic frame, with no table style, so only the cells' own fills and lines show.
+  // cols: widths in points. rows: [{ h (minimum, points), cells: [{ paras, fill (colour XML), anchor,
+  // inset { l, t, r, b }, span, lines { l, t, r, b: { w (points), c (colour XML) } } }] }].
+  // A cell with span n is followed by n - 1 merged cells. PowerPoint grows a row to fit its text.
+  function cellLine(tag, spec) {
+    return spec && spec.w ? "<a:" + tag + ' w="' + emu(spec.w) + '" cmpd="sng"><a:solidFill>' + spec.c + "</a:solidFill></a:" + tag + ">" : "<a:" + tag + ' w="0"><a:noFill/></a:' + tag + ">";
+  }
+  function cellXml(c, merged) {
+    var inset = c.inset || { l: 0, t: 0, r: 0, b: 0 }, ln = c.lines || {};
+    var tx = "<a:txBody><a:bodyPr/><a:lstStyle/>" + (merged || !c.paras || !c.paras.length ? "<a:p><a:endParaRPr lang=\"en-US\" dirty=\"0\"/></a:p>" : c.paras.join("")) + "</a:txBody>";
+    var pr = '<a:tcPr marL="' + emu(inset.l) + '" marR="' + emu(inset.r) + '" marT="' + emu(inset.t) + '" marB="' + emu(inset.b) + '" anchor="' + (c.anchor || "t") + '">' +
+      cellLine("lnL", ln.l) + cellLine("lnR", ln.r) + cellLine("lnT", ln.t) + cellLine("lnB", ln.b) + solidXml(c.fill) + "</a:tcPr>";
+    return "<a:tc" + (merged ? ' hMerge="1"' : c.span > 1 ? ' gridSpan="' + c.span + '"' : "") + ">" + tx + pr + "</a:tc>";
+  }
+  function table(id, name, b, cols, rows) { // b: { x, y }, the size comes from cols and rows
+    var grid = cols.map(function (w) { return '<a:gridCol w="' + emu(w) + '"/>'; }).join("");
+    var body = rows.map(function (r) {
+      return '<a:tr h="' + emu(r.h) + '">' + r.cells.map(function (c) {
+        var out = cellXml(c, false);
+        for (var i = 1; i < (c.span || 1); i++) out += cellXml(c, true);
+        return out;
+      }).join("") + "</a:tr>";
+    }).join("");
+    var h = rows.reduce(function (n, r) { return n + r.h; }, 0), w = cols.reduce(function (n, c) { return n + c; }, 0);
+    return '<p:graphicFrame xmlns:p="' + NS_P + '" xmlns:a="' + NS_A + '"><p:nvGraphicFramePr><p:cNvPr id="' + id + '" name="' + safe(name) + '"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>' +
+      '<p:xfrm><a:off x="' + emu(b.x) + '" y="' + emu(b.y) + '"/><a:ext cx="' + emu(w) + '" cy="' + emu(h) + '"/></p:xfrm>' +
+      '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="0" bandRow="0"/><a:tblGrid>' + grid + "</a:tblGrid>" + body + "</a:tbl></a:graphicData></a:graphic></p:graphicFrame>";
+  }
+
   // Text size estimates. PowerPoint does the real wrapping; these keep layouts close to it.
   function linesFor(text, sz, width) {
     var perLine = Math.max(4, Math.floor(width / (sz * 0.5)));
@@ -504,7 +533,7 @@
     return { l: v("l"), t: v("t"), r: v("r"), b: v("b") };
   }
 
-  ST.rebuild = { NS_P: NS_P, read: read, maxId: maxId, readCrop: readCrop, resolvePath: resolvePath, relsPath: relsPath, colourXml: colourXml, specXml: specXml, solidXml: solidXml, lineXml: lineXml, shapes: { para: para, txBody: txBody, sp: sp, group: group, textH: textH, textW: textW }, relations: relations, NS_R_DOC: NS_R_DOC, NS_A: NS_A, EMU: EMU, crc32: crc32, writeZip: writeZip, bytesToB64: bytesToB64,
+  ST.rebuild = { NS_P: NS_P, read: read, maxId: maxId, readCrop: readCrop, resolvePath: resolvePath, relsPath: relsPath, colourXml: colourXml, specXml: specXml, solidXml: solidXml, lineXml: lineXml, shapes: { para: para, txBody: txBody, sp: sp, group: group, table: table, textH: textH, textW: textW }, relations: relations, NS_R_DOC: NS_R_DOC, NS_A: NS_A, EMU: EMU, crc32: crc32, writeZip: writeZip, bytesToB64: bytesToB64,
                  kids: kids, kid: kid, make: make, cNvPr: cNvPr, xfrmOf: xfrmOf, readBox: readBox, writeBox: writeBox,
                  matchShapes: matchShapes, missText: missText, supported: supported, edit: edit, _mediaHelper: mediaHelper,
                  isBusy: function () { return busy; }, lastSwap: function () { return lastSwap; } };
