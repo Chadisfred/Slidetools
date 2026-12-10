@@ -175,8 +175,8 @@
     if (!ST.needOffice()) return;
     if (!ST.selection.count) { ST.toast("Select a shape first.", true); return; }
     var sw = ST.selection.w, sh = ST.selection.h;
-    if (ST.selection.line) { ST.state.resW = ST.nice(Math.sqrt(sw * sw + sh * sh)); ST.state.resH = ""; } // a line: its length
-    else { ST.state.resW = ST.nice(sw); ST.state.resH = ST.nice(sh); }
+    if (ST.selection.line) { ST.state.resW = ST.lenValue(Math.sqrt(sw * sw + sh * sh)); ST.state.resH = ""; } // a line: its length
+    else { ST.state.resW = ST.lenValue(sw); ST.state.resH = ST.lenValue(sh); }
     $("resW").value = ST.state.resW; $("resH").value = ST.state.resH;
     ST.changed();
   }
@@ -227,8 +227,8 @@
           return finishPictures(context, pics).catch(function (e) { return { resized: 0, cropped: 0, kept: 0, missed: [], note: " " + failText(e), failed: true }; });
         }).then(function (r) {
           remember(doW ? wText : "", doH ? hText : "");
-          if (doW && firstW !== null) { ST.state.resW = ST.nice(firstW); $("resW").value = ST.state.resW; }
-          if (doH && firstH !== null) { ST.state.resH = ST.nice(firstH); $("resH").value = ST.state.resH; }
+          if (doW && firstW !== null) { ST.state.resW = ST.lenValue(firstW); $("resW").value = ST.state.resW; }
+          if (doH && firstH !== null) { ST.state.resH = ST.lenValue(firstH); $("resH").value = ST.state.resH; }
           ST.changed();
           var plain = updates.length + r.resized;
           var msg = (plain ? "Resized " + ST.plural(plain, "shape") + (lines ? " (" + ST.plural(lines, "line") + " by length)" : "") + "." : "") + pictureMessage(r);

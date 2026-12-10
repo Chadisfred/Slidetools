@@ -14,7 +14,7 @@
     '<div class="seg seg3" id="arrSnapMode" data-snap="mode"></div>' +
     '<div class="toggle arr-cells" data-min="2">Resize to the cells it covers<label class="switch"><input type="checkbox" id="arrSnapResize" data-snap="arrSnapResize"><span></span></label></div>' +
     '<div class="toggle arr-edges" data-min="2">Snap all four edges<label class="switch"><input type="checkbox" id="arrSnapEdges" data-snap="arrSnapEdges"><span></span></label></div>' +
-    '<div class="arr-guides" data-min="2"><div class="group-label label-row">Guides from' + ST.info("<b>Presentation</b> the guides you drag on any slide with View, Guides. They're read from the file once and saved with the presentation.<br><b>Template</b> the guides in this slide's layout and master.<br><b>Both</b> all of them.", "About guides from") + '</div>' +
+    '<div class="arr-guides" data-min="2"><div class="group-label label-row">Guides from' + ST.info("<b>Presentation</b> the guides you drag on any slide with View, Guides. They're read from the file once.<br><b>Template</b> the guides in this slide's layout and master.<br><b>Both</b> all of them.<br>Guides found are saved with the presentation, so they show again when you reopen the panel.", "About guides from") + '</div>' +
       '<div class="seg seg3" id="arrGuideFrom" data-snap="from"></div>' +
       '<div class="help" id="arrGuideInfo" data-snap="info"></div>' +
       '<div class="btn-row"><button class="btn small" id="arrGuideRead" data-snap="read" title="Read the guides from the file again, after moving or adding guides">Read again</button>' +
@@ -40,11 +40,13 @@
   // Presentation guides are only in the whole file, which PowerPoint hands over in slices.
   // Only the slices that hold the parts needed are fetched, and the presentation guides
   // found are saved in the presentation, so reopening the panel doesn't read the file again.
-  // Template guides come from the same read or from a copy of the slide, kept per layout.
+  // Template guides come from the same read or from a copy of the slide, kept per layout and
+  // saved with them. The saved guides are read when the panel opens, with the other saved lists.
   var TAG = "SLIDETOOLS_GUIDES", SLICE = 1048576;
   var pres = null;     // { v, h, at, saved } presentation guides, or { none: true } when the file couldn't be read
   var templates = {};  // layout key: { v, h, sources }
-  var guides = null;   // what snapping uses: { v, h, sources, from, pres, tpl }
+  var guides = null;   // what snapping uses: { v, h, sources, from, pres, tpl, partial }
+  var savedRead = null; // the promise of reading the saved guides, once per panel
   function canReadWholeFile() {
     try { return !!(Office.context.document && Office.context.document.getFileAsync && Office.FileType && Office.FileType.Compressed); }
     catch (e) { return false; }
@@ -259,16 +261,33 @@
     });
   }
 
-  // ---------- Saved presentation guides ----------
+  // ---------- Saved guides ----------
+  // One tag holds { v, h, at } for the presentation guides and tpl: { layout key: { v, h, sources } }
+  // for the template guides. Older saves hold only the presentation guides.
+  function okList(g) { return g && Array.isArray(g.v) && Array.isArray(g.h); }
   function loadSaved() {
-    if (!ST.supports("1.3")) return Promise.resolve(null);
-    return ST.tagStore.get(TAG).then(function (s) {
-      return s && Array.isArray(s.v) && Array.isArray(s.h) ? { v: s.v, h: s.h, at: s.at, saved: true } : null;
-    }, function () { return null; });
+    if (savedRead) return savedRead;
+    if (!ST.supports("1.3")) return (savedRead = Promise.resolve(null));
+    savedRead = ST.tagStore.get(TAG).then(function (s) {
+      if (!s) return null;
+      if (okList(s) && !pres) pres = { v: s.v, h: s.h, at: s.at, saved: true };
+      if (s.tpl && typeof s.tpl === "object") Object.keys(s.tpl).forEach(function (k) {
+        var g = s.tpl[k];
+        if (okList(g) && !templates[k]) templates[k] = { v: g.v, h: g.h, sources: Array.isArray(g.sources) ? g.sources : ["slide layout"], saved: true };
+      });
+      return s;
+    }, function () { savedRead = null; return null; });
+    return savedRead;
   }
-  function savePres(p) {
+  function saveAll() {
     if (!ST.supports("1.3")) return;
-    ST.tagStore.save(TAG, { v: p.v, h: p.h, at: p.at }).catch(function () { /* read from the file next time */ });
+    var rec = {};
+    if (pres && !pres.none) { rec.v = pres.v; rec.h = pres.h; rec.at = pres.at; }
+    var tpl = {}, any = false;
+    Object.keys(templates).forEach(function (k) { var g = templates[k]; if (okList(g)) { tpl[k] = { v: g.v, h: g.h, sources: g.sources }; any = true; } });
+    if (any) rec.tpl = tpl;
+    if (!okList(rec) && !any) return;
+    ST.tagStore.save(TAG, rec).catch(function () { /* read from the file next time */ });
   }
   function layoutKey(context, slide) {
     var fallback = "slide:" + slide.id;
@@ -277,8 +296,9 @@
   }
 
   // Resolves to the guides for the selected slide, from the kinds chosen in Guides from.
-  // force reads the file again, ignoring what was saved or read before.
-  function loadGuides(context, force) {
+  // force reads the file again, ignoring what was saved or read before. savedOnly uses only
+  // what was saved or read before, and never reads the file or copies the slide.
+  function loadGuides(context, force, savedOnly) {
     if (!guidesSupported() || !ST.zip) return Promise.resolve(null);
     var from = ST.state.arrGuideFrom || "both", wantPres = from !== "template", wantTpl = from !== "pres";
     var sel = context.presentation.getSelectedSlides(), all = context.presentation.slides;
@@ -290,23 +310,31 @@
       var index = Math.max(0, all.items.map(function (s) { return s.id; }).indexOf(slide.id));
       return (wantTpl ? layoutKey(context, slide) : Promise.resolve(null)).then(function (k) {
         key = k;
-        if (force) { pres = null; templates = {}; }
+        if (force) { pres = null; templates = {}; return null; }
+        return loadSaved();
+      }).then(function () {
         tpl = wantTpl ? templates[key] || null : null;
-        return wantPres && !pres && !force ? loadSaved() : null;
-      }).then(function (saved) {
-        if (saved) pres = saved;
-        var needPres = wantPres && !pres, needTpl = wantTpl && !tpl;
+        var needPres = wantPres && !pres, needTpl = wantTpl && !tpl, found = false;
+        if (savedOnly) {
+          var parts0 = [];
+          if (wantPres && pres && !pres.none) parts0.push({ label: "presentation guides", v: pres.v, h: pres.h });
+          if (tpl) parts0.push(tpl);
+          var g0 = collectGuides(parts0);
+          g0.from = from; g0.pres = wantPres ? pres : null; g0.tpl = tpl; g0.partial = needPres || needTpl;
+          return { done: g0 };
+        }
         // The file is read for presentation guides. Template guides alone come from a copy of
         // the slide, which is far smaller than the file of a deck with pictures or video.
         return (needPres ? readFile(index, needTpl) : Promise.resolve(null)).then(function (f) {
           if (needPres) {
-            if (f && f.pres) { pres = { v: f.pres.v, h: f.pres.h, at: Date.now() }; savePres(pres); }
+            if (f && f.pres) { pres = { v: f.pres.v, h: f.pres.h, at: Date.now() }; found = true; }
             else pres = { none: true };
           }
-          if (needTpl && f && f.tpl) tpl = templates[key] = f.tpl;
-          if (needTpl && !tpl) return guidesFromCopy(context, slide).then(function (g) { if (g) tpl = templates[key] = g; });
-        });
-      }).then(function () {
+          if (needTpl && f && f.tpl) { tpl = templates[key] = f.tpl; found = true; }
+          if (needTpl && !tpl) return guidesFromCopy(context, slide).then(function (g) { if (g) { tpl = templates[key] = g; found = true; } });
+        }).then(function () { if (found) saveAll(); });
+      }).then(function (r) {
+        if (r && r.done) { guides = r.done; renderGuideInfo(); return guides; }
         var parts = [];
         if (wantPres && pres && !pres.none) parts.push({ label: "presentation guides", v: pres.v, h: pres.h });
         if (wantTpl && tpl) parts.push(tpl);
@@ -362,12 +390,15 @@
     if (!ST.inOffice) { el.textContent = "Guides are read from your presentation once the panel is open in PowerPoint."; return; }
     if (!guidesSupported()) { el.textContent = "This PowerPoint version can't read guides."; return; }
     if (!guides) { el.textContent = "Guides haven't been read yet. They're read the first time you snap, then saved with the presentation."; return; }
+    if (guides.partial && !guides.v.length && !guides.h.length) { el.textContent = "No saved guides for this slide yet. They're read the next time you snap, then saved with the presentation."; return; }
     var text = guides.v.length || guides.h.length
       ? describe(guides.v, "vertical") + " " + describe(guides.h, "horizontal") + " Found in the " + joinWords(guides.sources) + "."
       : "No guides found in " + WHERE[guides.from || "both"] + ".";
     var p = guides.pres;
     if (p && p.none) text += " The file couldn't be read, so presentation guides weren't checked.";
     else if (p && p.at) text += " Presentation guides were read on " + when(p.at) + " and saved with the presentation. Use Read again after moving them.";
+    else if (guides.tpl && guides.tpl.saved) text += " Saved with the presentation. Use Read again after changing the layout.";
+    if (guides.partial) text += " The rest are read the next time you snap.";
     el.textContent = text;
   }
   function readGuidesNow(force) {
@@ -493,6 +524,7 @@
       if (ST.state.arrGuideFrom === v) return;
       ST.state.arrGuideFrom = v; ST.save(); guides = null; renderSegs(); renderGuideInfo();
       if (ST.state.arrSnap === "guides" && ST.inOffice && guidesSupported()) readGuidesNow(false);
+      else showSaved();
     });
     q("read").addEventListener("click", function () { readGuidesNow(true); });
     q("use").addEventListener("click", useInLayout);
@@ -506,10 +538,24 @@
     q("go").addEventListener("click", function () { ST.setRepeat("Snap", function () { snap(); }); snap(); });
     renderSegs();
     renderGuideInfo();
+    showSavedSoon();
     if (!first) return;
     ST.on("change", renderSnapNote);
     ST.on("reset", renderSegs);
     ST.on("ready", renderGuideInfo);
+  }
+
+  // When the panel opens in PowerPoint with Snap set to Guides, the saved guides are shown in
+  // every copy of the report. Other snap modes don't show the report, so they read nothing.
+  function showSavedSoon() {
+    if (ST.state.arrSnap !== "guides" || guides || !roots.length || !ST.inOffice || !guidesSupported() || !ST.zip) return;
+    loadSaved().then(function (s) { if (s && !guides) showSaved(); });
+  }
+  ST.on("ready", showSavedSoon);
+  // Shows what was saved or read before for the selected slide, quietly, without reading the file
+  function showSaved() {
+    if (!ST.inOffice || !guidesSupported() || !ST.zip) return;
+    PowerPoint.run(function (context) { return loadGuides(context, false, true); }).catch(function () { /* shown on the next snap */ });
   }
 
   ST._snap = { defaults: defaults, build: build };

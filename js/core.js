@@ -498,6 +498,13 @@
   ST.evalLength = function (text, vars, ownName) { return ST.evaluate(text, vars, ownName, ST.lengthOpts()); };
   ST.lengthProblem = function (text, vars) { return ST.formulaProblem(text, vars, ST.lengthOpts()); };
   ST.inText = function (inches) { return ST.nice(inches) + " in"; };
+  // A measured length to put in a length box, so it reads back as the same length: plain inches
+  // as always, or with plain numbers in g, steps of g when it is a whole eighth of g, else inches.
+  ST.lenValue = function (inches) {
+    if (!ST.lengthOpts()) return ST.nice(inches);
+    var g = ST.gText(inches);
+    return g && g.charAt(0) !== "\u2248" ? g : ST.nice(inches) + "in";
+  };
   // A length for a readout, in the unit plain numbers use, and the other form for its tooltip
   ST.lenText = function (inches) { return ST.lengthOpts() ? ST.gText(inches) : ST.inText(inches); };
   ST.lenAlt = function (inches) { return ST.lengthOpts() ? ST.inText(inches) : ST.gText(inches); };
