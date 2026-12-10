@@ -1,8 +1,8 @@
-/* Elements tool (id "elements"): prebuilt design elements, dropped onto the slide as one group of
-   shapes with the text inside each shape. Colours are theme colours, so an element follows the
+/* Elements tool (id "elements"): prebuilt design elements, built with as few boxes as possible and
+   the text inside its band: tables for the Stat card and Big number, small groups for the others. Colours are theme colours, so an element follows the
    template it's placed in. The element replaces the selected shape at its size and position, or
    takes a typed width (g, col and the other grid names) at the grid area's top left.
-   Add-ins can't set bullets or theme tints directly, so the group is written into the slide XML
+   Add-ins can't set bullets or theme tints directly, so the element is written into the slide XML
    through the shared slide rebuild (js/rebuild.js), in memory. */
 (function () {
   "use strict";
@@ -69,6 +69,9 @@
     if (total && total > sum) heights[body] += total - sum;
     return heights;
   }
+  // One table: a header row with the title and the value, then the summary, bullets and footer
+  // rows across both columns. The outline and the rules between bands are cell lines, so where
+  // two bands meet there is a single line, and each row grows with its text.
   function statCard(S, b, slot, ids) {
     var k = scaleFor(b.w), c = palette(slot), pad = Math.round(12 * k), W = b.w, inW = W - 2 * pad;
     var tSz = 22 * k, sSz = 14 * k, bSz = 14 * k, fSz = 14 * k, valW = Math.round(W * 0.38), gap = 8 * k;
@@ -78,28 +81,22 @@
     var hSub = textH(S.elStSub, sSz, inW) + 2 * pad;
     var hList = list.reduce(function (n, t) { return n + textH(t, bSz, inW - marL) + gap; }, 0) - gap + 2.4 * pad;
     var hFoot = fSz * 1.2 + 2.4 * pad;
-    var hs = fit([hHead, hSub, hList, hFoot], 2, b.h), y = b.y, kids = [];
+    var hs = fit([hHead, hSub, hList, hFoot], 2, b.h).map(Math.round);
+    var rule = Math.max(1, Math.round(k * 4) / 4 + 0.25), L = { w: rule, c: c.dark };
     var inset = { l: pad, t: pad, r: pad, b: pad };
-    kids.push(sp(ids.next++, "Header", { x: b.x, y: y, w: W, h: hs[0] }, { fill: c.dark, text: txBody([para([{ t: S.elStTitle, b: true, sz: tSz, c: c.white, mj: true }])], { l: pad, t: pad, r: valW, b: pad }) }));
     var valParas = [para([{ t: S.elStValue, b: true, sz: tSz, c: c.white, mj: true }], { align: "r" })];
     if (arrow) valParas.push(para([{ t: arrow, sz: tSz * 0.8, c: c.white }], { align: "r" }));
-    kids.push(sp(ids.next++, "Value", { x: b.x + W - valW, y: y, w: valW, h: hs[0] }, { text: txBody(valParas, inset) }));
-    y += hs[0];
-    kids.push(sp(ids.next++, "Summary", { x: b.x, y: y, w: W, h: hs[1] }, { fill: c.tint, text: txBody([para([{ t: S.elStSub, i: true, sz: sSz, c: c.text }])], inset, "ctr") }));
-    y += hs[1];
-    kids.push(sp(ids.next++, "Points", { x: b.x, y: y, w: W, h: hs[2] }, { fill: c.mist, text: txBody(list.map(function (t, i) { return para([{ t: t, sz: bSz, c: c.text }], { bullet: { ch: "▪", c: c.dark }, marL: marL, spcBef: i ? gap : 0 }); }), { l: pad, t: pad * 1.2, r: pad, b: pad * 1.2 }) }));
-    y += hs[2];
-    var footTop = y;
-    kids.push(sp(ids.next++, "Footer", { x: b.x, y: y, w: W, h: hs[3] }, { fill: c.mist, text: txBody([para([{ t: S.elStFootB, b: true, sz: fSz, c: c.text, mj: true }, { t: S.elStFootN ? " " + S.elStFootN : "", sz: fSz, c: c.text }].filter(function (r) { return r.t; }))], inset, "ctr") }));
-    y += hs[3];
-    // Rules between the bands in the header colour, as thick as the outline. They are drawn
-    // after the bands, so no band covers half of a rule.
-    var rule = Math.max(1, Math.round(k * 4) / 4 + 0.25);
-    kids.push(sp(ids.next++, "Rule", { x: b.x, y: b.y + hs[0] + hs[1] - rule / 2, w: W, h: rule }, { fill: c.dark }));
-    kids.push(sp(ids.next++, "Rule", { x: b.x, y: footTop - rule / 2, w: W, h: rule }, { fill: c.dark }));
-    // An outline round the whole card, on top
-    kids.push(sp(ids.next++, "Border", { x: b.x, y: b.y, w: W, h: y - b.y }, { line: { c: c.dark, w: rule } }));
-    return { name: "Stat card", kids: kids, h: y - b.y };
+    var rows = [
+      { h: hs[0], cells: [
+        { paras: [para([{ t: S.elStTitle, b: true, sz: tSz, c: c.white, mj: true }])], fill: c.dark, inset: inset, lines: { l: L, t: L } },
+        { paras: valParas, fill: c.dark, inset: { l: 0, t: pad, r: pad, b: pad }, lines: { r: L, t: L } }] },
+      { h: hs[1], cells: [{ span: 2, paras: [para([{ t: S.elStSub, i: true, sz: sSz, c: c.text }])], fill: c.tint, inset: inset, anchor: "ctr", lines: { l: L, r: L, b: L } }] },
+      { h: hs[2], cells: [{ span: 2, paras: list.map(function (t, i) { return para([{ t: t, sz: bSz, c: c.text }], { bullet: { ch: "▪", c: c.dark }, marL: marL, spcBef: i ? gap : 0 }); }),
+        fill: c.mist, inset: { l: pad, t: pad * 1.2, r: pad, b: pad * 1.2 }, lines: { l: L, r: L, t: L, b: L } }] },
+      { h: hs[3], cells: [{ span: 2, paras: [para([{ t: S.elStFootB, b: true, sz: fSz, c: c.text, mj: true }, { t: S.elStFootN ? " " + S.elStFootN : "", sz: fSz, c: c.text }].filter(function (r) { return r.t; }))],
+        fill: c.mist, inset: inset, anchor: "ctr", lines: { l: L, r: L, t: L, b: L } }] }
+    ];
+    return { name: "Stat card", table: { cols: [W - valW, valW], rows: rows }, h: hs.reduce(function (a, v) { return a + v; }, 0) };
   }
   function pointerCard(S, b, slot, ids) {
     var k = scaleFor(b.w), c = palette(slot), pad = Math.round(14 * k), W = b.w, inW = W - 2 * pad;
@@ -107,7 +104,7 @@
     var hHead = textH(S.elPtTitle, tSz, inW) + 2 * pad;
     var hList = list.reduce(function (n, t) { return n + textH(t, bSz, inW - marL) + 10 * k; }, 0) + 2 * pad;
     var hFoot = (S.elPtLabel ? lSz * 1.2 : 0) + textH(S.elPtFoot, fSz, inW) + 2 * pad;
-    var hs = fit([hHead, hList, hFoot], 1, b.h), y = b.y, kids = [], inset = { l: pad, t: pad, r: pad, b: pad };
+    var hs = fit([hHead, hList, hFoot], 1, b.h).map(Math.round), y = b.y, kids = [], inset = { l: pad, t: pad, r: pad, b: pad };
     kids.push(sp(ids.next++, "Header", { x: b.x, y: y, w: W, h: hs[0] }, { fill: c.dark, text: txBody([para([{ t: S.elPtTitle, b: true, sz: tSz, c: c.white, mj: true }])], inset, "ctr") }));
     y += hs[0];
     var top2 = y;
@@ -124,18 +121,18 @@
     kids.push(sp(ids.next++, "Pointer", { x: px, y: top3, w: pw, h: ph }, { geom: "triangle", rot: 10800000, fill: c.base }));
     return { name: "Pointer card", kids: kids, h: y - b.y };
   }
+  // One cell: the number, label and note, with a thick left line in the colour as the bar
   function bigNumber(S, b, slot, ids) {
     var k = scaleFor(b.w), c = palette(slot), bar = Math.max(3, Math.round(4 * k)), gap = Math.round(12 * k), W = b.w, inW = W - bar - gap;
     // The number stays on one line: long figures get a smaller size
     var chars = Math.max(2, String(S.elBnNum || "").length), nSz = Math.min(54 * k, inW / (chars * 0.6)), lSz = 14 * k, tSz = 11 * k;
     var h = nSz * 1.1 + textH(S.elBnLabel, lSz, inW) + (S.elBnNote ? 4 * k + textH(S.elBnNote, tSz, inW) : 0);
-    h = Math.max(h, b.h || 0);
+    h = Math.round(Math.max(h, b.h || 0));
     var ps = [para([{ t: S.elBnNum, b: true, sz: nSz, c: c.base, mj: true }]), para([{ t: S.elBnLabel, b: true, sz: lSz, c: c.text, mj: true }])];
     if (S.elBnNote) ps.push(para([{ t: S.elBnNote, sz: tSz, c: c.soft }], { spcBef: 4 * k }));
-    return { name: "Big number", h: h, kids: [
-      sp(ids.next++, "Bar", { x: b.x, y: b.y, w: bar, h: h }, { fill: c.base }),
-      sp(ids.next++, "Number", { x: b.x + bar + gap, y: b.y, w: inW, h: h }, { text: txBody(ps, { l: 0, t: 0, r: 0, b: 0 }) })
-    ] };
+    // The line is drawn centred on the cell's edge, so the table starts half a bar in
+    return { name: "Big number", h: h, x: b.x + bar / 2, table: { cols: [W - bar / 2], rows: [
+      { h: h, cells: [{ paras: ps, inset: { l: bar / 2 + gap, t: 0, r: 0, b: 0 }, lines: { l: { w: bar, c: c.base } } }] }] } };
   }
   // Image fade: the picture, a shape over it in the colour going from solid to clear, and a headline
   // in the solid part. S._pic is { xml } for a picture already on the slide, or { rId, crop, iw, ih }
@@ -173,7 +170,6 @@
     var fa = fadeAngle(S), dir = fa.point, from = +S.elFdFrom, to = +S.elFdTo;
     var k = scaleFor(Math.min(W, H * 1.4)), pad = Math.round(16 * k), tSz = 30 * k, kids = [];
     kids.push(pic.xml || picXml(ids.next++, box, pic));
-    kids.push(sp(ids.next++, "Fade", box, { fillXml: fadeFill(slot, from, to, fa.deg, fa.scaled) }));
     // The headline sits in the solid part of the fade
     var cw = Math.max(W * 0.6, Math.min(W, tSz * 6)), ch = Math.min(H, Math.max(H * to / 100, tSz * 3));
     var tb = dir === "topleft" ? { x: b.x, y: b.y, w: cw, h: ch }
@@ -186,15 +182,20 @@
            : { x: b.x + W - Math.max(W * to / 100, W * 0.45), y: b.y, w: Math.max(W * to / 100, W * 0.45), h: H };
     var colour = S._dark === false ? '<a:srgbClr val="FFFFFF"/>' : clr("tx1");
     var lines = String(S.elFdTitle || "").split(/\r?\n/).map(function (t) { return para([{ t: t, b: true, sz: tSz, c: colour, mj: true }], /right$/.test(dir) && dir !== "right" ? { align: "r" } : {}); });
-    kids.push(sp(ids.next++, "Headline", tb, { text: txBody(lines, { l: pad, t: pad, r: pad, b: pad }, /^bottom/.test(dir) ? "b" : "t") }));
+    // The fade holds the headline: its text margins keep the text in the solid part
+    var inset = { l: tb.x - b.x + pad, t: tb.y - b.y + pad, r: b.x + W - tb.x - tb.w + pad, b: b.y + H - tb.y - tb.h + pad };
+    kids.push(sp(ids.next++, "Fade", box, { fillXml: fadeFill(slot, from, to, fa.deg, fa.scaled), text: txBody(lines, inset, /^bottom/.test(dir) ? "b" : "t") }));
     return { name: "Image fade", kids: kids, h: H };
   }
   var BUILDERS = { stat: statCard, pointer: pointerCard, bignum: bigNumber, fade: fadeImage };
-  // The whole group's XML for a box. Returns { xml, name, h }.
+  // The element's XML for a box: a table on its own (PowerPoint keeps tables out of groups), or a
+  // group of shapes. Returns { xml, name, h, used }.
   function elementXml(kind, S, box, slot, firstId) {
     var ids = { next: firstId + 1 }, built = BUILDERS[kind](S, box, slot, ids);
     var name = "Element " + built.name + " " + firstId;
-    return { xml: group(firstId, name, { x: box.x, y: box.y, w: box.w, h: built.h }, built.kids), name: name, h: built.h, used: ids.next - firstId };
+    var xml = built.table ? R.shapes.table(firstId, name, { x: built.x === undefined ? box.x : built.x, y: box.y, w: box.w }, built.table.cols, built.table.rows)
+      : group(firstId, name, { x: box.x, y: box.y, w: box.w, h: built.h }, built.kids);
+    return { xml: xml, name: name, h: built.h, used: ids.next - firstId };
   }
   // The theme's colours, for the chips
   function readTheme(files) {
