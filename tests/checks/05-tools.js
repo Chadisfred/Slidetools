@@ -67,6 +67,50 @@ module.exports = [
     }
   },
   {
+    name: 'the newer elements are one table, or a small group for the ring',
+    async run(t) {
+      const p = await t.open({ deck: 'picture', panels: { v: 2, open: 'elements', noAutoOpen: true } });
+      const r = await p.evaluate(() => {
+        var E = ST._elements, box = { x: 100, y: 50, w: 300 }, A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+        var parse = x => new DOMParser().parseFromString(x, 'application/xml').documentElement, all = (el, n) => Array.prototype.slice.call(el.getElementsByTagNameNS(A, n));
+        var make = (k, S) => parse(E.elementXml(k, Object.assign({}, ST.state, S || {}), box, 'accent1', 10).xml);
+        var lined = tc => ['lnL', 'lnT', 'lnR', 'lnB'].map(n => all(tc, n)[0].getAttribute('w') === '0' ? '-' : n.slice(2)).join('');
+        var out = {};
+        var tiles = make('tiles', { elTiles: '40 | sites\n120+ | markets\n\n3 | more' });
+        out.tiles = { root: tiles.localName, cols: all(tiles, 'gridCol').length, rows: all(tiles, 'tr').length, lines: all(tiles, 'tc').map(lined), first: all(all(tiles, 'tc')[0], 't').map(x => x.textContent) };
+        var stack = make('stack', { elSkTitle: 'Outlook', elSkItems: 'Growth | 2-4% |\nInvest | 650 | M' }), srows = all(stack, 'tr');
+        out.stack = { root: stack.localName, rows: srows.length, lines: srows.map(tr => lined(all(tr, 'tc')[0])), unit: all(all(srows[2], 'p')[1], 'r').map(x => x.textContent + ':' + all(x, 'rPr')[0].getAttribute('sz')) };
+        var call = make('callout');
+        out.callout = { root: call.localName, cells: all(call, 'tc').length, lines: lined(all(call, 'tc')[0]) };
+        var items = 'A\nRole\nSince: 2020\n\nB\nRole\n\nC\nRole\n\nD\nRole';
+        var grey = make('grid', { elGrStyle: 'grey', elGrCols: '3', elGrTitle: '', elGrItems: items }), gRows = all(grey, 'tr');
+        out.grey = { cols: all(grey, 'gridCol').length, rows: gRows.length, fills: all(gRows[0], 'tc').map(tc => all(all(tc, 'tcPr')[0], 'solidFill').length ? 'F' : '-').join(''),
+          bold: all(all(gRows[0], 'tc')[0], 'r').filter(x => all(x, 'rPr')[0].getAttribute('b') === '1').map(x => x.textContent), anyLine: all(grey, 'tc').some(tc => lined(tc) !== '----') };
+        var boxed = make('grid', { elGrStyle: 'box', elGrCols: '2', elGrTitle: 'Dates', elGrItems: items }), bRows = all(boxed, 'tr');
+        out.box = { cols: all(boxed, 'gridCol').length, rows: bRows.length, title: all(bRows[0], 'tc')[0].getAttribute('gridSpan'), lines: bRows.map(tr => all(tr, 'tc').map(lined).join(' ')) };
+        var ring = make('ring', { elRgValue: '25', elRgGoal: '' }), ringKids = Array.prototype.filter.call(ring.children, c => c.localName === 'sp');
+        var gd = (sp, n) => { var g = all(sp, 'gd').filter(x => x.getAttribute('name') === n)[0]; return g && +g.getAttribute('fmla').split(' ')[1]; };
+        out.ring = { root: ring.localName, shapes: ringKids.length, geoms: ringKids.map(s => all(s, 'prstGeom')[0].getAttribute('prst')), start: gd(ringKids[1], 'adj1') / 60000, end: gd(ringKids[1], 'adj2') / 60000, centre: ringKids[0].textContent };
+        out.ringGoal = Array.prototype.filter.call(make('ring', { elRgValue: '25', elRgGoal: '50%' }).children, c => c.localName === 'sp').length;
+        var plain = E.elementXml('bignum', Object.assign({}, ST.state, { elBnTitle: '', elBnUnit: '' }), box, 'accent1', 10).xml;
+        var big = make('bignum', { elBnTitle: 'Result', elBnUnit: 'M', elBnNum: '570' }), bp = all(big, 'p');
+        out.big = { plainParas: (plain.match(/<a:p>/g) || []).length, paras: bp.length, first: bp[0].textContent, num: all(bp[1], 'r').map(x => x.textContent).join('|') };
+        out.bad = [E.checkFields({ elKind: 'ring', elRgValue: '120' }), E.checkFields({ elKind: 'ring', elRgValue: '54%', elRgGoal: 'x' }), E.checkFields({ elKind: 'grid', elGrCols: '7' }), E.checkFields({ elKind: 'ring', elRgValue: '54%', elRgGoal: '' })].map(m => m ? m.split(' ')[0] : '');
+        return out;
+      });
+      t.eq(r.tiles, { root: 'graphicFrame', cols: 5, rows: 1, lines: ['LTRB', 'L-R-', 'LTRB', 'L-R-', 'LTRB'], first: ['40', 'sites'] }, 'stat tiles: one row, tiles and gaps');
+      t.eq(r.stack, { root: 'graphicFrame', rows: 3, lines: ['LTR-', 'L-RB', 'LTRB'], unit: ['650:' + r.stack.unit[0].split(':')[1], ' M:' + r.stack.unit[1].split(':')[1]] }, 'number stack: title and entries');
+      t.ok(+r.stack.unit[1].split(':')[1] < +r.stack.unit[0].split(':')[1], 'unit is smaller than the number');
+      t.eq(r.callout, { root: 'graphicFrame', cells: 1, lines: 'LTRB' }, 'callout box: one outlined cell');
+      t.eq(r.grey, { cols: 5, rows: 3, fills: 'F-F-F', bold: ['A', 'Since: '], anyLine: false }, 'info grid, grey columns: wraps into rows with a gap row, no lines');
+      t.eq(r.box, { cols: 2, rows: 3, title: '2', lines: ['LTR- LTR-', 'L--- --R-', 'L--B --RB'] }, 'info grid, outlined box: outline on the outer edges only');
+      t.eq(r.ring, { root: 'grpSp', shapes: 3, geoms: ['donut', 'blockArc', 'rect'], start: 270, end: 0, centre: '25%' }, 'progress ring: a quarter turn from the top');
+      t.eq(r.ringGoal, 4, 'a goal adds a tick');
+      t.eq(r.big, { plainParas: 3, paras: 4, first: 'Result', num: '570| M' }, 'big number with a title and a unit');
+      t.eq(r.bad, ['Value', 'Goal', 'Columns', ''], 'field checks');
+    }
+  },
+  {
     name: 'Placing a stat card adds one table and selects it',
     async run(t) {
       const p = await t.open({ deck: 'picture', panels: { v: 2, open: 'elements', noAutoOpen: true } });

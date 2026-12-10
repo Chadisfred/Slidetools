@@ -19,7 +19,13 @@
     elStBullets: "First point about the result\nSecond point", elStFootB: "120 units", elStFootN: "(15%)",
     elPtTitle: "Key insight", elPtBullets: "First point\nSecond point\nThird point", elPtLabel: "Action needed:", elPtFoot: "Next step",
     elBnNum: "75%", elBnLabel: "What the number measures", elBnNote: "A short note about where it comes from",
-    elFdTitle: "Your headline here", elFdDir: "top", elFdAng: "0", elFdFrom: "25", elFdTo: "70", elFdText: "auto"
+    elFdTitle: "Your headline here", elFdDir: "top", elFdAng: "0", elFdFrom: "25", elFdTo: "70", elFdText: "auto",
+    elBnTitle: "", elBnUnit: "",
+    elTiles: "40 | sites in 12 countries\n120+ | markets\n3,600 | people",
+    elSkTitle: "Outlook", elSkItems: "Revenue growth | 2-4% |\nMargin | 13-14% |\nInvestments | 650 | M",
+    elCoTitle: "Key point", elCoText: "One or two sentences that sum up the slide.",
+    elGrTitle: "", elGrCols: "3", elGrStyle: "grey", elGrItems: "First name\nRole\nSince: 2020\n\nSecond name\nRole\nSince: 2022\n\nThird name\nRole\nSince: 2024",
+    elRgValue: "54", elRgCentre: "", elRgTitle: "Waste reduced", elRgCaption: "Goal 85% by 2030", elRgGoal: "85", elRgThick: "thin"
   };
   ST.addDefaults(defaults);
 
@@ -27,7 +33,12 @@
     { id: "stat", name: "Stat card", tip: "A bordered card: a coloured header with a title and a value with an up or down arrow, a summary band, bullets and a footer figure." },
     { id: "pointer", name: "Pointer card", tip: "A dark header, a band of bullets and a light footer, joined by small pointers." },
     { id: "bignum", name: "Big number", tip: "A large figure in the theme colour with a label and a note, beside a colour bar." },
-    { id: "fade", name: "Image fade", tip: "A picture with your colour fading over it, from solid to clear, and a headline in the solid part." }
+    { id: "fade", name: "Image fade", tip: "A picture with your colour fading over it, from solid to clear, and a headline in the solid part." },
+    { id: "tiles", name: "Stat tiles", tip: "A row of outlined tiles, each with a big number and a short label. One table." },
+    { id: "stack", name: "Number stack", tip: "A title over a stack of labels and big numbers with units, with thin lines between them, in an outlined panel. One table." },
+    { id: "callout", name: "Callout box", tip: "An outlined box with a coloured title and a sentence or two. One table cell." },
+    { id: "grid", name: "Info grid", tip: "Items in columns, each with a bold heading and lines of text, as grey columns or in one outlined box. For profiles, dates and facts. One table." },
+    { id: "ring", name: "Progress ring", tip: "A ring that fills to a value, with the value in the centre, an optional goal tick, and a title and caption under it." }
   ];
   var COLORS = [["accent1", "Accent 1"], ["accent2", "Accent 2"], ["accent3", "Accent 3"], ["accent4", "Accent 4"], ["accent5", "Accent 5"], ["accent6", "Accent 6"], ["tx2", "Dark 2"], ["bg2", "Light 2"], ["#FFFFFF", "White"]];
   var themeHex = {}; // slot: "#RRGGBB", read from the presentation's theme for the chips
@@ -127,14 +138,144 @@
   function bigNumber(S, b, slot, ids) {
     var k = scaleFor(b.w), c = palette(slot), bar = Math.max(3, Math.round(4 * k)), gap = Math.round(12 * k), W = b.w, inW = W - bar - gap;
     // The number stays on one line: long figures get a smaller size
-    var chars = Math.max(2, String(S.elBnNum || "").length), nSz = Math.min(54 * k, inW / (chars * 0.6)), lSz = 14 * k, tSz = 11 * k;
-    var h = nSz * 1.1 + textH(S.elBnLabel, lSz, inW) + (S.elBnNote ? 4 * k + textH(S.elBnNote, tSz, inW) : 0);
+    var unit = String(S.elBnUnit || "").trim(), title = String(S.elBnTitle || "").trim(), hSz = 13 * k;
+    var chars = Math.max(2, String(S.elBnNum || "").length + (unit ? (unit.length + 1) * 0.4 : 0)), nSz = Math.min(54 * k, inW / (chars * 0.6)), lSz = 14 * k, tSz = 11 * k;
+    var h = (title ? textH(title, hSz, inW) : 0) + nSz * 1.1 + textH(S.elBnLabel, lSz, inW) + (S.elBnNote ? 4 * k + textH(S.elBnNote, tSz, inW) : 0);
     h = Math.round(Math.max(h, b.h || 0));
-    var ps = [para([{ t: S.elBnNum, b: true, sz: nSz, c: c.base, mj: true }]), para([{ t: S.elBnLabel, b: true, sz: lSz, c: c.text, mj: true }])];
+    // The unit is a smaller run right after the number, such as 570 MEUR
+    var num = [{ t: S.elBnNum, b: true, sz: nSz, c: c.base, mj: true }];
+    if (unit) num.push({ t: " " + unit, b: true, sz: nSz * 0.4, c: c.base, mj: true });
+    var ps = [para(num), para([{ t: S.elBnLabel, b: true, sz: lSz, c: c.text, mj: true }])];
+    if (title) ps.unshift(para([{ t: title, b: true, sz: hSz, c: c.base, mj: true }]));
     if (S.elBnNote) ps.push(para([{ t: S.elBnNote, sz: tSz, c: c.soft }], { spcBef: 4 * k }));
     // The line is drawn centred on the cell's edge, so the table starts half a bar in
     return { name: "Big number", h: h, x: b.x + bar / 2, table: { cols: [W - bar / 2], rows: [
       { h: h, cells: [{ paras: ps, inset: { l: bar / 2 + gap, t: 0, r: 0, b: 0 }, lines: { l: { w: bar, c: c.base } } }] }] } };
+  }
+
+  // Lines of a list field, split at | into at most n parts each, trimmed. Empty lines are skipped.
+  function rows(text, n) {
+    return String(text || "").split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) {
+      var parts = l.split("|").map(function (p) { return p.trim(); });
+      while (parts.length < n) parts.push("");
+      return parts.slice(0, n - 1).concat([parts.slice(n - 1).join(" | ")]);
+    });
+  }
+  function rule(k) { return Math.max(1, Math.round(k * 4) / 4 + 0.25); }
+  function sum(list) { return list.reduce(function (a, v) { return a + v; }, 0); }
+  // Stat tiles: one table with a cell per tile, each with its own outline, and narrow empty
+  // columns between them for the gaps
+  function statTiles(S, b, slot) {
+    var list = rows(S.elTiles, 2), n = Math.max(1, list.length), kW = scaleFor(b.w), gap = Math.round(12 * kW);
+    if (!list.length) list = [["", ""]];
+    var tileW = (b.w - gap * (n - 1)) / n, k = scaleFor(Math.max(tileW * 1.5, 120)), c = palette(slot), pad = Math.round(10 * k);
+    var L = { w: rule(k) * 0.75, c: c.base }, lSz = 11 * k;
+    var nSz = Math.min(36 * k, (tileW - 2 * pad) / (Math.max(2, Math.max.apply(null, list.map(function (t) { return t[0].length; }))) * 0.6));
+    var h = Math.round(Math.max(2 * pad + nSz * 1.15 + Math.max.apply(null, list.map(function (t) { return textH(t[1], lSz, tileW - 2 * pad); })), b.h || 0));
+    var cols = [], cells = [];
+    list.forEach(function (t, i) {
+      if (i) { cols.push(gap); cells.push({ lines: { l: L, r: L } }); }
+      cols.push(tileW);
+      cells.push({ paras: [para([{ t: t[0], b: true, sz: nSz, c: c.base, mj: true }]), para([{ t: t[1], sz: lSz, c: c.base }])], inset: { l: pad, t: pad, r: pad, b: pad }, anchor: "t", lines: { l: L, t: L, r: L, b: L } });
+    });
+    return { name: "Stat tiles", table: { cols: cols, rows: [{ h: h, cells: cells }] }, h: h };
+  }
+  // Number stack: a title, then entries of a label over a big number with a smaller unit, with
+  // thin lines between entries and an outline round the panel
+  function numberStack(S, b, slot) {
+    var list = rows(S.elSkItems, 3), k = scaleFor(b.w), c = palette(slot), pad = Math.round(14 * k), inW = b.w - 2 * pad;
+    var O = { w: rule(k), c: c.base }, T = { w: 0.75, c: c.light }, tSz = 26 * k, lSz = 13 * k, nSz = 44 * k, title = String(S.elSkTitle || "").trim();
+    var out = [];
+    if (title) out.push({ h: Math.round(textH(title, tSz, inW) + 2 * pad), cells: [{ paras: [para([{ t: title, b: true, sz: tSz, c: c.base, mj: true }])], inset: { l: pad, t: pad * 1.5, r: pad, b: pad / 2 }, anchor: "b", lines: { l: O, t: O, r: O } }] });
+    list.forEach(function (e, i) {
+      var last = i === list.length - 1, first = !out.length;
+      var num = [{ t: e[1], b: true, sz: nSz, c: c.base, mj: true }];
+      if (e[2]) num.push({ t: " " + e[2], b: true, sz: nSz * 0.36, c: c.base, mj: true });
+      out.push({ h: Math.round(textH(e[0], lSz, inW) + nSz * 1.1 + 2 * pad), cells: [{ paras: [para([{ t: e[0], b: true, sz: lSz, c: c.text, mj: true }]), para(num)],
+        inset: { l: pad, t: pad, r: pad, b: pad }, lines: { l: O, r: O, t: first ? O : i ? T : null, b: last ? O : T } }] });
+    });
+    if (!out.length) out.push({ h: Math.round(2 * pad + tSz), cells: [{ paras: [para([{ t: "", sz: tSz, c: c.base }])], lines: { l: O, t: O, r: O, b: O } }] });
+    var h = sum(out.map(function (r) { return r.h; }));
+    if (b.h > h) { out[out.length - 1].h += Math.round(b.h - h); h = sum(out.map(function (r) { return r.h; })); }
+    return { name: "Number stack", table: { cols: [b.w], rows: out }, h: h };
+  }
+  // Callout box: one outlined cell with a coloured title over the text
+  function calloutBox(S, b, slot) {
+    var k = scaleFor(b.w), c = palette(slot), pad = Math.round(14 * k), inW = b.w - 2 * pad, O = { w: rule(k) * 0.75, c: c.base };
+    var tSz = 16 * k, xSz = 13 * k, title = String(S.elCoTitle || "").trim(), ps = [];
+    if (title) ps.push(para([{ t: title, b: true, sz: tSz, c: c.base, mj: true }]));
+    String(S.elCoText || "").split(/\r?\n/).forEach(function (t, i) { ps.push(para([{ t: t, sz: xSz, c: c.text }], { spcBef: i === 0 && title ? 4 * k : 0 })); });
+    var h = Math.round(Math.max((title ? textH(title, tSz, inW) + 4 * k : 0) + textH(S.elCoText, xSz, inW) + 2 * pad, b.h || 0));
+    return { name: "Callout box", table: { cols: [b.w], rows: [{ h: h, cells: [{ paras: ps, inset: { l: pad, t: pad, r: pad, b: pad }, anchor: "ctr", lines: { l: O, t: O, r: O, b: O } }] }] }, h: h };
+  }
+  // Info grid: items in rows of n columns, as grey columns with gaps or in one outlined box.
+  // An item is a block of lines: a bold heading, then text, and "Label: value" gets a bold label.
+  function infoGrid(S, b, slot) {
+    var k = scaleFor(b.w / 2), c = palette(slot), pad = Math.round(10 * k), grey = S.elGrStyle !== "box";
+    var n = Math.max(2, Math.min(5, Math.round(+S.elGrCols) || 3)), gap = grey ? Math.round(8 * scaleFor(b.w)) : 0;
+    var colW = (b.w - gap * (n - 1)) / n, inW = colW - 2 * pad, hSz = 12 * k, xSz = 10.5 * k, tSz = 20 * k;
+    var O = { w: rule(k) * 0.75, c: c.base }, title = String(S.elGrTitle || "").trim();
+    var items = String(S.elGrItems || "").split(/\r?\n\s*\r?\n/).map(function (blk) { return blk.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean); }).filter(function (x) { return x.length; });
+    if (!items.length) items = [[""]];
+    function cellOf(lines) {
+      if (!lines) return { h: 0, paras: [] };
+      var h = 0, ps = lines.map(function (l, i) {
+        if (i === 0) { h += textH(l, hSz, inW); return para([{ t: l, b: true, sz: hSz, c: c.text, mj: true }]); }
+        h += textH(l, xSz, inW) + 3 * k;
+        var m = /^([^:]{1,32}):\s+(.*)$/.exec(l);
+        return para(m ? [{ t: m[1] + ": ", b: true, sz: xSz, c: c.text }, { t: m[2], sz: xSz, c: c.text }] : [{ t: l, sz: xSz, c: c.text }], { spcBef: 3 * k });
+      });
+      return { h: h + 2 * pad, paras: ps };
+    }
+    var cols = [], i, j, span = grey ? 2 * n - 1 : n;
+    for (i = 0; i < n; i++) { if (i && grey) cols.push(gap); cols.push(colW); }
+    var out = [], nRows = Math.ceil(items.length / n);
+    var edge = function (r, ci) { // outline only on the box's outer edges
+      return grey ? {} : { l: ci === 0 ? O : null, r: ci === n - 1 ? O : null, t: r === 0 ? O : null, b: r === nRows - (title ? 0 : 1) ? O : null };
+    };
+    if (title) out.push({ h: Math.round(textH(title, tSz, b.w - 2 * pad) + 2 * pad), cells: [{ span: span, paras: [para([{ t: title, sz: tSz, c: c.base, mj: true }])], inset: { l: pad, t: pad, r: pad, b: pad / 2 },
+      lines: grey ? {} : { l: O, r: O, t: O } }] });
+    for (i = 0; i < nRows; i++) {
+      if (i && grey) out.push({ h: gap, cells: [{ span: span }] });
+      var built = [], cells = [];
+      for (j = 0; j < n; j++) built.push(cellOf(items[i * n + j]));
+      var rh = Math.round(Math.max.apply(null, built.map(function (x) { return x.h; })));
+      built.forEach(function (x, ci) {
+        if (ci && grey) cells.push({});
+        cells.push({ paras: x.paras, fill: grey ? c.grey : null, inset: { l: pad, t: pad, r: pad, b: pad }, lines: edge(title ? i + 1 : i, ci) });
+      });
+      out.push({ h: rh, cells: cells });
+    }
+    var h = sum(out.map(function (r) { return r.h; }));
+    if (b.h > h) { out[out.length - 1].h += Math.round(b.h - h); h = sum(out.map(function (r) { return r.h; })); }
+    return { name: "Info grid", table: { cols: cols, rows: out }, h: h };
+  }
+  // Progress ring: a light ring holding the centre text, the progress arc over it from the top,
+  // clockwise, an optional tick at the goal, and one text shape under it with the title and caption
+  function progressRing(S, b, slot, ids) {
+    var k = scaleFor(b.w), c = palette(slot), W = b.w, title = String(S.elRgTitle || "").trim(), cap = String(S.elRgCaption || "").trim();
+    var hSz = 14 * k, xSz = 11 * k, gap = Math.round(8 * k), labelH = title || cap ? Math.round((title ? textH(title, hSz, W) : 0) + (cap ? textH(cap, xSz, W) + 3 * k : 0)) : 0;
+    var D = Math.round(Math.min(W, b.h ? Math.max(36, b.h - (labelH ? labelH + gap : 0)) : W * 0.7)), th = D * (S.elRgThick === "thick" ? 0.24 : 0.12);
+    var pctOf = function (t) { return +String(t || "").trim().replace(/%$/, ""); };
+    var v = Math.max(0, Math.min(100, pctOf(S.elRgValue) || 0)), x0 = b.x + (W - D) / 2, cx = x0 + D / 2, cy = b.y + D / 2;
+    var centre = String(S.elRgCentre || "").trim() || (ST.nice(v) + "%"), cSz = Math.min(D * 0.24, (D - 2 * th) / (Math.max(2, centre.length) * 0.62));
+    var ratio = th / D * 100000, kids = [], ring = { x: x0, y: b.y, w: D, h: D };
+    kids.push(sp(ids.next++, "Ring", ring, { geom: "donut", adj: { adj: ratio }, fill: c.grey, text: txBody([para([{ t: centre, b: true, sz: cSz, c: c.base, mj: true }], { align: "ctr" })], { l: 0, t: 0, r: 0, b: 0 }, "ctr") }));
+    // blockArc angles run clockwise from 3 o'clock, in 60000ths of a degree: the top is 270
+    var end = (270 + Math.min(v, 99.99) * 3.6) % 360;
+    kids.push(sp(ids.next++, "Progress", ring, { geom: "blockArc", adj: { adj1: 16200000, adj2: Math.round(end * 60000), adj3: ratio }, fill: c.base }));
+    var goal = String(S.elRgGoal || "").trim();
+    if (goal !== "" && isFinite(pctOf(goal))) {
+      var a = (270 + Math.max(0, Math.min(100, pctOf(goal))) * 3.6) % 360, rad = a * Math.PI / 180, rm = D / 2 - th / 2, Lt = th * 1.7;
+      kids.push(sp(ids.next++, "Goal", { x: cx + rm * Math.cos(rad) - Lt / 2, y: cy + rm * Math.sin(rad), w: Lt, h: 0 }, { geom: "line", rot: Math.round(a * 60000), line: { c: c.text, w: Math.max(1.25, rule(k)) } }));
+    }
+    if (labelH) {
+      var ps = [];
+      if (title) ps.push(para([{ t: title, b: true, sz: hSz, c: c.text, mj: true }], { align: "ctr" }));
+      if (cap) ps.push(para([{ t: cap, sz: xSz, c: c.soft }], { align: "ctr", spcBef: title ? 3 * k : 0 }));
+      kids.push(sp(ids.next++, "Label", { x: b.x, y: b.y + D + gap, w: W, h: labelH }, { text: txBody(ps, { l: 0, t: 0, r: 0, b: 0 }) }));
+    }
+    return { name: "Progress ring", kids: kids, h: D + (labelH ? gap + labelH : 0) };
   }
   // Image fade: the picture, a shape over it in the colour going from solid to clear, and a headline
   // in the solid part. S._pic is { xml } for a picture already on the slide, or { rId, crop, iw, ih }
@@ -189,7 +330,7 @@
     kids.push(sp(ids.next++, "Fade", box, { fillXml: fadeFill(slot, from, to, fa.deg, fa.scaled), text: txBody(lines, inset, /^bottom/.test(dir) ? "b" : "t") }));
     return { name: "Image fade", kids: kids, h: H };
   }
-  var BUILDERS = { stat: statCard, pointer: pointerCard, bignum: bigNumber, fade: fadeImage };
+  var BUILDERS = { stat: statCard, pointer: pointerCard, bignum: bigNumber, fade: fadeImage, tiles: statTiles, stack: numberStack, callout: calloutBox, grid: infoGrid, ring: progressRing };
   // The element's XML for a box: a table on its own (PowerPoint keeps tables out of groups), or a
   // group of shapes. Returns { xml, name, h, used }.
   function elementXml(kind, S, box, slot, firstId) {
@@ -220,6 +361,18 @@
   }
 
   // ---------- Placing ----------
+  // A message for a field the element can't use, or ""
+  function checkFields(S) {
+    var pct = function (v) { var t = String(v === undefined || v === null ? "" : v).trim().replace(/%$/, ""); return t !== "" && isFinite(+t) && +t >= 0 && +t <= 100; };
+    if (S.elKind === "ring") {
+      if (!pct(S.elRgValue)) return "Value must be a percentage from 0 to 100, such as 54.";
+      if (String(S.elRgGoal || "").trim() && !pct(S.elRgGoal)) return "Goal must be a percentage from 0 to 100, or empty for no goal tick.";
+    }
+    if (S.elKind === "grid") { var n = +String(S.elGrCols || "").trim(); if (!(n >= 2 && n <= 5 && Math.round(n) === n)) return "Columns must be a whole number from 2 to 5."; }
+    if (S.elKind === "tiles" && !rows(S.elTiles, 2).length) return "Type at least one tile, such as 40 | sites.";
+    if (S.elKind === "stack" && !rows(S.elSkItems, 3).length) return "Type at least one entry, such as Revenue growth | 2-4% |.";
+    return "";
+  }
   function targetBox(S) {
     if (S.elPlace === "size") {
       var w = ST.evaluatePt(S.elW), h = String(S.elH || "").trim() ? ST.evaluatePt(S.elH) : null;
@@ -246,6 +399,8 @@
         return ST._images.imageOf(file).then(function (im) { S._img = im; place(S); }, function () { ST.toast("Couldn't read that picture. Try a PNG or JPEG.", true); });
       }
     }
+    var bad = checkFields(S);
+    if (bad) { ST.toast(bad, true); return; }
     if (!ST.needOffice()) return;
     if (!R.supported()) { ST.toast("Placing elements needs PowerPoint API 1.8.", true); return; }
     var kindName = (KINDS.filter(function (k) { return k.id === S.elKind; })[0] || KINDS[0]).name;
@@ -301,7 +456,7 @@
         if (noPicture) { ST.toast("Choose a picture, or select one on the slide.", true); return; }
         if (!res || !res.count) { ST.toast("Couldn't place the element.", true); return; }
         ST.toast(S.elKind === "fade" ? (S._img ? "Placed an image fade. Use PowerPoint's Crop to adjust the picture." : "Added a fade and headline over the picture. Use PowerPoint's Crop to adjust it.")
-          : (replaced ? "Replaced the shape with a " : "Placed a ") + kindName.toLowerCase() + ". Edit its text on the slide.");
+          : (replaced ? "Replaced the shape with the " : "Placed the ") + kindName.toLowerCase() + ". Edit its text on the slide.");
         ST.refreshSelection();
       }, function (err) { ST.toast("Couldn't change the slide. " + (ST.errorText ? ST.errorText(err) : ""), true); });
     }
@@ -328,7 +483,16 @@
       '<div class="row">' + field("elStFootB", "Footer figure", "e.g. 120 units") + field("elStFootN", "Footer note", "e.g. (15%)") + "</div></div>",
     pointer: '<div class="el-fields" data-kind="pointer">' + field("elPtTitle", "Title", "e.g. Key insight") + field("elPtBullets", "Bullets, one per line", "First point\nSecond point", true) +
       '<div class="row">' + field("elPtLabel", "Footer label", "e.g. Action needed:") + field("elPtFoot", "Footer text", "e.g. Next step") + "</div></div>",
-    bignum: '<div class="el-fields" data-kind="bignum">' + field("elBnNum", "Number", "e.g. 75%") + field("elBnLabel", "Label", "What it measures") + field("elBnNote", "Note", "Optional") + "</div>",
+    bignum: '<div class="el-fields" data-kind="bignum">' + field("elBnTitle", "Title", "Optional, above the number") + '<div class="row">' + field("elBnNum", "Number", "e.g. 75%") + field("elBnUnit", "Unit", "Optional, e.g. M") + "</div>" + field("elBnLabel", "Label", "What it measures") + field("elBnNote", "Note", "Optional") + "</div>",
+    tiles: '<div class="el-fields" data-kind="tiles">' + field("elTiles", "Tiles, one per line: number | label", "40 | sites\n120+ | markets", true) + "</div>",
+    stack: '<div class="el-fields" data-kind="stack">' + field("elSkTitle", "Title", "e.g. Outlook") + field("elSkItems", "Entries, one per line: label | number | unit", "Revenue growth | 2-4% |\nInvestments | 650 | M", true) + "</div>",
+    callout: '<div class="el-fields" data-kind="callout">' + field("elCoTitle", "Title", "e.g. Key point") + field("elCoText", "Text", "One or two sentences", true) + "</div>",
+    grid: '<div class="el-fields" data-kind="grid">' + field("elGrTitle", "Title", "Optional") +
+      '<div class="row"><label class="field">Columns<input type="text" id="elGrCols" inputmode="numeric" placeholder="2 to 5"></label><div class="field">Style' + seg("elGrStyle", [["grey", "Grey columns"], ["box", "Outlined box"]]) + "</div></div>" +
+      '<label class="field"><span class="label-row">Items' + ST.info("Leave an empty line between items. The first line of an item is its bold heading. A line such as <code>Since: 2020</code> gets a bold label.", "About items") + '</span><textarea id="elGrItems" rows="6" placeholder="Heading\nText\nLabel: value\n\nNext heading"></textarea></label></div>',
+    ring: '<div class="el-fields" data-kind="ring">' + '<div class="row">' + field("elRgValue", "Value (%)", "e.g. 54") + field("elRgGoal", "Goal (%)", "Optional") + "</div>" +
+      field("elRgCentre", "Centre text", "Empty shows the value") + field("elRgTitle", "Title", "Under the ring") + field("elRgCaption", "Caption", "Optional") +
+      '<div class="field">Thickness' + seg("elRgThick", [["thin", "Thin ring"], ["thick", "Thick donut"]]) + "</div></div>",
     fade: '<div class="el-fields" data-kind="fade">' +
       '<div class="field"><span class="label-row">Picture' + ST.info("Choose a picture here, or leave it empty and select a picture on the slide: the fade and headline go over it.", "About the picture") + '</span>' +
       '<div class="pic-drop el-drop" id="elDrop" tabindex="0" role="button" aria-label="Paste or drop a picture for the image fade"><b>Click here and press Ctrl+V</b><span>or drop a picture, or <a href="#" id="elChoose">choose a file</a></span></div>' +
@@ -350,7 +514,7 @@
     '<div class="field"><span class="label-row">Colour' + ST.info("<b>Theme</b> colours follow the theme. <b>Template</b> colours are the extra colours your template defines, and <b>Yours</b> are the colours saved in Colours. Headers use a darker shade of the colour you pick and lighter bands use tints of it.", "About colour") + '</span>' +
       '<div class="seg col-tabs el-col-tabs" id="elColTabs"><button data-v="theme">Theme</button><button data-v="template">Template</button><button data-v="mine">Yours</button></div>' +
       '<div class="el-colors" id="elColors"></div><div class="help" id="elColNote"></div></div>' +
-    FIELDS.stat + FIELDS.pointer + FIELDS.bignum + FIELDS.fade +
+    FIELDS.stat + FIELDS.pointer + FIELDS.bignum + FIELDS.fade + FIELDS.tiles + FIELDS.stack + FIELDS.callout + FIELDS.grid + FIELDS.ring +
     '<div class="group-label">Size and place</div>' +
     seg("elPlace", [["selection", "Replace shape", "Draw a shape, select it, and the element takes its size and place"], ["size", "Type a size", "A width in g, col or points, at the grid area's top left"]]) +
     '<div class="row el-size"><label class="field"><span class="label-row">Width' + ST.info("Points or formulas with the grid names: <code>3col</code>, <code>2col+gap</code>, <code>8g</code> or <code>240</code>.", "About width") + '</span><input type="text" id="elW" placeholder="e.g. 3col"></label>' +
@@ -364,6 +528,11 @@
     if (kind === "stat") return '<svg viewBox="0 0 60 72"><rect x="8" y="4" width="44" height="64" fill="#fff" stroke="' + c + '" stroke-width="1.6"/><rect x="8" y="4" width="44" height="16" fill="' + c + '"/><rect x="12" y="9" width="16" height="3" fill="#fff"/><rect x="38" y="9" width="10" height="3" fill="#fff"/><path d="M43 17l2-3 2 3z" fill="#fff"/><rect x="8" y="20" width="44" height="10" fill="' + c + '" fill-opacity="0.28"/><rect x="12" y="24" width="22" height="2" fill="' + t + '"/><rect x="8" y="30" width="44" height="1.6" fill="' + c + '"/><rect x="12" y="35" width="3" height="3" fill="' + c + '"/><rect x="18" y="35.5" width="26" height="2" fill="' + t + '"/><rect x="12" y="42" width="3" height="3" fill="' + c + '"/><rect x="18" y="42.5" width="20" height="2" fill="' + t + '"/><rect x="8" y="57" width="44" height="1.6" fill="' + c + '"/><rect x="12" y="61.5" width="14" height="2.4" fill="#555"/></svg>';
     if (kind === "pointer") return '<svg viewBox="0 0 60 72"><rect x="8" y="4" width="44" height="18" fill="' + c + '"/><rect x="8" y="4" width="44" height="18" fill="#000" fill-opacity="0.25"/><rect x="12" y="10" width="24" height="4" fill="#fff"/><rect x="8" y="22" width="44" height="30" fill="' + c + '"/><path d="M13 22h7l-3.5 4z" fill="' + c + '"/><path d="M13 22h7l-3.5 4z" fill="#000" fill-opacity="0.25"/><rect x="12" y="29" width="3" height="3" fill="#fff"/><rect x="18" y="29.5" width="24" height="2" fill="#fff"/><rect x="12" y="36" width="3" height="3" fill="#fff"/><rect x="18" y="36.5" width="18" height="2" fill="#fff"/><rect x="12" y="43" width="3" height="3" fill="#fff"/><rect x="18" y="43.5" width="22" height="2" fill="#fff"/><rect x="8" y="52" width="44" height="16" fill="' + c + '" fill-opacity="0.45"/><path d="M13 52h7l-3.5 4z" fill="' + c + '"/><rect x="12" y="58" width="12" height="1.8" fill="#555"/><rect x="12" y="62" width="22" height="3" fill="#222"/></svg>';
     if (kind === "fade") return '<svg viewBox="0 0 60 72"><defs><linearGradient id="elFadeIco" x1="0" y1="0" x2="0" y2="1"><stop offset="0.2" stop-color="' + c + '"/><stop offset="0.7" stop-color="' + c + '" stop-opacity="0"/></linearGradient></defs><rect x="8" y="4" width="44" height="64" fill="#9aa7b4"/><path d="M8 68 L24 44 L34 54 L44 40 L52 50 V68 Z" fill="#6f7d8c"/><circle cx="40" cy="30" r="5" fill="#c9d2db"/><rect x="8" y="4" width="44" height="64" fill="url(#elFadeIco)"/><rect x="13" y="10" width="26" height="4" fill="#1B2430"/><rect x="13" y="17" width="20" height="4" fill="#1B2430"/></svg>';
+    if (kind === "tiles") return '<svg viewBox="0 0 60 72"><g fill="#fff" stroke="' + c + '" stroke-width="1.4"><rect x="4" y="24" width="15" height="24"/><rect x="22.5" y="24" width="15" height="24"/><rect x="41" y="24" width="15" height="24"/></g><g fill="' + c + '"><rect x="7" y="28" width="9" height="6"/><rect x="25.5" y="28" width="9" height="6"/><rect x="44" y="28" width="9" height="6"/><rect x="7" y="40" width="8" height="2"/><rect x="25.5" y="40" width="7" height="2"/><rect x="44" y="40" width="8" height="2"/></g></svg>';
+    if (kind === "stack") return '<svg viewBox="0 0 60 72"><rect x="12" y="4" width="36" height="64" fill="#fff" stroke="' + c + '" stroke-width="1.4"/><rect x="17" y="10" width="20" height="4" fill="' + c + '"/><rect x="17" y="20" width="14" height="2" fill="#333"/><rect x="17" y="24" width="16" height="7" fill="' + c + '"/><rect x="17" y="35" width="10" height="1" fill="' + c + '" fill-opacity="0.5"/><rect x="17" y="40" width="14" height="2" fill="#333"/><rect x="17" y="44" width="20" height="7" fill="' + c + '"/><rect x="17" y="55" width="10" height="1" fill="' + c + '" fill-opacity="0.5"/><rect x="17" y="59" width="12" height="2" fill="#333"/></svg>';
+    if (kind === "callout") return '<svg viewBox="0 0 60 72"><rect x="6" y="22" width="48" height="28" fill="#fff" stroke="' + c + '" stroke-width="1.6"/><rect x="11" y="28" width="22" height="3.5" fill="' + c + '"/><rect x="11" y="35" width="36" height="2" fill="' + t + '"/><rect x="11" y="40" width="28" height="2" fill="' + t + '"/></svg>';
+    if (kind === "grid") return '<svg viewBox="0 0 60 72"><g fill="' + g + '"><rect x="4" y="12" width="16" height="48"/><rect x="22" y="12" width="16" height="48"/><rect x="40" y="12" width="16" height="48"/></g><g fill="#333"><rect x="7" y="16" width="10" height="2.5"/><rect x="25" y="16" width="10" height="2.5"/><rect x="43" y="16" width="10" height="2.5"/></g><g fill="' + t + '"><rect x="7" y="22" width="9" height="1.6"/><rect x="7" y="26" width="7" height="1.6"/><rect x="25" y="22" width="9" height="1.6"/><rect x="25" y="26" width="7" height="1.6"/><rect x="43" y="22" width="9" height="1.6"/><rect x="43" y="26" width="7" height="1.6"/></g></svg>';
+    if (kind === "ring") return '<svg viewBox="0 0 60 72"><circle cx="30" cy="30" r="17" fill="none" stroke="' + g + '" stroke-width="5"/><path d="M30 13 A17 17 0 1 1 15.3 38.5" fill="none" stroke="' + c + '" stroke-width="5"/><rect x="23" y="27" width="14" height="6" fill="' + c + '"/><rect x="18" y="54" width="24" height="3" fill="#333"/><rect x="21" y="60" width="18" height="2" fill="' + t + '"/></svg>';
     return '<svg viewBox="0 0 60 72"><rect x="10" y="16" width="3" height="40" fill="' + c + '"/><text x="18" y="38" font-family="Segoe UI, Arial, sans-serif" font-weight="700" font-size="20" fill="' + c + '">75%</text><rect x="18" y="44" width="26" height="3" fill="#333"/><rect x="18" y="50" width="32" height="2" fill="' + t + '"/></svg>';
   }
   function renderKinds() {
@@ -439,10 +608,14 @@
     if (!file || !/^image\//.test(file.type || "")) { ST.toast("That isn't a picture. Choose a PNG, JPEG, GIF or BMP.", true); return; }
     fadeFile = file; renderFade();
   }
-  function render() { renderKinds(); renderColors(); renderPlace(); renderFade(); $("elStArrow").checked = ST.state.elStArrow !== false; }
+  function render() {
+    renderKinds(); renderColors(); renderPlace(); renderFade(); $("elStArrow").checked = ST.state.elStArrow !== false;
+    ST.ui.mark($("elGrStyle"), ST.state.elGrStyle); ST.ui.mark($("elRgThick"), ST.state.elRgThick);
+  }
   function build(body) {
     body.appendChild(ST.html(MARKUP));
-    ["elStTitle", "elStValue", "elStSub", "elStBullets", "elStFootB", "elStFootN", "elPtTitle", "elPtBullets", "elPtLabel", "elPtFoot", "elBnNum", "elBnLabel", "elBnNote", "elFdTitle", "elFdFrom", "elFdTo", "elW", "elH"].forEach(function (k) {
+    ["elStTitle", "elStValue", "elStSub", "elStBullets", "elStFootB", "elStFootN", "elPtTitle", "elPtBullets", "elPtLabel", "elPtFoot", "elBnNum", "elBnLabel", "elBnNote", "elFdTitle", "elFdFrom", "elFdTo", "elW", "elH",
+      "elBnTitle", "elBnUnit", "elTiles", "elSkTitle", "elSkItems", "elCoTitle", "elCoText", "elGrTitle", "elGrCols", "elGrItems", "elRgValue", "elRgGoal", "elRgCentre", "elRgTitle", "elRgCaption"].forEach(function (k) {
       ST.bindField($(k), k, k === "elW" || k === "elH" ? { onInput: renderPlace } : null);
     });
     $("elStArrow").addEventListener("change", function () { ST.state.elStArrow = $("elStArrow").checked; ST.save(); });
@@ -451,6 +624,11 @@
     });
     Array.prototype.forEach.call($("elColTabs").children, function (b) {
       b.addEventListener("click", function (ev) { ev.preventDefault(); ST.state.elColTab = b.getAttribute("data-v"); ST.save(); renderColors(); });
+    });
+    ["elGrStyle", "elRgThick"].forEach(function (id) {
+      Array.prototype.forEach.call($(id).children, function (b) {
+        b.addEventListener("click", function (ev) { ev.preventDefault(); ST.state[id] = b.getAttribute("data-v"); ST.save(); ST.ui.mark($(id), ST.state[id]); });
+      });
     });
     Array.prototype.forEach.call($("elFdText").children, function (b) {
       b.addEventListener("click", function (ev) { ev.preventDefault(); ST.state.elFdText = b.getAttribute("data-v"); ST.save(); renderFade(); });
@@ -488,9 +666,9 @@
     levels: [1],
     defaultLevel: 1,
     defaults: defaults,
-    tip: { what: "Drops in prebuilt design elements in your theme colours: stat cards, pointer cards, big numbers and image fades.", steps: ["Pick an element and fill in its text.", "Draw a shape where it should go and select it, or type a width.", "Click Place element, then edit the text on the slide."] },
+    tip: { what: "Drops in prebuilt design elements in your theme colours: stat cards, pointer cards, big numbers, image fades, stat tiles, number stacks, callout boxes, info grids and progress rings.", steps: ["Pick an element and fill in its text.", "Draw a shape where it should go and select it, or type a width.", "Click Place element, then edit the text on the slide."] },
     build: build
   });
 
-  ST._elements = { fadeFill: fadeFill, fadeAngle: fadeAngle, titleDark: titleDark, setFadeFile: setFadeFile, elementXml: elementXml, arrowFor: arrowFor, bullets: bullets, readTheme: readTheme, targetBox: targetBox, place: place, KINDS: KINDS };
+  ST._elements = { checkFields: checkFields, rows: rows, fadeFill: fadeFill, fadeAngle: fadeAngle, titleDark: titleDark, setFadeFile: setFadeFile, elementXml: elementXml, arrowFor: arrowFor, bullets: bullets, readTheme: readTheme, targetBox: targetBox, place: place, KINDS: KINDS };
 })();
