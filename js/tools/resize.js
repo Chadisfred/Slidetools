@@ -16,7 +16,7 @@
 
   var MARKUP =
     '<div class="row">' +
-      '<label class="field"><span class="label-row">Width' + ST.info("Numbers or formulas. <code>g</code> grid spacing, <code>col</code> column width, <code>row</code> row height, <code>gap</code>, <code>w</code> and <code>h</code> the current size. Examples: <code>2col+gap</code>, <code>10g</code>, <code>*2</code>.", "About formulas") + '</span><input type="text" id="resW" placeholder="e.g. 2col+gap"></label>' +
+      '<label class="field"><span class="label-row">Width' + ST.info("Numbers or formulas. <code>g</code> grid spacing, <code>col</code> column width, <code>row</code> row height, <code>gap</code>, <code>w</code> and <code>h</code> the current size. Examples: <code>2col+gap</code>, <code>10g</code>, <code>*2</code>. Plain numbers are inches, or steps of g with Plain numbers are steps of g in the settings menu. <code>in</code>, <code>pt</code>, <code>cm</code> and <code>mm</code> always work.", "About formulas") + '</span><input type="text" id="resW" placeholder="e.g. 2col+gap"></label>' +
       '<label class="field">Height<input type="text" id="resH" placeholder="e.g. 10g"></label>' +
     '</div>' +
     '<div class="calc" id="calc" data-min="2"></div>' +
@@ -93,22 +93,29 @@
   }
 
   function updateCalc() {
-    var parts = [], bad = false, sel = ST.selection;
+    var parts = [], tips = [], bad = false, sel = ST.selection, gFirst = !!ST.lengthOpts();
     [["resW", "Width", "w"], ["resH", "Height", "h"]].forEach(function (f) {
       var text = ST.state[f[0]];
       if (!text || !String(text).trim()) return;
       var line = sel.count && sel.line ? Math.sqrt(sel.w * sel.w + sel.h * sel.h) : 0;
-      var v = ST.evaluate(text, line ? ST.formulaVars(line, line) : ST.formulaVars(sel.count ? sel.w : undefined, sel.count ? sel.h : undefined), f[2]);
+      var v = ST.evalLength(text, line ? ST.formulaVars(line, line) : ST.formulaVars(sel.count ? sel.w : undefined, sel.count ? sel.h : undefined), f[2]);
       if (v === null || v <= 0) { parts.push(f[1] + ": check the formula"); bad = true; }
-      else parts.push((line ? "Length" : f[1]) + " = " + ST.nice(v) + " in (" + ST.gText(v) + ")");
+      else { parts.push((line ? "Length" : f[1]) + " = " + ST.lenText(v) + (gFirst ? "" : " (" + ST.gText(v) + ")")); tips.push(ST.lenAlt(v)); }
     });
     // Nothing typed: show the selected shape's size, in inches and in steps of g
     if (!parts.length && sel.count) {
-      parts.push(sel.line ? "Selected: " + ST.nice(Math.sqrt(sel.w * sel.w + sel.h * sel.h)) + " in long (" + ST.gText(Math.sqrt(sel.w * sel.w + sel.h * sel.h)) + ")"
-        : "Selected: " + ST.nice(sel.w) + " x " + ST.nice(sel.h) + " in (" + ST.gText(sel.w) + " x " + ST.gText(sel.h) + ")");
+      var len = Math.sqrt(sel.w * sel.w + sel.h * sel.h);
+      if (gFirst) {
+        parts.push(sel.line ? "Selected: " + ST.gText(len) + " long" : "Selected: " + ST.gText(sel.w) + " x " + ST.gText(sel.h));
+        tips.push(sel.line ? ST.inText(len) + " long" : ST.nice(sel.w) + " x " + ST.nice(sel.h) + " in");
+      } else {
+        parts.push(sel.line ? "Selected: " + ST.nice(len) + " in long (" + ST.gText(len) + ")"
+          : "Selected: " + ST.nice(sel.w) + " x " + ST.nice(sel.h) + " in (" + ST.gText(sel.w) + " x " + ST.gText(sel.h) + ")");
+      }
     }
     var calc = $("calc");
     ST.readout(calc, parts.join("   "));
+    if (calc) calc.title = gFirst ? tips.join("   ") : "";
     // A problem shows at every level, so the reason is visible before clicking Resize
     if (bad) calc.removeAttribute("data-min"); else calc.setAttribute("data-min", "2");
     calc.className = bad ? "calc bad" : "calc";
@@ -195,7 +202,7 @@
           if (isLine(s) && !isPic[i]) {
             var len = lengthOf(s);
             if (!(len > 0)) { skipped++; continue; }
-            var L = ST.evaluate(lineText, ST.formulaVars(len / PT, len / PT), "w");
+            var L = ST.evalLength(lineText, ST.formulaVars(len / PT, len / PT), "w");
             if (!(L > 0)) { ST.toast("That formula couldn't be worked out.", true); return; }
             var ls = lineSize(s, L * PT);
             updates.push([s, ls[0], ls[1]]); lines++;
@@ -203,8 +210,8 @@
             continue;
           }
           var vars = ST.formulaVars(s.width / PT, s.height / PT);
-          var nw = doW ? ST.evaluate(wText, vars, "w") : null;
-          var nh = doH ? ST.evaluate(hText, vars, "h") : null;
+          var nw = doW ? ST.evalLength(wText, vars, "w") : null;
+          var nh = doH ? ST.evalLength(hText, vars, "h") : null;
           if ((doW && !(nw > 0)) || (doH && !(nh > 0))) { ST.toast("That formula couldn't be worked out.", true); return; }
           if (nw !== null) nw *= PT;
           if (nh !== null) nh *= PT;

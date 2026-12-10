@@ -84,6 +84,54 @@ module.exports = [
     }
   },
   {
+    name: 'plain numbers as steps of g read formulas the right way',
+    async run(t) {
+      const p = await t.open();
+      const r = await p.evaluate(() => {
+        var L = { g: 1, col: 1, row: 1, gap: 1, vgap: 1, w: 1, h: 1 }, vars = { g: 0.25, col: 1.5, row: 1, gap: 0.25, vgap: 0.25, w: 2, h: 1 };
+        var cases = [['1.5', null], ['w+0.5', null], ['+1', 'w'], ['w*2', null], ['2col', null], ['1.5*2', null], ['1.5in', null], ['1.5"', null], ['12pt', null], ['(w-1)/2', null], ['-1', null], ['w/h', null], ['2cm', null], ['x', null]];
+        var round = v => v === null ? null : Math.round(v * 10000) / 10000;
+        return {
+          g: cases.map(c => round(ST.evaluate(c[0], vars, c[1], { plain: 0.25, lengths: L }))),
+          inch: cases.map(c => round(ST.evaluate(c[0], vars, c[1]))),
+          pt: round(ST.evaluatePt('12pt+1in')), count: ST.evaluate('3', null, null)
+        };
+      });
+      t.eq(r.g, [0.375, 2.125, 2.25, 4, 3, 0.75, 1.5, 1.5, 0.1667, 0.875, -0.25, 0.5, 0.7874, null], 'plain numbers are steps of g');
+      t.eq(r.inch, [1.5, 2.5, 3, 4, 3, 3, 1.5, 1.5, 0.1667, 0.5, -1, 2, 0.7874, null], 'without the setting, plain numbers are inches');
+      t.eq([r.pt, r.count], [84, 3], 'points boxes and plain counts unchanged');
+    }
+  },
+  {
+    name: 'the settings menu switches plain numbers to steps of g',
+    async run(t) {
+      const p = await t.open({ panels: { v: 2, open: 'resize', noAutoOpen: true } });
+      const toggle = async () => {
+        await p.click('#settingsBtn'); await p.waitForTimeout(100);
+        await p.click('.menu button:has-text("Plain numbers are steps of g")'); await p.waitForTimeout(250);
+      };
+      await select(p, ['100']);
+      const before = await p.evaluate(() => ({ calc: document.getElementById('calc').textContent, ruler: document.getElementById('ruler').textContent }));
+      const c = await t.count(p, toggle, 300);
+      const g = await p.evaluate(() => ({ on: ST.state.unitG, spacing: ST.grid.spacing, calc: document.getElementById('calc').textContent, title: document.getElementById('calc').title,
+        ruler: document.getElementById('ruler').textContent, rulerTip: (document.querySelector('#ruler .ruler-in') || {}).title, saved: JSON.parse(localStorage.getItem('slideToolsSettings') || '{}').unitG }));
+      t.ok(/ in /.test(before.calc) && / in/.test(before.ruler), 'inches first before: ' + before.calc + ' | ' + before.ruler);
+      t.ok(g.on && /^Selected: [\d.≈]+g x [\d.≈]+g$/.test(g.calc) && / in$/.test(g.title), 'Size readout in g with inches in the tooltip: ' + g.calc + ' | ' + g.title);
+      t.ok(!/ in/.test(g.ruler) && / in$/.test(g.rulerTip), 'ruler in g: ' + g.ruler + ' | ' + g.rulerTip);
+      t.eq(g.saved, true, 'setting saved');
+      t.budget('switch plain numbers to g: PowerPoint runs', c.runs, 0);
+      // Resize with a plain 6 makes the shape 6g wide
+      await p.fill('#resW', '6'); await p.waitForTimeout(200);
+      t.ok(/^Width = 6g$/.test(await p.$eval('#calc', e => e.textContent)), 'Width = 6g');
+      const before2 = await p.evaluate(() => __m.byId('100').left);
+      await p.evaluate(() => { ST.state.arrNudge = '1'; return ST._arrange.nudge(1, 0); }); await p.waitForTimeout(300);
+      const moved = await p.evaluate(b => Math.round((__m.byId('100').left - b) * 100) / 100, before2);
+      t.eq(moved, Math.round(g.spacing * 72 * 100) / 100, 'Nudge by 1 moves one g');
+      await toggle();
+      t.ok(/^Width = 6 in/.test(await p.$eval('#calc', e => e.textContent)), 'back to inches');
+    }
+  },
+  {
     name: 'Snap settings are shared by Grid, Position and Size',
     async run(t) {
       const p = await t.open({ panels: { stacked: true, v: 2, levels: { layout: 3, arrange: 3, resize: 3 } } });

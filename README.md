@@ -73,6 +73,7 @@ Click a button to open that tool. The other tools close, so there is little scro
 1. Pin a tool with the pin in its header to keep it open while you open another, for example Size and Position together. Pinned tools show first and have a dot on their button.
 2. The panel follows the selection. Selecting a picture opens Images, a table opens Tables, a chart opens Charts, and clicking into text opens Typography. Selecting shapes never changes what is open. The matching button gets a dashed outline either way, and Open tools with the selection in the settings menu turns the opening off.
 3. Show all tools in one list, in the settings menu, brings back the stacked view, where each tool folds and unfolds on its own.
+4. Plain numbers are steps of g, in the settings menu, makes a plain number in Size, Position and Copies mean steps of g instead of inches, so `1.5` is `1.5g` and `w+1` is the width plus one step. Numbers that multiply stay plain (`w*2` doubles), typed units such as `1in` or `12pt` always win, and the readouts and ruler show g first with inches in their tooltips.
 
 Every tool header has the same controls:
 
@@ -85,7 +86,7 @@ Every tool header has the same controls:
 | i icon | Hover or tab to it for a short guide to the tool |
 | Three dots | Move earlier, move later, reset the tool to its defaults, or hide it |
 
-The sliders button at the top right shows the versions and updates, and lists every tool so you can show or hide each one. It also has Show all tools in one list, Open tools with the selection, Unpin all (or Unfold all and Fold all in the one list view), Share settings, Keyboard shortcuts, Ask before replacing a slide again and Reset panel arrangement.
+The sliders button at the top right shows the versions and updates, and lists every tool so you can show or hide each one. It also has Show all tools in one list, Open tools with the selection, Plain numbers are steps of g, Unpin all (or Unfold all and Fold all in the one list view), Share settings, Keyboard shortcuts, Ask before replacing a slide again and Reset panel arrangement.
 
 The circular arrow next to it repeats the last action on the current selection, with the same values. Hover it to see what it will do. It covers Resize, Match size, Make copies, Align, Distribute, Even gaps, Snap, Round corners, and applying a style or colour.
 

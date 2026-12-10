@@ -60,7 +60,7 @@
   }
   function amount(key) {
     ST.calculate();
-    var v = ST.evaluate(ST.state[key], ST.formulaVars(), null);
+    var v = ST.evalLength(ST.state[key], ST.formulaVars(), null);
     return v === null ? null : v * PT;
   }
 
@@ -232,7 +232,9 @@
     var el = $("arrGapCalc");
     if (!el) return;
     var v = amount("arrGap");
-    ST.readout(el, String(ST.state.arrGap || "").trim() ? (v === null ? "Gap: check the formula" : "Gap = " + ST.exact(v / PT) + " in") : "");
+    var typed = String(ST.state.arrGap || "").trim(), gFirst = !!ST.lengthOpts();
+    ST.readout(el, typed ? (v === null ? "Gap: check the formula" : "Gap = " + (gFirst ? ST.gText(v / PT) : ST.exact(v / PT) + " in")) : "");
+    el.title = typed && v !== null && gFirst ? ST.exact(v / PT) + " in" : "";
     el.className = v === null ? "calc bad" : "calc";
   }
 

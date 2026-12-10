@@ -22,7 +22,9 @@
     else if (!sel.count) { text = "Nothing selected"; html = '<span class="ruler-note">Select a shape to measure it</span>'; }
     else if (sel.count === 1) {
       text = "1 shape  " + ST.nice(sel.w) + " x " + ST.nice(sel.h) + " in";
-      html = '<span class="ruler-in"><b>' + ST.nice(sel.w) + '</b> \u00d7 <b>' + ST.nice(sel.h) + '</b> in</span>' + (g > 0 ? '<span class="ruler-g">' + gx(sel.w) + " \u00d7 " + gx(sel.h) + "</span>" : "");
+      // With plain numbers in g, the g values are the large ones and inches go to the tooltip
+      html = ST.lengthOpts() ? '<span class="ruler-in" title="' + ST.nice(sel.w) + " \u00d7 " + ST.nice(sel.h) + ' in"><b>' + gx(sel.w) + '</b> \u00d7 <b>' + gx(sel.h) + "</b></span>"
+        : '<span class="ruler-in"><b>' + ST.nice(sel.w) + '</b> \u00d7 <b>' + ST.nice(sel.h) + '</b> in</span>' + (g > 0 ? '<span class="ruler-g">' + gx(sel.w) + " \u00d7 " + gx(sel.h) + "</span>" : "");
     } else { text = sel.count + " shapes selected"; html = '<span class="ruler-in"><b>' + sel.count + '</b> shapes selected</span>'; }
     pill.textContent = text; pill.className = "pill" + (sel.count ? " on" : "");
     if (ruler) {

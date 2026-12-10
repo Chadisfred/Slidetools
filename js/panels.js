@@ -366,6 +366,10 @@
     items.push("sep");
     items.push({ label: "Show all tools in one list", checked: !!layout.stacked, action: function () { layout.stacked = !layout.stacked; saveLayout(); applyAll(); } });
     items.push({ label: "Open tools with the selection", checked: !layout.noAutoOpen, action: function () { layout.noAutoOpen = !layout.noAutoOpen; saveLayout(); } });
+    items.push({ label: "Plain numbers are steps of g", checked: !!ST.state.unitG, action: function () {
+      ST.state.unitG = !ST.state.unitG; ST.save(); ST.changed();
+      ST.toast(ST.state.unitG ? "Plain numbers now mean steps of g in Size, Position and Copies. Type in for inches." : "Plain numbers now mean inches.");
+    } });
     if (layout.stacked) {
       items.push({ label: "Unfold all", action: function () { layout.folded = {}; saveLayout(); applyAll(); } });
       items.push({ label: "Fold all", action: function () { layout.order.forEach(function (id) { layout.folded[id] = true; }); saveLayout(); applyAll(); } });

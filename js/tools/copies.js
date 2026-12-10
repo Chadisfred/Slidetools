@@ -50,10 +50,11 @@
     S = S || ST.state;
     var vars = ST.formulaVars(wIn, hIn), a0 = S.anchor || 0, f = { x: (a0 % 3) / 2, y: Math.floor(a0 / 3) / 2 };
     var num = function (text, fallback) { var x = String(text || "").trim(); if (!x) return fallback; return ST.evaluate(x, vars, null); };
-    var mh = num(S.cpMoveH, NaN), mv = num(S.cpMoveV, NaN), sx = num(S.cpScaleH, 100), sy = num(S.cpUniform ? S.cpScaleH : S.cpScaleV, 100), a = num(S.cpRotate, 0);
+    var len = function (text, fallback) { var x = String(text || "").trim(); if (!x) return fallback; return ST.evalLength(x, vars, null); };
+    var mh = len(S.cpMoveH, NaN), mv = len(S.cpMoveV, NaN), sx = num(S.cpScaleH, 100), sy = num(S.cpUniform ? S.cpScaleH : S.cpScaleV, 100), a = num(S.cpRotate, 0);
     var names = "w, h, g, gap, vgap, col and row";
     var moveBad = function (label, text, example, which) {
-      var why = ST.formulaProblem(text, vars), hint = /isn't a name/.test(why) ? " The names you can use are " + names + "." : "";
+      var why = ST.lengthProblem(text, vars), hint = /isn't a name/.test(why) ? " The names you can use are " + names + "." : "";
       return { bad: label + " " + (why || "can't be read") + "." + hint + " Change it to something like " + example + ", or clear the box for no movement " + which + ".", field: label === "Move across" ? "cpMoveH" : "cpMoveV" };
     };
     if (mh === null) return moveBad("Move across", S.cpMoveH, "w+gap", "across");
