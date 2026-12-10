@@ -2,6 +2,17 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.10.0] 2026-12-10
+
+### Added
+
+1. Elements: Stat tiles, a row of outlined tiles each with a big number and a short label, typed one per line as `number | label`. One table.
+2. Elements: Number stack, a title over labels and big numbers with smaller units, with thin lines between entries, in an outlined panel. One table.
+3. Elements: Callout box, an outlined box with a coloured title and a sentence or two. One table cell.
+4. Elements: Info grid, items in 2 to 5 columns, each with a bold heading and lines of text, as grey columns or in one outlined box. For profiles, dates and facts. One table.
+5. Elements: Progress ring, a ring that fills clockwise to a value with the value in the centre, an optional goal tick, and a title and caption under it. A thick donut style gives a share donut.
+6. Elements: the Big number takes an optional Title above it and a Unit, a smaller word after the number.
+
 ## [4.9.0] 2026-12-10
 
 ### Added

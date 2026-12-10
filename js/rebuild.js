@@ -471,13 +471,14 @@
   function txBody(paras, inset, anchor) {
     return '<p:txBody><a:bodyPr wrap="square" lIns="' + emu(inset.l) + '" tIns="' + emu(inset.t) + '" rIns="' + emu(inset.r) + '" bIns="' + emu(inset.b) + '" anchor="' + (anchor || "t") + '" rtlCol="0"><a:noAutofit/></a:bodyPr><a:lstStyle/>' + paras.join("") + "</p:txBody>";
   }
+  // o: { fill, fillXml, line { c, w }, geom (a preset), adj { name: value } for the preset, rot, text }
   function sp(id, name, b, o) {
     o = o || {};
     var xf = '<a:xfrm' + (o.rot ? ' rot="' + o.rot + '"' : "") + '><a:off x="' + emu(b.x) + '" y="' + emu(b.y) + '"/><a:ext cx="' + emu(b.w) + '" cy="' + emu(b.h) + '"/></a:xfrm>';
     var fill = o.fillXml || (o.fill ? "<a:solidFill>" + o.fill + "</a:solidFill>" : "<a:noFill/>");
     var tx = o.text || txBody([para([{ t: "", sz: 12, c: colourXml("tx1") }])], { l: 0, t: 0, r: 0, b: 0 });
     return '<p:sp><p:nvSpPr><p:cNvPr id="' + id + '" name="' + safe(name) + '"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>' +
-      '<p:spPr>' + xf + '<a:prstGeom prst="' + (o.geom || "rect") + '"><a:avLst/></a:prstGeom>' + fill + lineXml(o.line ? emu(o.line.w) : 0, o.line ? o.line.c : null) + "</p:spPr>" + tx + "</p:sp>";
+      '<p:spPr>' + xf + '<a:prstGeom prst="' + (o.geom || "rect") + '">' + (o.adj ? "<a:avLst>" + Object.keys(o.adj).map(function (k) { return '<a:gd name="' + k + '" fmla="val ' + Math.round(o.adj[k]) + '"/>'; }).join("") + "</a:avLst>" : "<a:avLst/>") + "</a:prstGeom>" + fill + lineXml(o.line ? emu(o.line.w) : 0, o.line ? o.line.c : null) + "</p:spPr>" + tx + "</p:sp>";
   }
   function group(id, name, b, kids) {
     return '<p:grpSp xmlns:p="' + NS_P + '" xmlns:a="' + NS_A + '"><p:nvGrpSpPr><p:cNvPr id="' + id + '" name="' + safe(name) + '"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>' +

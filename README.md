@@ -243,7 +243,7 @@ Tips:
 
 ### Elements
 
-Prebuilt design elements in your theme colours: a stat card with a value and an up or down arrow, a pointer card with bands joined by small pointers, a big number, and an image fade: a picture with your colour fading over it under a headline.
+Prebuilt design elements in your theme colours: a stat card with a value and an up or down arrow, a pointer card with bands joined by small pointers, a big number (with an optional title and unit), an image fade (a picture with your colour fading over it under a headline), a row of stat tiles, a number stack, a callout box, an info grid of items in grey columns or an outlined box, and a progress ring that fills to a value with an optional goal tick.
 
 | Level | Shows |
 | --- | --- |
@@ -259,6 +259,7 @@ Tips:
 6. Elements use as few boxes as possible, with the text inside its band and real bullets. The Stat card and the Big number are PowerPoint tables: their rows grow as you type, and where two bands meet there is one shared line. The Pointer card is a group of three bands and two small pointers, and the Image fade is the picture plus one fade shape that holds the headline.
 7. Add-ins can't set bullets or theme tints directly, so the slide is swapped for an identical copy with the element, in memory.
 8. Image fade takes a picture you choose, drop or paste, or a picture selected on the slide. Fade from is a compass of the four sides and four corners, where the colour is solid. A corner fades straight across to the opposite corner, whatever the picture's shape. Angle takes any angle instead, with 0 at the top turning clockwise, so 30 is a little right of the top. Solid until and Clear by set where the fade starts and ends, and the headline sits in the solid part. Headline colour Auto picks dark text on a light colour and white on a dark one. A chosen file goes in at full resolution and in its own format, cropped to fill the box. A selected picture keeps its crop, and PowerPoint's Crop still works on it inside the group.
+9. Stat tiles take one tile per line as `number | label`, and a Number stack one entry per line as `label | number | unit`. Info grid items are separated by an empty line: the first line is the bold heading, and a line such as `Since: 2020` gets a bold label. Progress ring takes a Value and an optional Goal as percentages.
 
 ### Typography
 
