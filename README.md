@@ -588,6 +588,7 @@ js/tools/typography.js   Typography tool (spacing, kerning, baseline, margins, a
 js/rebuild.js            In-memory slide rebuild used to crop pictures and make copies, plus zip reading and the shared theme cache
 js/crop.js               Picture cropping for Size
 js/picture.js            Reading, resizing and crop maths for pictures, shared by Images and Elements
+js/review.js             Update all: scan the slides, review linked items and lookalikes, apply, shared by Text styles and Shape styles
 js/clone.js              Copy maths and slide edits for Copies
 js/shortcuts.js          Keyboard shortcuts: names each action and connects it to the tools
 js/update.js             Versions and updates in the settings menu

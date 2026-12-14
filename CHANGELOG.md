@@ -2,6 +2,13 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.12.1] 2026-12-14
+
+### Changed
+
+1. Update all in Text styles and Shape styles runs through one shared review, `ST.review` in `js/review.js`, instead of a copy in each tool. Each tool only says how to scan, sort and write its own text or shapes. What you see and the PowerPoint work it does are unchanged.
+2. New checks cover Update all in both tools from scan to review to update, and fail when a tool builds its own Update all review. Tables' Update all has no review step and stays as it is.
+
 ## [4.12.0] 2026-12-14
 
 ### Added

@@ -26,8 +26,6 @@
   var styles = [];        // [{ id, name, font, applied }]
   var editing = null;     // id being edited, or "new"
   var draft = null;       // sampled or new style waiting for a name
-  var review = null;      // Update all results waiting for confirmation
-  var busy = false;
 
   // ---------- Font properties ----------
   var BASIC_PROPS = ["name", "size", "bold", "italic", "underline"];
@@ -484,99 +482,53 @@
   var getShape = ST.deck.shapeAt;
 
   // ---------- Update all ----------
-  function updateAll() {
-    if (!ST.needOffice()) return;
-    if (!ST.require("1.5", "update styles")) return;
-    if (!styles.length) { ST.toast("Save a style first.", true); return; }
-    if (busy) return;
-    busy = true;
-    review = { scanning: true };
-    render();
-    PowerPoint.run(function (context) {
-      return scanDeck(context);
-    }).then(function (result) {
-      var groupsById = {};
-      styles.forEach(function (s) { groupsById[s.id] = { style: s, linked: [], look: [], choice: "leave" }; });
-      addDeckFonts(result.segs.map(function (x) { return x.font.name; }));
-      if (deckFontsState === "idle") deckFontsState = "done";
-      result.segs.forEach(function (seg) {
-        if (!/\S/.test(seg.text)) return;
-        var c = classify(seg.font, seg.e.tags);
-        if (c.kind === "linked") groupsById[c.style.id].linked.push(seg);
-        else if (c.kind === "lookalike") { seg.choice = null; groupsById[c.style.id].look.push(seg); }
+  var CHOICES = [["leave", "Leave them alone"], ["full", "Apply style and colour"], ["keep", "Apply style, keep their colour"]];
+  var updater = ST.review({
+    lib: lib, list: function () { return styles; }, props: "font",
+    action: "update styles", empty: "Save a style first.", batch: BATCH, choices: CHOICES,
+    scan: function (context) {
+      return scanDeck(context).then(function (result) {
+        addDeckFonts(result.segs.map(function (x) { return x.font.name; }));
+        if (deckFontsState === "idle") deckFontsState = "done";
+        return { items: result.segs, slideCount: result.slideCount };
       });
-      var list = styles.map(function (s) { return groupsById[s.id]; }).filter(function (g) {
-        return (g.linked.length && pending(g.style)) || g.look.length;
-      });
-      busy = false;
-      if (!list.length) {
-        review = null;
-        styles.forEach(function (s) { s.applied = clone(s.font); });
-        saveStyles();
-        ST.toast("Everything is up to date. No lookalikes found on " + ST.plural(result.slideCount, "slide") + ".");
-        return;
+    },
+    skip: function (seg) { return !/\S/.test(seg.text); },
+    classify: function (seg) { return classify(seg.font, seg.e.tags); },
+    // Linked text keeps its own changes. A lookalike gets the style, and its shape is tagged
+    // with the style (and the colour it kept) once every batch is written.
+    write: function (context, j, run) {
+      var shapes = run.shapes = run.shapes || {}, tagsToAdd = run.tags = run.tags || {};
+      var e = j.item.e, key = e.sid + "/" + e.path.join("/");
+      var shape = shapes[key] || (shapes[key] = getShape(context, e.sid, e.path));
+      var range = shape.textFrame.textRange.getSubstring(j.item.start, j.item.len);
+      if (j.mode === "linked") writeFont(range, j.style, { keepOverrides: true, current: j.item.font });
+      else {
+        writeFont(range, j.style, { keepColor: j.mode === "keep", current: j.item.font });
+        var tg = tagsToAdd[key] || (tagsToAdd[key] = { shape: shape, e: e, adds: [] });
+        var kept = j.mode === "keep" && base(j.item.font.color) !== base(j.style.font.color) ? j.item.font.color : null;
+        tg.adds.push({ id: j.style.id, kept: kept });
       }
-      review = { groups: list, slideCount: result.slideCount };
-      render();
-    }).catch(function (e) {
-      busy = false; review = null; render();
-      ST.toast("Couldn't scan the slides: " + ST.reason(e), true);
-    });
-  }
-
-  function confirmUpdate() {
-    if (!review || !review.groups || busy) return;
-    busy = true;
-    var jobs = [];
-    review.groups.forEach(function (g) {
-      if (pending(g.style)) g.linked.forEach(function (seg) { jobs.push({ seg: seg, style: g.style, mode: "linked" }); });
-      g.look.forEach(function (seg) {
-        var choice = seg.choice || g.choice;
-        if (choice !== "leave") jobs.push({ seg: seg, style: g.style, mode: choice });
+    },
+    finish: function (context, run) {
+      var tagsToAdd = run.tags || {};
+      Object.keys(tagsToAdd).forEach(function (k) {
+        var tg = tagsToAdd[k], value = tg.e.tagValue;
+        tg.adds.forEach(function (x) { value = tagWith(value, x.id, x.kept); });
+        tg.shape.tags.add(SHAPE_TAG, value);
       });
-    });
-    var changed = jobs.length;
-    PowerPoint.run(function (context) {
-      var shapes = {}, tagsToAdd = {};
-      var i = 0;
-      function next() {
-        if (i >= jobs.length) {
-          Object.keys(tagsToAdd).forEach(function (k) {
-            var t = tagsToAdd[k], value = t.e.tagValue;
-            t.adds.forEach(function (a) { value = tagWith(value, a.id, a.kept); });
-            t.shape.tags.add(SHAPE_TAG, value);
-          });
-          return context.sync();
-        }
-        jobs.slice(i, i + BATCH).forEach(function (j) {
-          var e = j.seg.e, key = e.sid + "/" + e.path.join("/");
-          var shape = shapes[key] || (shapes[key] = getShape(context, e.sid, e.path));
-          var range = shape.textFrame.textRange.getSubstring(j.seg.start, j.seg.len);
-          if (j.mode === "linked") writeFont(range, j.style, { keepOverrides: true, current: j.seg.font });
-          else {
-            writeFont(range, j.style, { keepColor: j.mode === "keep", current: j.seg.font });
-            var t = tagsToAdd[key] || (tagsToAdd[key] = { shape: shape, e: e, adds: [] });
-            var kept = j.mode === "keep" && base(j.seg.font.color) !== base(j.style.font.color) ? j.seg.font.color : null;
-            t.adds.push({ id: j.style.id, kept: kept });
-          }
-        });
-        i += BATCH;
-        return context.sync().then(next);
-      }
-      return next();
-    }).then(function () {
-      styles.forEach(function (s) { s.applied = clone(s.font); });
-      busy = false; review = null;
-      return saveStyles().then(function () {
-        ST.toast(changed ? "Updated " + ST.plural(changed, "piece") + " of text." : "Styles saved. Nothing on the slides needed changing.");
-        refreshStatus();
-      });
-    }).catch(function (e) {
-      busy = false;
-      ST.toast("Update stopped: " + ST.reason(e) + ". Some text may already be updated, use Undo if needed.", true);
-      render();
-    });
-  }
+      return context.sync();
+    },
+    slideOf: function (seg) { return seg.e.si; },
+    label: function (seg) { return seg.text.length > 34 ? seg.text.slice(0, 33) + "…" : seg.text; },
+    show: function (seg) { showSeg(seg); },
+    words: { linked: "linked piece", item: "piece", show: "Select this text on the slide",
+             done: function (n) { return "Updated " + ST.plural(n, "piece") + " of text."; },
+             none: "Styles saved. Nothing on the slides needed changing.", stopped: "Some text may already be updated" },
+    ids: { cancel: "reviewCancel", go: "reviewGo" },
+    render: function () { render(); }, updated: function () { refreshStatus(); }
+  });
+  var updateAll = updater.start;
 
   function showSeg(seg) {
     ST.run(function (context) {
@@ -720,7 +672,7 @@
     list.hidden = false; rev.hidden = true;
     $("styleActions").hidden = false;
 
-    if (review) { renderReview(rev); list.hidden = true; $("styleActions").hidden = true; return; }
+    if (updater.active()) { updater.render(rev); list.hidden = true; $("styleActions").hidden = true; return; }
 
     if (editing === "new") {
       form.innerHTML = editorMarkup("", draft.font, true);
@@ -803,66 +755,6 @@
     $("sSave").addEventListener("click", saveEditor);
     $("styleName").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); saveEditor(); } });
     if (id) $("sDelete").addEventListener("click", function () { deleteStyle(id); });
-  }
-
-  var CHOICES = [["leave", "Leave them alone"], ["full", "Apply style and colour"], ["keep", "Apply style, keep their colour"]];
-  function renderReview(el) {
-    el.hidden = false;
-    if (review.scanning) { el.innerHTML = '<div class="muted-note">Checking every slide. Masters and layouts are left alone.</div>'; return; }
-    var html = '<div class="group-label">Update all, ' + ST.plural(review.slideCount, "slide") + ' checked</div>';
-    el.innerHTML = html;
-    review.groups.forEach(function (g, gi) {
-      var box = document.createElement("div");
-      box.className = "review-group";
-      var slidesLinked = {};
-      g.linked.forEach(function (s) { slidesLinked[s.e.si] = 1; });
-      var lines = '<div class="review-title"></div>';
-      if (g.linked.length) {
-        lines += '<div class="review-line">' + (pending(g.style)
-          ? ST.plural(g.linked.length, "linked piece") + " on " + ST.plural(Object.keys(slidesLinked).length, "slide") + " will update. Local changes are kept."
-          : ST.plural(g.linked.length, "linked piece") + ", nothing to change.") + "</div>";
-      }
-      if (g.look.length) {
-        lines += '<div class="review-line">' + ST.plural(g.look.length, "piece") + (g.look.length === 1 ? " looks like this style but isn't linked.</div>" : " look like this style but aren't linked.</div>") +
-          '<label class="field">For those<select class="look-choice">' + CHOICES.map(function (c) { return '<option value="' + c[0] + '">' + c[1] + "</option>"; }).join("") + "</select></label>" +
-          '<button class="link-btn review-toggle">Review each one</button><div class="review-items" hidden></div>';
-      }
-      box.innerHTML = lines;
-      box.querySelector(".review-title").textContent = g.style.name;
-      var sel = box.querySelector(".look-choice");
-      if (sel) {
-        sel.value = g.choice;
-        sel.addEventListener("change", function () { g.choice = sel.value; });
-        var items = box.querySelector(".review-items");
-        box.querySelector(".review-toggle").addEventListener("click", function () {
-          items.hidden = !items.hidden;
-          if (!items.hidden && !items.children.length) renderItems(items, g);
-        });
-      }
-      el.appendChild(box);
-    });
-    var actions = document.createElement("div");
-    actions.className = "btn-row";
-    actions.innerHTML = '<button class="btn" id="reviewCancel">Cancel</button><button class="btn primary" id="reviewGo">Update</button>';
-    el.appendChild(actions);
-    $("reviewCancel").addEventListener("click", function () { review = null; render(); });
-    $("reviewGo").addEventListener("click", confirmUpdate);
-  }
-  function renderItems(el, g) {
-    g.look.forEach(function (seg) {
-      var row = document.createElement("div");
-      row.className = "review-item";
-      row.innerHTML = '<button class="link-btn item-show"></button><select class="item-choice"><option value="">Same as above</option>' +
-        CHOICES.map(function (c) { return '<option value="' + c[0] + '">' + c[1] + "</option>"; }).join("") + "</select>";
-      var snippet = seg.text.length > 34 ? seg.text.slice(0, 33) + "…" : seg.text;
-      row.querySelector(".item-show").textContent = "Slide " + (seg.e.si + 1) + ": " + snippet;
-      row.querySelector(".item-show").title = "Select this text on the slide";
-      row.querySelector(".item-show").addEventListener("click", function () { showSeg(seg); });
-      var sel = row.querySelector(".item-choice");
-      sel.value = seg.choice || "";
-      sel.addEventListener("change", function () { seg.choice = sel.value || null; });
-      el.appendChild(row);
-    });
   }
 
   // ---------- Build ----------
