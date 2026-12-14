@@ -90,7 +90,7 @@ The sliders button at the top right shows the versions and updates, and lists ev
 
 The circular arrow next to it repeats the last action on the current selection, with the same values. Hover it to see what it will do. It covers Resize, Match size, Make copies, Align, Distribute, Even gaps, Snap, Round corners, and applying a style or colour.
 
-Share settings copies a settings code for your text styles, shape styles, table styles, colours and grid presets. Send it to someone, and they paste it under Import, then choose Merge (add new items and update ones with the same name) or Replace. The code is plain text you copy and paste yourself.
+Share settings copies a settings code for your text styles, shape styles, table styles, chart styles, colours, grid presets and animation presets. Send it to someone, and they paste it under Import, then choose Merge (add new items and update ones with the same name) or Replace. The code is plain text you copy and paste yourself.
 
 Cropping pictures and making copies replace the slide with an edited copy. The first time, a message explains that slide comments may not carry over and Undo takes more than one step, with a Don't ask again box. The copy goes in before the original is removed, pictures go back exactly as they were, and if someone else changes the slide in the meantime, nothing is changed and a message asks you to try again.
 
@@ -646,7 +646,7 @@ There is no build step. GitHub Pages serves the files as they are.
    | `data-min="3"` | Full only |
    | `data-max="1"` | Basic only |
 
-4. Useful helpers on `window.ST`: `state`, `changed()`, `on("change" | "selection" | "reset" | "layout", fn)`, `selection`, `withSelection(props, task)`, `run(task)`, `toast(message, isBad)`, `supports(version)`, `require(need, action, api)` (checks a PowerPoint feature and says why it is missing), `evaluate(text, vars)`, `fieldNumber(input, fallback, max)`, `color` (hex, RGB, HSL and shades). Check these before writing a helper of your own: a function two tools need belongs in `js/core.js` or a shared module. A tool that another tool calls gives that part a public name, such as `ST.position` or `ST.palette`. `ST._<tool>` handles are for tests only.
+4. Useful helpers on `window.ST`: `state`, `changed()`, `on("change" | "selection" | "reset" | "layout", fn)`, `selection`, `withSelection(props, task)`, `run(task)`, `toast(message, isBad)`, `supports(version)`, `require(need, action, api)` (checks a PowerPoint feature and says why it is missing), `evaluate(text, vars)`, `fieldNumber(input, fallback, max)`, `color` (hex, RGB, HSL and shades). Check these before writing a helper of your own: a function two tools need belongs in `js/core.js` or a shared module. A tool that another tool calls gives that part a public name, such as `ST.position` or `ST.palette`. `ST._<tool>` handles are for tests only. A list saved in the presentation uses `ST.library({ key, noun, get, set, ..., share })`, which reads and saves it and adds it to Share settings.
 
 5. Add a manual page `manual/<id>.html` named after the tool's `id`, so How to use in the tool's menu opens it. Follow the other tool pages: overview, annotated panel with a reference row (`data-control`) for every control, how it works, recipes, limits, messages and related tools. Link it from `manual.html` and the sidebar on every page.
 

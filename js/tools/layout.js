@@ -262,6 +262,16 @@
     ST.toast("Deleted preset “" + (p ? p.name : "") + "”.");
   }
 
+  // Share settings: your grid presets, kept on this computer
+  ST.shareable({
+    id: "presets", label: "Layout presets", order: 6,
+    list: function () { return ST.state.customPresets || []; },
+    put: function (list) { ST.state.customPresets = list; ST.changed(); ST.emit("reset"); return Promise.resolve(); },
+    out: function (p) { return ST.deepCopy(p); },
+    make: function (p, id, ctx) { var n = ST.deepCopy(p); n.id = "u" + ctx.stamp + "_" + id; n.user = true; return n; },
+    update: function (h, p) { Object.keys(p).forEach(function (k) { if (k !== "id") h[k] = ST.deepCopy(p[k]); }); }
+  });
+
   // ---------- Slide actions ----------
   function useArea() {
     if (!ST.needOffice()) return;

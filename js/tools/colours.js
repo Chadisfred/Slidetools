@@ -404,6 +404,16 @@
     build: build
   });
 
+  // Share settings: colours are added by hex, and one already in the list is kept as it is
+  ST.shareable({
+    id: "colours", label: "Colours", order: 5,
+    ensure: function () { return ensure(); }, list: function () { return palette; },
+    put: function (list) { return ST._colours.put(list); },
+    out: function (c) { return { hex: c.hex, name: c.name || "" }; },
+    make: function (c) { return { hex: c.hex, name: c.name || "" }; },
+    same: function (a, b) { return String(a.hex).toUpperCase() === String(b.hex).toUpperCase(); }
+  });
+
   // Exposed for testing only
   ST._colours = { get: function () { return palette; }, theme: function () { return theme; }, template: function () { return template; }, put: function (list) { palette = list; loaded = true; loading = Promise.resolve(list); return save(); }, ensure: function () { return ensure(); } };
 })();

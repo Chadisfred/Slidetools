@@ -68,15 +68,24 @@
   function key(name) { return String(name || "").trim().toLowerCase(); }
   function nextId(list) { return list.reduce(function (m, s) { return Math.max(m, +s.id || 0); }, 0) + 1; }
 
-  // Each part: what it's called, how to read it and how to store it.
+  // The parts a settings code can carry. Each list registers itself, so a new saved list is
+  // shareable without changes here. A part:
+  //   id, label   key in the code (never change it) and the name shown
+  //   order       import order: a part whose items point at another part's ids comes after it
+  //   ensure()    resolves once the list is read; list() the items; put(list) saves a new list
+  //   out(item)   what goes in the code for one item
+  //   make(item, id, ctx)    a new item from the code, with its new id (ctx.idMap is shared)
+  //   update(have, item, ctx) changes an item with the same name, or leave out to skip matches
+  //   same(a, b)  optional: when two items match (default: the same name, any case)
+  var registered = [];
+  ST.shareable = function (part) {
+    registered = registered.filter(function (p) { return p.id !== part.id; }).concat([part]);
+    registered.sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+  };
   function parts() {
-    var out = [];
-    if (ST._styles) out.push({ id: "textStyles", label: "Text styles", get: function () { return ST._styles.get().map(function (s) { return { id: s.id, name: s.name, font: s.font }; }); } });
-    if (ST._shapeStyles) out.push({ id: "shapeStyles", label: "Shape styles", get: function () { return ST._shapeStyles.get().map(function (s) { return { id: s.id, name: s.name, props: s.props }; }); } });
-    if (ST._tables) out.push({ id: "tableStyles", label: "Table styles", get: function () { return ST._tables.get().map(function (s) { return { id: s.id, name: s.name, props: s.props }; }); } });
-    if (ST._colours) out.push({ id: "colours", label: "Colours", get: function () { return ST._colours.get().map(function (c) { return { hex: c.hex, name: c.name || "" }; }); } });
-    out.push({ id: "presets", label: "Layout presets", get: function () { return (ST.state.customPresets || []).map(function (p) { return clone(p); }); } });
-    return out;
+    return registered.map(function (p) {
+      return { id: p.id, label: p.label, get: function () { return p.list().map(p.out); }, part: p };
+    });
   }
   function encode(data) {
     var bytes = new TextEncoder().encode(JSON.stringify(data)), s = "";
@@ -100,58 +109,23 @@
     return encode(data);
   };
 
-  // Merges or replaces each chosen part. Resolves a summary per part.
+  // Merges or replaces each chosen part, in order. Resolves a summary per part.
   function importData(data, which, replace) {
     return ensureAll().then(function () { return importNow(data, which, replace); });
   }
   function importNow(data, which, replace) {
-    var summary = [], idMap = {}, jobs = [];
-    var mergeNamed = function (have, incoming, make, update) {
-      var list = replace ? [] : have.map(clone), added = 0, updated = 0;
-      incoming.forEach(function (item) {
-        var hit = list.filter(function (x) { return key(x.name) === key(item.name); })[0];
-        if (hit) { update(hit, item); updated++; } else { list.push(make(item, nextId(list))); added++; }
+    var summary = [], ctx = { idMap: {}, stamp: Date.now() }, jobs = [];
+    registered.forEach(function (p) {
+      if (which.indexOf(p.id) < 0 || !data[p.id]) return;
+      var same = p.same || function (a, b) { return key(a.name) === key(b.name); };
+      var list = replace ? [] : p.list().map(clone), added = 0, updated = 0;
+      data[p.id].forEach(function (item) {
+        var hit = list.filter(function (x) { return same(x, item); })[0];
+        if (hit) { if (p.update) { p.update(hit, item, ctx); updated++; } }
+        else { list.push(p.make(item, nextId(list), ctx)); added++; }
       });
-      return { list: list, added: added, updated: updated };
-    };
-    if (which.indexOf("textStyles") >= 0 && data.textStyles && ST._styles) {
-      var r1 = mergeNamed(ST._styles.get(), data.textStyles,
-        function (s, id) { idMap[s.id] = id; return { id: id, name: s.name, font: clone(s.font), applied: clone(s.font) }; },
-        function (h, s) { idMap[s.id] = h.id; h.font = clone(s.font); });
-      jobs.push(ST._styles.put(r1.list)); summary.push(["Text styles", r1]);
-    }
-    if (which.indexOf("shapeStyles") >= 0 && data.shapeStyles && ST._shapeStyles) {
-      var remap = function (props) {
-        var p = clone(props);
-        if (p.textStyleId !== undefined && p.textStyleId !== null) p.textStyleId = idMap[p.textStyleId] !== undefined ? idMap[p.textStyleId] : null;
-        return p;
-      };
-      var r2 = mergeNamed(ST._shapeStyles.get(), data.shapeStyles,
-        function (s, id) { var p = remap(s.props); return { id: id, name: s.name, props: p, applied: clone(p) }; },
-        function (h, s) { h.props = remap(s.props); });
-      jobs.push(ST._shapeStyles.put(r2.list)); summary.push(["Shape styles", r2]);
-    }
-    if (which.indexOf("tableStyles") >= 0 && data.tableStyles && ST._tables) {
-      var r3 = mergeNamed(ST._tables.get(), data.tableStyles,
-        function (s, id) { return { id: id, name: s.name, props: clone(s.props), applied: null }; },
-        function (h, s) { h.props = clone(s.props); });
-      jobs.push(ST._tables.put(r3.list)); summary.push(["Table styles", r3]);
-    }
-    if (which.indexOf("colours") >= 0 && data.colours && ST._colours) {
-      var have = replace ? [] : ST._colours.get().map(clone), added = 0;
-      data.colours.forEach(function (c) {
-        if (!have.some(function (x) { return String(x.hex).toUpperCase() === String(c.hex).toUpperCase(); })) { have.push({ hex: c.hex, name: c.name || "" }); added++; }
-      });
-      jobs.push(ST._colours.put(have)); summary.push(["Colours", { added: added, updated: 0 }]);
-    }
-    if (which.indexOf("presets") >= 0 && data.presets) {
-      var stamp = Date.now();
-      var r5 = mergeNamed(ST.state.customPresets || [], data.presets,
-        function (p, id) { var n = clone(p); n.id = "u" + stamp + "_" + id; n.user = true; return n; },
-        function (h, p) { Object.keys(p).forEach(function (k) { if (k !== "id") h[k] = clone(p[k]); }); });
-      ST.state.customPresets = r5.list; ST.changed(); ST.emit("reset");
-      summary.push(["Layout presets", r5]);
-    }
+      jobs.push(p.put(list)); summary.push([p.label, { added: added, updated: updated }]);
+    });
     return Promise.all(jobs).then(function () { return summary; });
   }
 
@@ -162,9 +136,9 @@
   }
   function checked(prefix, counts) { return counts.filter(function (c) { var b = $(prefix + c.id); return b && b.checked; }).map(function (c) { return c.id; }); }
 
-  // Styles and colours are read from the presentation on first use, so read them all first.
+  // Saved lists are read from the presentation on first use, so read them all first.
   function ensureAll() {
-    return Promise.all([ST._styles, ST._shapeStyles, ST._tables, ST._colours].filter(function (x) { return x && x.ensure; }).map(function (x) { return x.ensure(); }));
+    return Promise.all(registered.map(function (p) { return p.ensure ? p.ensure() : null; }));
   }
   ST.openShare = function () { ensureAll().then(showShare); };
   function showShare() {
@@ -172,13 +146,13 @@
     var body = ST.html(
       '<div class="seg seg2" id="shareTabs"><button data-v="export" class="on">Export</button><button data-v="import">Import</button></div>' +
       '<div id="shareExport" class="sheet-pane">' +
-        '<p class="sheet-text">Copy a settings code and send it to someone. They choose Import and paste it. Styles and colours come from this presentation, and Layout presets from this computer.</p>' +
+        '<p class="sheet-text">Copy a settings code and send it to someone. They choose Import and paste it. Styles, colours and animation presets come from this presentation, and Layout presets from this computer.</p>' +
         partRows("shx_", counts) +
         '<textarea id="shareCode" class="sheet-code" readonly rows="4" aria-label="Settings code"></textarea>' +
         '<button class="btn primary" id="shareCopy">Copy code</button>' +
       '</div>' +
       '<div id="shareImport" class="sheet-pane" hidden>' +
-        '<p class="sheet-text">Paste a settings code. Styles and colours are added to this presentation, and Layout presets to this computer.</p>' +
+        '<p class="sheet-text">Paste a settings code. Styles, colours and animation presets are added to this presentation, and Layout presets to this computer.</p>' +
         '<textarea id="shareIn" class="sheet-code" rows="4" placeholder="SLIDETOOLS1." aria-label="Paste a settings code"></textarea>' +
         '<div id="shareFound"></div>' +
       '</div>');

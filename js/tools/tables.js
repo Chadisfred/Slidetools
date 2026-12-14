@@ -22,7 +22,7 @@
   // Lucide icon "table" (ISC licence, see THIRD-PARTY-NOTICES.md)
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18" /><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M3 9h18" /><path d="M3 15h18" /></svg>';
 
-  var styles = [], stylesLoaded = false, editing = null, busy = false;
+  var styles = [], editing = null, busy = false;
   var current = null; // the selected table: { shapeId, slideId, cols, values, roles, styleId }
 
   // ---------- Style model ----------
@@ -42,9 +42,6 @@
     };
   }
   var clone = ST.deepCopy;
-  function byId(id) { return styles.filter(function (s) { return s.id === id; })[0]; }
-  function nextId() { return ST.nextId(styles); }
-  function pending(s) { return JSON.stringify(s.props) !== JSON.stringify(s.applied); }
   var esc = ST.esc;
   function seed() { if (!styles.length) styles.push({ id: 1, name: "Default table", props: defaultProps(), applied: null }); }
 
@@ -258,28 +255,28 @@
 
   // ---------- Saving styles in the presentation ----------
   // Read the first time anything needs it. Text styles come along, since table styles use them.
-  var loading = null;
-  function ensureStyles() {
-    if (loading) return loading;
-    if (ST.textStyles) ST.textStyles.ensure();
-    if (!ST.inOffice || !ST.supports("1.3")) { seed(); stylesLoaded = true; render(); loading = Promise.resolve(styles); return loading; }
-    loading = ST.tagStore.get(STORE_KEY).then(function (v) {
-      styles = v || [];
-      styles.forEach(function (st) {
+  var lib = ST.library({
+    key: STORE_KEY, noun: "table styles", props: "props",
+    get: function () { return styles; }, set: function (v) { styles = v; },
+    before: function () { if (ST.textStyles) ST.textStyles.ensure(); },
+    // Styles saved before table sizes existed get the default size
+    migrate: function (list) {
+      list.forEach(function (st) {
         if (!st.props.size) st.props.size = defaultProps().size;
         if (st.applied && !st.applied.size) st.applied.size = clone(st.props.size);
       });
-    }, function () {
-      styles = [];
-      ST.toast("Couldn't read the table styles saved in this presentation.", true);
-    }).then(function () { seed(); stylesLoaded = true; render(); queueTable(); return styles; });
-    return loading;
-  }
-  function saveStyles() {
-    render();
-    if (!ST.inOffice || !ST.supports("1.3")) return Promise.resolve();
-    return ST.tagStore.save(STORE_KEY, styles).catch(function (e) { ST.toast("Couldn't save table styles: " + ST.reason(e), true); });
-  }
+    },
+    seed: seed,
+    loaded: function () { render(); if (ST.inOffice && ST.supports("1.3")) queueTable(); },
+    saved: function () { render(); },
+    share: {
+      id: "tableStyles", label: "Table styles", order: 3,
+      out: function (s) { return { id: s.id, name: s.name, props: s.props }; },
+      make: function (s, id) { return { id: id, name: s.name, props: clone(s.props), applied: null }; },
+      update: function (h, s) { h.props = clone(s.props); }
+    }
+  });
+  var byId = lib.byId, nextId = lib.nextId, pending = lib.pending, ensureStyles = lib.ensure, saveStyles = lib.save;
 
 
   // ---------- Reading and writing tables ----------
@@ -1161,7 +1158,7 @@
     var list = $("tblList");
     if (!list) return;
     list.innerHTML = "";
-    if (!stylesLoaded && ST.inOffice) { list.innerHTML = '<div class="muted-note">Reading table styles from this presentation.</div>'; return; }
+    if (!lib.loaded && ST.inOffice) { list.innerHTML = '<div class="muted-note">Reading table styles from this presentation.</div>'; return; }
     styles.forEach(function (s) {
       var t = document.createElement("span");
       t.className = "shape-tile tbl-tile"; t.innerHTML = tile(s.props);
@@ -1368,5 +1365,5 @@
 
   // Exposed for testing only
   ST._tables = { decimalValues: decimalValues, parseClipboard: parseClipboard, trimmedValues: trimmedValues, columnWidths: columnWidths, lineMode: lineMode, cellProps: cellProps, stackedValues: stackedValues, guessRoles: guessRoles, defaultProps: defaultProps,
-    get: function () { return styles; }, current: function () { return current; }, put: function (s) { styles = s; stylesLoaded = true; loading = Promise.resolve(s); return saveStyles(); }, ensure: ensureStyles };
+    get: function () { return styles; }, current: function () { return current; }, put: lib.put, ensure: ensureStyles };
 })();

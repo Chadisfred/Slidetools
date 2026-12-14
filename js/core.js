@@ -123,6 +123,68 @@
     }).catch(function (e) { keys.forEach(function (k) { jobs[k].reject(e); }); });
   }
 
+  // ---------- Libraries: lists of items saved in the presentation ----------
+  // One helper for every saved list (text, shape, table and chart styles, animation presets),
+  // so each tool only says what its items are. The tool keeps its own list variable and hands
+  // over get and set. o:
+  //   key       presentation tag key, such as "SLIDETOOLS_CHARTSTYLES"
+  //   noun      what the list holds, for messages: "chart styles"
+  //   get, set  read and replace the tool's list
+  //   props     the item field that pending() compares with item.applied ("props" or "font")
+  //   maxId     highest id allowed (nextId gives 0 when full), or none for no limit
+  //   before    run before the first read, such as reading text styles too
+  //   migrate   fixes older saved items in place after a read
+  //   seed      fills an empty list with a starting item
+  //   loaded    run once the list is read (render, and anything else the tool needs)
+  //   saved     run before each save (usually render)
+  //   quiet     true to start with an empty list, without a message, when a read fails
+  //   share     a part for Share settings (see ST.shareable in js/share.js), without ensure,
+  //             list and put, which the library fills in
+  ST.library = function (o) {
+    var lib = { loaded: false }, loading = null;
+    function finish() {
+      var list = o.get();
+      if (o.migrate) o.migrate(list);
+      if (o.seed) o.seed(list);
+      lib.loaded = true;
+      if (o.loaded) o.loaded(list);
+      return o.get();
+    }
+    lib.ensure = function () {
+      if (loading) return loading;
+      if (o.before) o.before();
+      if (!ST.inOffice || !ST.supports("1.3")) { loading = Promise.resolve(finish()); return loading; }
+      loading = ST.tagStore.get(o.key).then(function (v) { o.set(v || []); }, function () {
+        o.set([]);
+        if (!o.quiet) ST.toast("Couldn't read the " + o.noun + " saved in this presentation.", true);
+      }).then(finish);
+      return loading;
+    };
+    lib.save = function () {
+      if (o.saved) o.saved(o.get());
+      if (!ST.inOffice || !ST.supports("1.3")) return Promise.resolve();
+      return ST.tagStore.save(o.key, o.get()).catch(function (e) { ST.toast("Couldn't save " + o.noun + ": " + ST.reason(e), true); });
+    };
+    // Replaces the list as if it had been read, without saving (for tests), or with saving (put)
+    lib.set = function (list) { o.set(list); lib.loaded = true; loading = Promise.resolve(list); if (o.saved) o.saved(list); };
+    lib.put = function (list) { o.set(list); lib.loaded = true; loading = Promise.resolve(list); return lib.save(); };
+    lib.byId = function (id) { return o.get().filter(function (s) { return s.id === id; })[0]; };
+    lib.nextId = function () {
+      if (!o.maxId) return ST.nextId(o.get());
+      for (var i = 1; i <= o.maxId; i++) if (!lib.byId(i)) return i;
+      return 0;
+    };
+    // True when an item has changes not yet pushed to the slides that use it
+    lib.pending = function (s) { return JSON.stringify(s[o.props]) !== JSON.stringify(s.applied); };
+    if (o.share && ST.shareable) {
+      var part = {};
+      Object.keys(o.share).forEach(function (k) { part[k] = o.share[k]; });
+      part.ensure = lib.ensure; part.list = o.get; part.put = lib.put;
+      ST.shareable(part);
+    }
+    return lib;
+  };
+
   // ---------- Saved settings ----------
   // Tool values live in one flat object so older saved settings keep working.
   ST.addDefaults = function (values) {

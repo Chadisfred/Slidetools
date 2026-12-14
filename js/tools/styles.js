@@ -24,7 +24,6 @@
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5h6" /><path d="M15 12h6" /><path d="M3 19h18" /><path d="m3 12 3.553-7.724a.5.5 0 0 1 .894 0L11 12" /><path d="M3.92 10h6.16" /></svg>';
 
   var styles = [];        // [{ id, name, font, applied }]
-  var stylesLoaded = false;
   var editing = null;     // id being edited, or "new"
   var draft = null;       // sampled or new style waiting for a name
   var review = null;      // Update all results waiting for confirmation
@@ -149,31 +148,25 @@
     dl.innerHTML = html;
   }
 
-  function byId(id) { return styles.filter(function (s) { return s.id === id; })[0]; }
-  function nextId() { for (var i = 1; i <= MAX_ID; i++) if (!byId(i)) return i; return 0; }
   var clone = ST.deepCopy;
-  function pending(s) { return JSON.stringify(s.font) !== JSON.stringify(s.applied); }
 
   // ---------- Saving in the presentation ----------
   // The list is read from the presentation the first time anything needs it: this tool,
-  // or another tool that uses text styles.
-  var loading = null;
-  function ensureStyles() {
-    if (loading) return loading;
-    if (!ST.inOffice || !ST.supports("1.3")) { stylesLoaded = true; render(); loading = Promise.resolve(styles); return loading; }
-    loading = ST.tagStore.get(STORE_KEY).then(function (v) { styles = v || []; }, function () {
-      styles = [];
-      ST.toast("Couldn't read the styles saved in this presentation.", true);
-    }).then(function () { stylesLoaded = true; render(); refreshStatus(); ST.emit("textstyles"); return styles; });
-    return loading;
-  }
-
-  function saveStyles() {
-    render();
-    ST.emit("textstyles");
-    if (!ST.inOffice || !ST.supports("1.3")) return Promise.resolve();
-    return ST.tagStore.save(STORE_KEY, styles).catch(function (e) { ST.toast("Couldn't save styles: " + ST.reason(e), true); });
-  }
+  // or another tool that uses text styles. Text styles are shared first, so shape styles
+  // that name one can point at its new id.
+  var lib = ST.library({
+    key: STORE_KEY, noun: "styles", props: "font", maxId: MAX_ID,
+    get: function () { return styles; }, set: function (v) { styles = v; },
+    loaded: function () { render(); refreshStatus(); ST.emit("textstyles"); },
+    saved: function () { render(); ST.emit("textstyles"); },
+    share: {
+      id: "textStyles", label: "Text styles", order: 1,
+      out: function (s) { return { id: s.id, name: s.name, font: s.font }; },
+      make: function (s, id, ctx) { ctx.idMap[s.id] = id; return { id: id, name: s.name, font: clone(s.font), applied: clone(s.font) }; },
+      update: function (h, s, ctx) { ctx.idMap[s.id] = h.id; h.font = clone(s.font); }
+    }
+  });
+  var byId = lib.byId, nextId = lib.nextId, pending = lib.pending, ensureStyles = lib.ensure, saveStyles = lib.save;
 
   // ---------- Writing to text ----------
   // Sets the style's settings on a text range. keepColor keeps the text's own colour
@@ -735,7 +728,7 @@
     }
 
     list.innerHTML = "";
-    if (!stylesLoaded && ST.inOffice) { list.innerHTML = '<div class="muted-note">Reading styles from this presentation.</div>'; return; }
+    if (!lib.loaded && ST.inOffice) { list.innerHTML = '<div class="muted-note">Reading styles from this presentation.</div>'; return; }
     if (!styles.length && editing !== "new") {
       list.innerHTML = '<div class="muted-note">No styles yet. Select text, then click Sample.</div>';
     }
@@ -1032,6 +1025,6 @@
   };
 
   // Exposed for testing only
-  ST._styles = { get: function () { return styles; }, set: function (s) { styles = s; stylesLoaded = true; loading = Promise.resolve(s); render(); }, put: function (s) { styles = s; stylesLoaded = true; loading = Promise.resolve(s); return saveStyles(); }, ensure: ensureStyles, classify: classify, scanDeck: scanDeck, parseTag: parseTag, tagWith: tagWith,
+  ST._styles = { get: function () { return styles; }, set: lib.set, put: lib.put, ensure: ensureStyles, classify: classify, scanDeck: scanDeck, parseTag: parseTag, tagWith: tagWith,
     isWeighted: isWeighted, pptName: pptName, fonts: function () { return { deck: deckFonts, installed: installedFonts, state: rememberedFontCheck() }; } };
 })();
