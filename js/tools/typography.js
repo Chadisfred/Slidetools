@@ -144,7 +144,7 @@
   // kind: "name", "size" (text: a formula), "step" (dir), or a style key with value true/false or "Single"/"None"
   function setFont(kind, value) {
     if (!ST.needOffice()) return;
-    if (!ST.supports("1.4")) { ST.toast("This version of PowerPoint can\'t change fonts from add-ins.", true); return; }
+    if (!ST.require("1.4", "change fonts from add-ins")) return;
     var caseKey = ["allCaps", "smallCaps", "strikethrough"].indexOf(kind) >= 0;
     if (caseKey && !ST.supports("1.8")) { ST.toast("Caps and strikethrough need PowerPoint API 1.8. Update PowerPoint.", true); return; }
     if (kind === "name" && !String(value || "").trim()) { ST.toast("Type or pick a font first.", true); return; }

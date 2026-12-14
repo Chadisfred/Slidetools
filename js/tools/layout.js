@@ -332,7 +332,7 @@
           return context.sync().then(function () { return [g.id]; });
         }).catch(function () { note = " Grouping isn't available here."; return ids; });
       } else {
-        note = " This PowerPoint version can't group from the panel.";
+        note = " " + ST.unsupportedText("group from the panel");
       }
     }
     return step.then(function (selectIds) {

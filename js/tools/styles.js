@@ -52,8 +52,7 @@
   }
 
   // ---------- Colour code ----------
-  function rgb(hex) { hex = String(hex || "#000000").replace("#", ""); return [0, 2, 4].map(function (i) { return parseInt(hex.substr(i, 2), 16) || 0; }); }
-  function hex(c) { return "#" + c.map(function (v) { return ("0" + v.toString(16)).slice(-2); }).join("").toUpperCase(); }
+  var rgb = ST.color.toRgb, hex = ST.color.fromRgb;
   function encode(color, id) {
     var c = rgb(color);
     return hex([(c[0] & ~3) | ((id >> 4) & 3), (c[1] & ~3) | ((id >> 2) & 3), (c[2] & ~3) | (id & 3)]);
@@ -230,7 +229,7 @@
   // Gets the selected text, or the full text of each selected shape when no text is selected.
   function withSelectedText(task) {
     if (!ST.needOffice()) return;
-    if (!ST.supports("1.5")) { ST.toast("This PowerPoint version can't work with selected text.", true); return; }
+    if (!ST.require("1.5", "work with selected text")) return;
     return ST.run(function (context) {
       var range = context.presentation.getSelectedTextRangeOrNullObject();
       range.load("length,text");
@@ -494,7 +493,7 @@
   // ---------- Update all ----------
   function updateAll() {
     if (!ST.needOffice()) return;
-    if (!ST.supports("1.5")) { ST.toast("This PowerPoint version can't update styles.", true); return; }
+    if (!ST.require("1.5", "update styles")) return;
     if (!styles.length) { ST.toast("Save a style first.", true); return; }
     if (busy) return;
     busy = true;
@@ -744,7 +743,7 @@
       var aa = document.createElement("span");
       aa.className = "aa";
       aa.textContent = s.font.allCaps ? "AA" : "Aa";
-      var c = rgb(s.font.color), light = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] > 200;
+      var light = ST.color.luma(s.font.color) > 200;
       aa.setAttribute("style", sampleStyle(s.font) + (light ? "background:#3a3a3c;" : ""));
       ST.ui.styleRow(list, { name: s.name, summary: summary(s.font), title: "Apply to the selected text", tile: aa, edited: pending(s),
         onApply: function () {

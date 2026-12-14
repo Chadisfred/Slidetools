@@ -325,7 +325,7 @@
   // written back unchanged, so PowerPoint can show whether charts come through a rebuild intact.
   function testRebuild() {
     if (!ST.needOffice()) return;
-    if (!R.supported()) { ST.toast("This version of PowerPoint can't rebuild slides. It needs PowerPoint API 1.8.", true); return; }
+    if (!ST.require(R.supported(), "rebuild slides", "1.8")) return;
     ST.run(function (context) {
       return ST.confirmSwap("test the charts on this slide").then(function (ok) {
         if (!ok) return;

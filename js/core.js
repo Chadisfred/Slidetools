@@ -270,6 +270,12 @@
     var v = ST.evaluate(text, null, null);
     return v === null ? 0 : v;
   };
+  // A number box in an editor: its value to two decimal places, at most max, or fallback when
+  // the box is empty, can't be read or is below zero.
+  ST.fieldNumber = function (el, fallback, max) {
+    var v = ST.evaluate(el ? el.value : "", null, null);
+    return v === null || v < 0 ? fallback : Math.min(max || 1e6, Math.round(v * 100) / 100);
+  };
   ST.nice = function (x) { return String(Math.round(x * 1000) / 1000); };
   // Five decimal places, enough that 30 pt (0.41667 in) steps don't drift across a slide.
   ST.exact = function (x) { return String(Math.round(x * 100000) / 100000); };
@@ -328,6 +334,18 @@
         colourCanvas.fillStyle = "#ffffff"; colourCanvas.fillStyle = c;
         return a === colourCanvas.fillStyle && /^#[0-9a-f]{6}$/i.test(a) ? a.toUpperCase() : null;
       } catch (e) { return null; }
+    },
+    // "#RRGGBB" (or "RRGGBB") as [r, g, b] from 0 to 255. Missing or bad parts read as 0.
+    toRgb: function (hex) {
+      hex = String(hex || "#000000").replace("#", "");
+      return [0, 2, 4].map(function (i) { return parseInt(hex.substr(i, 2), 16) || 0; });
+    },
+    // [r, g, b] from 0 to 255 as "#RRGGBB"
+    fromRgb: function (c) { return "#" + c.map(function (v) { return ("0" + v.toString(16)).slice(-2); }).join("").toUpperCase(); },
+    // Typed hex such as "1d1d1f" or "#1D1D1F" as "#1D1D1F", or null when it isn't six hex digits
+    hex: function (text) {
+      var v = String(text === null || text === undefined ? "" : text).trim();
+      return /^#?[0-9a-f]{6}$/i.test(v) ? ("#" + v.replace("#", "")).toUpperCase() : null;
     },
     // Perceived brightness of "#RRGGBB", from 0 to 255
     luma: function (hex) {
@@ -534,6 +552,20 @@
     if (!ST.inOffice) { ST.toast("Open this panel inside PowerPoint to use this.", true); return false; }
     return true;
   };
+  // The one wording for a feature this PowerPoint lacks: "This version of PowerPoint can't
+  // <action>.", naming the API version it needs when known.
+  ST.unsupportedText = function (action, api) {
+    return "This version of PowerPoint can't " + action + "." + (api ? " It needs PowerPoint API " + api + "." : "");
+  };
+  // Checks a feature before an action and says why when it is missing. need is an API version
+  // such as "1.5", or the answer of a tool's own check with api naming the version it needs.
+  // after (optional) is a sentence added to the message, such as another way to do it.
+  ST.require = function (need, action, api, after) {
+    var version = typeof need === "string" ? need : api;
+    if (typeof need === "string" ? ST.supports(need) : need) return true;
+    ST.toast(ST.unsupportedText(action, version) + (after ? " " + after : ""), true);
+    return false;
+  };
   // Plain sentences for the errors PowerPoint reports most often. Anything else shows its own message.
   var ERRORS = {
     ItemNotFound: "A shape or slide changed while this was running. Select it again and retry.",
@@ -541,8 +573,8 @@
     InvalidSelection: "PowerPoint can't use the current selection. Click a slide or shape and retry.",
     InvalidOperation: "PowerPoint can't do that to this kind of shape.",
     AccessDenied: "The presentation is read only or locked, so it can't be changed.",
-    NotImplemented: "This PowerPoint version can't do that yet.",
-    ApiNotFound: "This PowerPoint version can't do that yet.",
+    NotImplemented: "This version of PowerPoint can't do that yet.",
+    ApiNotFound: "This version of PowerPoint can't do that yet.",
     GeneralException: "PowerPoint couldn't finish that. Retry, or select fewer shapes."
   };
   // The reason on its own, with no full stop, for use inside a longer message.
