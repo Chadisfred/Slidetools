@@ -11,7 +11,9 @@ const MOCK = fs.readFileSync(path.join(__dirname, 'mock-office.js'), 'utf8');
 const FX = {
   slide: fs.readFileSync(path.join(__dirname, 'fixtures/slide.b64'), 'utf8').trim(),
   theme: fs.readFileSync(path.join(__dirname, 'fixtures/theme.b64'), 'utf8').trim(),
-  charts: fs.readFileSync(path.join(__dirname, 'fixtures/charts.b64'), 'utf8').trim()
+  charts: fs.readFileSync(path.join(__dirname, 'fixtures/charts.b64'), 'utf8').trim(),
+  // A plain text style font, for checks that need a saved text style (in the page: __fx.font)
+  font: JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/text-style-font.json'), 'utf8'))
 };
 const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.xml': 'application/xml' };
 const IDS = ['layout', 'arrange', 'resize', 'copies', 'animate', 'elements', 'typography', 'colours', 'styles', 'shapestyles', 'images', 'tables', 'charts', 'corners', 'match'];

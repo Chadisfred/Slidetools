@@ -1,5 +1,5 @@
 // Tools built on first open: closed tools still serve their saved lists to the tools that use them.
-const style = { id: 1, name: 'Body copy', font: { name: 'Segoe UI', size: 14, color: '#1D1D1F', bold: false, italic: false, underline: 'None', allCaps: false, smallCaps: false, strikethrough: false, superscript: false, subscript: false } };
+const style = { id: 1, name: 'Body copy', font: require('../fixtures/text-style-font.json') };
 style.applied = style.font;
 const tags = 'window.__tags = ' + JSON.stringify({
   SLIDETOOLS_STYLES_N: '1', SLIDETOOLS_STYLES_0: JSON.stringify([style]),

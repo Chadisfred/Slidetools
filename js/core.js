@@ -457,15 +457,28 @@
   function swatch(v) { return v ? ST.color.norm(v) || (ST.theme && ST.theme.preview(v)) : null; }
   var EDIT_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 2.5l3 3L6 13H3v-3l7.5-7.5z"/></svg>';
   ST.ui = {
-    // Fills a segmented control with buttons from options [[value, label, title?]]; onPick(value) on click.
+    // Segmented buttons, the one way to make them. options are [[value, label, title?]].
+    // seg fills an empty element and wires it. segHtml gives the markup for a tool's MARKUP
+    // string (labels may hold HTML, such as &uarr;), and onSeg wires it once it's on the page.
     seg: function (el, options, onPick) {
       options.forEach(function (o) {
         var b = document.createElement("button");
         b.textContent = o[1];
         b.setAttribute("data-v", o[0]);
         if (o[2]) b.title = o[2];
-        b.addEventListener("click", function () { onPick(o[0]); });
         el.appendChild(b);
+      });
+      return ST.ui.onSeg(el, onPick);
+    },
+    segHtml: function (id, options) {
+      return '<div class="seg seg' + options.length + '" id="' + id + '">' + options.map(function (o) {
+        return '<button data-v="' + o[0] + '"' + (o[2] ? ' title="' + o[2] + '"' : "") + ">" + o[1] + "</button>";
+      }).join("") + "</div>";
+    },
+    // Calls onPick(value, button) when a button with a data-v inside el is clicked
+    onSeg: function (el, onPick) {
+      Array.prototype.forEach.call(el.querySelectorAll("[data-v]"), function (b) {
+        b.addEventListener("click", function (e) { e.preventDefault(); onPick(b.getAttribute("data-v"), b); });
       });
       return el;
     },
