@@ -86,7 +86,7 @@
 
   var FAMILIES = [["none", "None"], ["power1", "Power 1"], ["power2", "Power 2"], ["power3", "Power 3"], ["power4", "Power 4"], ["sine", "Sine"], ["expo", "Expo"], ["circ", "Circ"], ["back", "Back"], ["elastic", "Elastic"], ["bounce", "Bounce"]];
 
-  var presets = [], presetsLoaded = false, captured = null; // captured: effects of the last applied captured preset
+  var presets = [], captured = null; // captured: effects of the last applied captured preset
 
   // ---------- Settings to an effect ----------
   function secs(text) { var v = ST.evaluate(String(text || "").trim(), null, null); return v === null || !isFinite(v) ? null : v; }
@@ -334,19 +334,19 @@
   }
 
   // ---------- Presets in the presentation ----------
-  var loading = null;
-  function loadPresets() {
-    if (loading) return loading;
-    if (!ST.inOffice || !ST.supports("1.3")) { presetsLoaded = true; renderPresets(); loading = Promise.resolve(presets); return loading; }
-    loading = ST.tagStore.get(STORE_KEY).then(function (v) { presets = v || []; }, function () { presets = []; })
-      .then(function () { presetsLoaded = true; renderPresets(); return presets; });
-    return loading;
-  }
-  function savePresets() {
-    renderPresets();
-    if (!ST.inOffice || !ST.supports("1.3")) return Promise.resolve();
-    return ST.tagStore.save(STORE_KEY, presets).catch(function (e) { ST.toast("Couldn't save animation presets: " + ST.reason(e), true); });
-  }
+  var lib = ST.library({
+    key: STORE_KEY, noun: "animation presets", quiet: true,
+    get: function () { return presets; }, set: function (v) { presets = v; },
+    loaded: function () { renderPresets(); },
+    saved: function () { renderPresets(); },
+    share: {
+      id: "animPresets", label: "Animation presets", order: 7,
+      out: function (p) { return ST.deepCopy(p); },
+      make: function (p, id, ctx) { var n = ST.deepCopy(p); n.id = "u" + ctx.stamp + "_" + id; return n; },
+      update: function (h, p) { Object.keys(p).forEach(function (k) { if (k !== "id") h[k] = ST.deepCopy(p[k]); }); }
+    }
+  });
+  var loadPresets = lib.ensure, savePresets = lib.save;
   function savePreset() {
     var name = String(ST.state.anPresetName || "").trim();
     if (!name) { ST.toast("Type a name for the preset first.", true); return; }
@@ -637,5 +637,5 @@
     build: build
   });
 
-  ST._animate = { copySet: copySet, pasteSet: pasteSet, repeatSet: repeatSet, copied: function () { return copied; }, specFrom: specFrom, STARTERS: STARTERS, KEYED: KEYED, GROUPS: GROUPS, CATS: CATS, effectsFor: effectsFor, apply: apply, presets: function () { return presets; }, setPresets: function (p) { presets = p; presetsLoaded = true; loading = Promise.resolve(p); renderPresets(); }, usePreset: usePreset, play: play };
+  ST._animate = { copySet: copySet, pasteSet: pasteSet, repeatSet: repeatSet, copied: function () { return copied; }, specFrom: specFrom, STARTERS: STARTERS, KEYED: KEYED, GROUPS: GROUPS, CATS: CATS, effectsFor: effectsFor, apply: apply, presets: function () { return presets; }, setPresets: lib.set, usePreset: usePreset, play: play };
 })();

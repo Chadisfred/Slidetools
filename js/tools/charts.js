@@ -15,29 +15,27 @@
   // Lucide icon "chart-column" (ISC licence, see THIRD-PARTY-NOTICES.md)
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16" /><path d="M18 17V9" /><path d="M13 17V5" /><path d="M8 17v-3" /></svg>';
 
-  var styles = [], stylesLoaded = false, editing = null;
+  var styles = [], editing = null;
   // The selected chart: { key, name, info, roles, highlight, styleId }. Kept until another chart
   // is selected, so selecting the same chart again needs no export.
   var current = null, reading = null, readTimer = null;
 
   // ---------- Saving styles in the presentation ----------
   function seed() { if (!styles.length) styles.push({ id: 1, name: "House", props: ST.deepCopy(C.DEFAULT_STYLE) }); }
-  var loading = null;
-  function ensureStyles() {
-    if (loading) return loading;
-    if (!ST.inOffice || !ST.supports("1.3")) { seed(); stylesLoaded = true; render(); loading = Promise.resolve(styles); return loading; }
-    loading = ST.tagStore.get(STORE_KEY).then(function (v) { styles = v || []; }, function () {
-      styles = [];
-      ST.toast("Couldn't read the chart styles saved in this presentation.", true);
-    }).then(function () { seed(); stylesLoaded = true; render(); return styles; });
-    return loading;
-  }
-  function saveStyles() {
-    render();
-    if (!ST.inOffice || !ST.supports("1.3")) return Promise.resolve();
-    return ST.tagStore.save(STORE_KEY, styles).catch(function (e) { ST.toast("Couldn't save chart styles: " + ST.reason(e), true); });
-  }
-  function byId(id) { return styles.filter(function (s) { return s.id === id; })[0]; }
+  var lib = ST.library({
+    key: STORE_KEY, noun: "chart styles",
+    get: function () { return styles; }, set: function (v) { styles = v; },
+    seed: seed,
+    loaded: function () { render(); },
+    saved: function () { render(); },
+    share: {
+      id: "chartStyles", label: "Chart styles", order: 4,
+      out: function (s) { return { id: s.id, name: s.name, props: s.props }; },
+      make: function (s, id) { return { id: id, name: s.name, props: ST.deepCopy(s.props) }; },
+      update: function (h, s) { h.props = ST.deepCopy(s.props); }
+    }
+  });
+  var byId = lib.byId, ensureStyles = lib.ensure, saveStyles = lib.save;
 
   // ---------- Reading the selected chart ----------
   function parseTag(v) { try { var o = JSON.parse(v || "null"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } }
@@ -188,7 +186,7 @@
     var list = $("chList");
     if (!list) return;
     list.innerHTML = "";
-    if (!stylesLoaded && ST.inOffice) { list.innerHTML = '<div class="muted-note">Reading chart styles from this presentation.</div>'; return; }
+    if (!lib.loaded && ST.inOffice) { list.innerHTML = '<div class="muted-note">Reading chart styles from this presentation.</div>'; return; }
     styles.forEach(function (s) {
       var t = document.createElement("span");
       t.className = "shape-tile chart-tile"; t.innerHTML = tile(s.props);
@@ -292,7 +290,7 @@
     ST.toast("Saved " + s.name + ". Click it to format the selected chart.");
   }
   function newStyle() {
-    var id = ST.nextId(styles), s = { id: id, name: "Chart style " + id, props: ST.deepCopy(C.DEFAULT_STYLE) };
+    var id = lib.nextId(), s = { id: id, name: "Chart style " + id, props: ST.deepCopy(C.DEFAULT_STYLE) };
     styles.push(s); editing = s.id; render();
   }
 
@@ -336,5 +334,5 @@
   });
 
   // Exposed for testing only
-  ST._charts = { ensure: ensureStyles, get: function () { return styles; }, current: function () { return current; } };
+  ST._charts = { ensure: ensureStyles, get: function () { return styles; }, put: lib.put, current: function () { return current; } };
 })();

@@ -2,6 +2,17 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.12.0] 2026-12-14
+
+### Added
+
+1. Share settings carries chart styles and animation presets too. Codes made with earlier versions still import.
+
+### Changed
+
+1. Text styles, shape styles, table styles, chart styles and animation presets are read and saved through one helper, `ST.library`, instead of a copy in each tool. Each list registers with Share settings (`ST.shareable`), so a new saved list is shareable without changing `js/share.js`. Colours and Layout presets register too.
+2. A new check fails when a tool reads or saves a list in the presentation without `ST.library`.
+
 ## [4.11.2] 2026-12-14
 
 ### Changed

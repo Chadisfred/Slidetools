@@ -54,9 +54,8 @@ module.exports = [
   {
     name: 'tools reach each other through public names, not test handles',
     async run(t) {
-      // ST._name handles are for tests. share.js still reads the saved lists through them
-      // until the lists register themselves with it.
-      const ALLOWED = ['js/share.js'];
+      // ST._name handles are for tests only
+      const ALLOWED = [];
       const files = jsFiles(), owner = {}, found = [];
       for (const f of files) for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/ST\.(_[a-zA-Z]+)\s*=[^=]/g)) owner[m[1]] = f;
       for (const f of files) {

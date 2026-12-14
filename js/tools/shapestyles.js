@@ -27,13 +27,10 @@
   // Lucide icon "paintbrush" (ISC licence, see THIRD-PARTY-NOTICES.md)
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.622 17.897-10.68-2.913" /><path d="M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z" /><path d="M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15" /></svg>';
 
-  var styles = [], stylesLoaded = false, editing = null, draft = null, review = null, busy = false;
+  var styles = [], editing = null, draft = null, review = null, busy = false;
 
   // ---------- Helpers ----------
   var clone = ST.deepCopy;
-  function byId(id) { return styles.filter(function (s) { return s.id === id; })[0]; }
-  function nextId() { return ST.nextId(styles); }
-  function pending(s) { return JSON.stringify(s.props) !== JSON.stringify(s.applied); }
   function blank() { var p = {}; KEYS.forEach(function (k) { p[k] = null; }); return p; }
   function has(v) { return v !== null && v !== undefined && v !== ""; }
   function same(a, b) {
@@ -49,22 +46,26 @@
 
   // ---------- Saving in the presentation ----------
   // Read the first time anything needs it. Text styles come along, since shape styles name them.
-  var loading = null;
-  function ensureStyles() {
-    if (loading) return loading;
-    if (ST.textStyles) ST.textStyles.ensure();
-    if (!ST.inOffice || !ST.supports("1.3")) { stylesLoaded = true; render(); loading = Promise.resolve(styles); return loading; }
-    loading = ST.tagStore.get(STORE_KEY).then(function (v) { styles = v || []; }, function () {
-      styles = [];
-      ST.toast("Couldn't read the shape styles saved in this presentation.", true);
-    }).then(function () { stylesLoaded = true; render(); refreshStatus(); return styles; });
-    return loading;
+  // A shared shape style that names a text style points at that style's id here.
+  function remap(props, ctx) {
+    var p = clone(props);
+    if (p.textStyleId !== undefined && p.textStyleId !== null) p.textStyleId = ctx.idMap[p.textStyleId] !== undefined ? ctx.idMap[p.textStyleId] : null;
+    return p;
   }
-  function saveStyles() {
-    render();
-    if (!ST.inOffice || !ST.supports("1.3")) return Promise.resolve();
-    return ST.tagStore.save(STORE_KEY, styles).catch(function (e) { ST.toast("Couldn't save shape styles: " + ST.reason(e), true); });
-  }
+  var lib = ST.library({
+    key: STORE_KEY, noun: "shape styles", props: "props",
+    get: function () { return styles; }, set: function (v) { styles = v; },
+    before: function () { if (ST.textStyles) ST.textStyles.ensure(); },
+    loaded: function () { render(); refreshStatus(); },
+    saved: function () { render(); },
+    share: {
+      id: "shapeStyles", label: "Shape styles", order: 2,
+      out: function (s) { return { id: s.id, name: s.name, props: s.props }; },
+      make: function (s, id, ctx) { var p = remap(s.props, ctx); return { id: id, name: s.name, props: p, applied: clone(p) }; },
+      update: function (h, s, ctx) { h.props = remap(s.props, ctx); }
+    }
+  });
+  var byId = lib.byId, nextId = lib.nextId, pending = lib.pending, ensureStyles = lib.ensure, saveStyles = lib.save;
 
   // ---------- Reading shapes ----------
   // Loads everything a shape style cares about for a list of shapes, in two round trips.
@@ -589,7 +590,7 @@
     if (review) { renderReview(rev); list.hidden = true; $("ssActions").hidden = true; return; }
     if (editing === "new") { form.innerHTML = editorMarkup("", draft.props, true); wireEditor(); }
     list.innerHTML = "";
-    if (!stylesLoaded && ST.inOffice) { list.innerHTML = '<div class="muted-note">Reading shape styles from this presentation.</div>'; return; }
+    if (!lib.loaded && ST.inOffice) { list.innerHTML = '<div class="muted-note">Reading shape styles from this presentation.</div>'; return; }
     if (!styles.length && editing !== "new") list.innerHTML = '<div class="muted-note">No shape styles yet. Select a shape, then click Sample.</div>';
     styles.forEach(function (s) {
       var t = document.createElement("span");
@@ -707,5 +708,5 @@
   // Used by Select similar to compare shapes.
   ST.shapeReader = { read: readShapes, types: SHAPE_TYPES, batch: BATCH };
 
-  ST._shapeStyles = { get: function () { return styles; }, set: function (s) { styles = s; stylesLoaded = true; loading = Promise.resolve(s); render(); }, put: function (s) { styles = s; stylesLoaded = true; loading = Promise.resolve(s); return saveStyles(); }, ensure: ensureStyles, classify: classify, norm: norm };
+  ST._shapeStyles = { get: function () { return styles; }, set: lib.set, put: lib.put, ensure: ensureStyles, classify: classify, norm: norm };
 })();
