@@ -2,6 +2,13 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.11.2] 2026-12-14
+
+### Changed
+
+1. Reading, resizing and cropping pictures moved from the Images tool into `js/picture.js` (`ST.picture`), which Images and Image fade in Elements both use.
+2. Tools reach each other through public names: `ST.position` (nudge and resize for keyboard shortcuts, placement for Select similar), `ST.snap` (Snap inside Grid, Position and Size) and `ST.palette.mine` and `ST.palette.template` (colours for Elements). `ST._` handles are for tests only, and a new check fails when another file uses one.
+
 ## [4.11.1] 2026-12-14
 
 ### Changed

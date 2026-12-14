@@ -26,7 +26,7 @@ module.exports = [
       const p = await t.open({ deck: 'picture', panels: { v: 2, open: 'images', noAutoOpen: true, levels: { images: 2 } } });
       await p.evaluate(MAKE_JPEG, [4000, 3000]);
       const r = await p.evaluate(async () => {
-        const I = ST._images, im = await I.imageOf(window.__pic), out = {};
+        const I = ST.picture, im = await I.imageOf(window.__pic), out = {};
         out.factor = [I.capFactor(4000, 3000, [{ w: 2, h: 1 }], 330), I.capFactor(4000, 3000, [{ w: 10, h: 8 }], 330), I.capFactor(4000, 3000, [{ w: 2, h: 1 }], 0)];
         ST.state.imgPpi = '330';
         const a = await I.capped(im, [{ w: 2, h: 1 }]);

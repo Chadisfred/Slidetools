@@ -212,5 +212,5 @@
   });
 
   // Exposed for testing only
-  ST._match = { signature: signature, matches: matches, placement: function () { return ST._arrange.placement.apply(null, arguments); } };
+  ST._match = { signature: signature, matches: matches, placement: function () { return ST.position.placement.apply(null, arguments); } };
 })();

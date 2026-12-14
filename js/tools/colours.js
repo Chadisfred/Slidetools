@@ -72,7 +72,8 @@
     theme.forEach(function (c) { tints = tints.concat(variants(c)); });
     return theme.concat(tints, template, palette);
   }
-  ST.palette = { list: allColours, ensure: function () { return ensure(); } };
+  // For other tools: every colour, your own list, the template's colours, and reading them
+  ST.palette = { list: allColours, mine: function () { return palette; }, template: function () { return template; }, ensure: function () { return ensure(); } };
   function updateDatalist() {
     var dl = document.getElementById("paletteList");
     if (!dl) { dl = document.createElement("datalist"); dl.id = "paletteList"; document.body.appendChild(dl); }

@@ -241,7 +241,7 @@
   function build(body) {
     body.appendChild(ST.html(MARKUP));
     // Snap, shared with the Grid tool (js/tools/snap.js)
-    if (ST._snap) ST._snap.build(body.querySelector(".arr-snap-slot"));
+    if (ST.snap) ST.snap.build(body.querySelector(".arr-snap-slot"));
     var row = $("arrAlign");
     ALIGN.forEach(function (a) {
       var b = document.createElement("button");
@@ -272,8 +272,8 @@
     ST.on("reset", renderSegs);
   }
 
-  // Used by keyboard shortcuts (js/shortcuts.js)
-  ST._arrange = {
+  // Used by keyboard shortcuts (js/shortcuts.js) and Select similar
+  ST.position = {
     nudge: nudge,
     resizeBy: resizeBy,
     placement: placement
@@ -285,7 +285,7 @@
     icon: ICON,
     levels: [1, 2, 3],
     defaultLevel: 1,
-    defaults: Object.assign({}, defaults, ST._snap ? ST._snap.defaults : {}),
+    defaults: Object.assign({}, defaults, ST.snap ? ST.snap.defaults : {}),
     tip: { what: "Lines up, spaces, nudges, snaps and copies the position of shapes.", steps: ["Select shapes.", "Click an align button, Across or Down.", "Or copy one shape's position and paste it onto others."] },
     build: build
   });

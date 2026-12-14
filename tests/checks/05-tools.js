@@ -168,7 +168,7 @@ module.exports = [
       await p.fill('#resW', '6'); await p.waitForTimeout(200);
       t.ok(/^Width = 6g$/.test(await p.$eval('#calc', e => e.textContent)), 'Width = 6g');
       const before2 = await p.evaluate(() => __m.byId('100').left);
-      await p.evaluate(() => { ST.state.arrNudge = '1'; return ST._arrange.nudge(1, 0); }); await p.waitForTimeout(300);
+      await p.evaluate(() => { ST.state.arrNudge = '1'; return ST.position.nudge(1, 0); }); await p.waitForTimeout(300);
       const moved = await p.evaluate(b => Math.round((__m.byId('100').left - b) * 100) / 100, before2);
       t.eq(moved, Math.round(g.spacing * 72 * 100) / 100, 'Nudge by 1 moves one g');
       // Use selection fills the boxes with the same size the ruler shows, not inches read as g
