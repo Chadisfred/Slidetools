@@ -27,7 +27,7 @@
   // Lucide icon "paintbrush" (ISC licence, see THIRD-PARTY-NOTICES.md)
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.622 17.897-10.68-2.913" /><path d="M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z" /><path d="M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15" /></svg>';
 
-  var styles = [], editing = null, draft = null, review = null, busy = false;
+  var styles = [], editing = null, draft = null;
 
   // ---------- Helpers ----------
   var clone = ST.deepCopy;
@@ -330,76 +330,32 @@
   var getShape = ST.deck.shapeAt;
 
   // ---------- Update all ----------
-  function updateAll() {
-    if (!ST.needOffice()) return;
-    if (!ST.require("1.5", "update shape styles")) return;
-    if (!styles.length) { ST.toast("Save a shape style first.", true); return; }
-    if (busy) return;
-    busy = true; review = { scanning: true }; render();
-    PowerPoint.run(function (context) { return scanDeck(context); }).then(function (result) {
-      var groups = {};
-      styles.forEach(function (s) { groups[s.id] = { style: s, linked: [], look: [], choice: "leave" }; });
-      result.infos.forEach(function (info) {
-        var c = classify(info);
-        if (c.kind === "linked") groups[c.style.id].linked.push(info);
-        else if (c.kind === "lookalike") { info.choice = null; groups[c.style.id].look.push(info); }
-      });
-      var list = styles.map(function (s) { return groups[s.id]; }).filter(function (g) { return (g.linked.length && pending(g.style)) || g.look.length; });
-      busy = false;
-      if (!list.length) {
-        review = null;
-        styles.forEach(function (s) { s.applied = clone(s.props); });
-        saveStyles();
-        ST.toast("Everything is up to date. No lookalikes found on " + ST.plural(result.slideCount, "slide") + ".");
-        return;
+  var CHOICES = [["leave", "Leave them alone"], ["full", "Apply style"], ["keep", "Apply style, keep their colours"]];
+  var updater = ST.review({
+    lib: lib, list: function () { return styles; }, props: "props",
+    action: "update shape styles", empty: "Save a shape style first.", batch: BATCH, choices: CHOICES,
+    scan: function (context) { return scanDeck(context).then(function (r) { return { items: r.infos, slideCount: r.slideCount }; }); },
+    classify: function (info) { return classify(info); },
+    write: function (context, j) {
+      var info = j.item;
+      info.shape = getShape(context, info.sid, info.path);
+      if (j.mode === "linked") {
+        var textChanged = j.style.props.textStyleId !== j.style.applied.textStyleId;
+        writeShape(info, j.style, { keepOverrides: true, applyText: textChanged });
+      } else {
+        writeShape(info, j.style, { keepColors: j.mode === "keep", applyText: true });
       }
-      review = { groups: list, slideCount: result.slideCount };
-      render();
-    }).catch(function (e) {
-      busy = false; review = null; render();
-      ST.toast("Couldn't scan the slides: " + ST.reason(e), true);
-    });
-  }
-
-  function confirmUpdate() {
-    if (!review || !review.groups || busy) return;
-    busy = true;
-    var jobs = [];
-    review.groups.forEach(function (g) {
-      if (pending(g.style)) g.linked.forEach(function (info) { jobs.push({ info: info, style: g.style, mode: "linked" }); });
-      g.look.forEach(function (info) { var c = info.choice || g.choice; if (c !== "leave") jobs.push({ info: info, style: g.style, mode: c }); });
-    });
-    PowerPoint.run(function (context) {
-      var i = 0;
-      function next() {
-        if (i >= jobs.length) return Promise.resolve();
-        jobs.slice(i, i + BATCH).forEach(function (j) {
-          var info = j.info;
-          info.shape = getShape(context, info.sid, info.path);
-          if (j.mode === "linked") {
-            var textChanged = j.style.props.textStyleId !== j.style.applied.textStyleId;
-            writeShape(info, j.style, { keepOverrides: true, applyText: textChanged });
-          } else {
-            writeShape(info, j.style, { keepColors: j.mode === "keep", applyText: true });
-          }
-        });
-        i += BATCH;
-        return context.sync().then(next);
-      }
-      return next();
-    }).then(function () {
-      styles.forEach(function (s) { s.applied = clone(s.props); });
-      busy = false; review = null;
-      return saveStyles().then(function () {
-        ST.toast(jobs.length ? "Updated " + ST.plural(jobs.length, "shape") + "." : "Styles saved. No shapes needed changing.");
-        refreshStatus();
-      });
-    }).catch(function (e) {
-      busy = false;
-      ST.toast("Update stopped: " + ST.reason(e) + ". Some shapes may already be updated, use Undo if needed.", true);
-      render();
-    });
-  }
+    },
+    slideOf: function (info) { return info.si; },
+    label: function (info) { return (info.type === "TextBox" ? "text box" : info.type === "Placeholder" ? "placeholder" : "shape") + (info.values.fillColor ? " " + info.values.fillColor : ""); },
+    show: function (info) { showShape(info); },
+    words: { linked: "linked shape", item: "shape", show: "Select this shape on the slide",
+             done: function (n) { return "Updated " + ST.plural(n, "shape") + "."; },
+             none: "Styles saved. No shapes needed changing.", stopped: "Some shapes may already be updated" },
+    ids: { cancel: "ssReviewCancel", go: "ssReviewGo" },
+    render: function () { render(); }, updated: function () { refreshStatus(); }
+  });
+  var updateAll = updater.start;
 
   function showShape(info) {
     ST.run(function (context) {
@@ -587,7 +543,7 @@
     var list = $("ssList"), form = $("ssForm"), rev = $("ssReview");
     if (!list) return;
     form.innerHTML = ""; rev.innerHTML = ""; rev.hidden = true; list.hidden = false; $("ssActions").hidden = false;
-    if (review) { renderReview(rev); list.hidden = true; $("ssActions").hidden = true; return; }
+    if (updater.active()) { updater.render(rev); list.hidden = true; $("ssActions").hidden = true; return; }
     if (editing === "new") { form.innerHTML = editorMarkup("", draft.props, true); wireEditor(); }
     list.innerHTML = "";
     if (!lib.loaded && ST.inOffice) { list.innerHTML = '<div class="muted-note">Reading shape styles from this presentation.</div>'; return; }
@@ -612,57 +568,6 @@
     });
     var n = styles.filter(pending).length;
     $("ssUpdate").textContent = n ? "Update all (" + n + " edited)" : "Update all";
-  }
-
-  var CHOICES = [["leave", "Leave them alone"], ["full", "Apply style"], ["keep", "Apply style, keep their colours"]];
-  function renderReview(el) {
-    el.hidden = false;
-    if (review.scanning) { el.innerHTML = '<div class="muted-note">Checking every slide. Masters and layouts are left alone.</div>'; return; }
-    el.innerHTML = '<div class="group-label">Update all, ' + ST.plural(review.slideCount, "slide") + " checked</div>";
-    review.groups.forEach(function (g) {
-      var box = document.createElement("div");
-      box.className = "review-group";
-      var slides = {};
-      g.linked.forEach(function (i) { slides[i.si] = 1; });
-      var html = '<div class="review-title"></div>';
-      if (g.linked.length) html += '<div class="review-line">' + (pending(g.style)
-        ? ST.plural(g.linked.length, "linked shape") + " on " + ST.plural(Object.keys(slides).length, "slide") + " will update. Local changes are kept."
-        : ST.plural(g.linked.length, "linked shape") + ", nothing to change.") + "</div>";
-      if (g.look.length) html += '<div class="review-line">' + ST.plural(g.look.length, "shape") + (g.look.length === 1 ? " looks like this style but isn't linked." : " look like this style but aren't linked.") + "</div>" +
-        '<label class="field">For those<select class="look-choice">' + CHOICES.map(function (c) { return '<option value="' + c[0] + '">' + c[1] + "</option>"; }).join("") + "</select></label>" +
-        '<button class="link-btn review-toggle">Review each one</button><div class="review-items" hidden></div>';
-      box.innerHTML = html;
-      box.querySelector(".review-title").textContent = g.style.name;
-      var s = box.querySelector(".look-choice");
-      if (s) {
-        s.value = g.choice;
-        s.addEventListener("change", function () { g.choice = s.value; });
-        var items = box.querySelector(".review-items");
-        box.querySelector(".review-toggle").addEventListener("click", function () {
-          items.hidden = !items.hidden;
-          if (!items.hidden && !items.children.length) g.look.forEach(function (info) {
-            var row = document.createElement("div");
-            row.className = "review-item";
-            row.innerHTML = '<button class="link-btn item-show"></button><select class="item-choice"><option value="">Same as above</option>' +
-              CHOICES.map(function (c) { return '<option value="' + c[0] + '">' + c[1] + "</option>"; }).join("") + "</select>";
-            row.querySelector(".item-show").textContent = "Slide " + (info.si + 1) + ": " + (info.type === "TextBox" ? "text box" : info.type === "Placeholder" ? "placeholder" : "shape") + (info.values.fillColor ? " " + info.values.fillColor : "");
-            row.querySelector(".item-show").title = "Select this shape on the slide";
-            row.querySelector(".item-show").addEventListener("click", function () { showShape(info); });
-            var c = row.querySelector(".item-choice");
-            c.value = info.choice || "";
-            c.addEventListener("change", function () { info.choice = c.value || null; });
-            items.appendChild(row);
-          });
-        });
-      }
-      el.appendChild(box);
-    });
-    var actions = document.createElement("div");
-    actions.className = "btn-row";
-    actions.innerHTML = '<button class="btn" id="ssReviewCancel">Cancel</button><button class="btn primary" id="ssReviewGo">Update</button>';
-    el.appendChild(actions);
-    $("ssReviewCancel").addEventListener("click", function () { review = null; render(); });
-    $("ssReviewGo").addEventListener("click", confirmUpdate);
   }
 
   // ---------- Build ----------
