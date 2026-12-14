@@ -22,7 +22,7 @@
     ["RepeatLast", "Repeat last action", "D", function () { ST.runRepeat(); }],
     ["ShowPanel", "Show the Slide Tools panel", "P", function () { if (ST.startup) ST.startup.showPanel(); }],
   ];
-  function arr() { return ST._arrange; }
+  function arr() { return ST.position; }
 
   function isMac() {
     try { if (window.Office && Office.context && Office.context.diagnostics) return Office.context.diagnostics.platform === "Mac"; } catch (e) {}

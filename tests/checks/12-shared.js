@@ -50,5 +50,23 @@ module.exports = [
       }
       t.eq(found, [], 'copies of shared helpers');
     }
+  },
+  {
+    name: 'tools reach each other through public names, not test handles',
+    async run(t) {
+      // ST._name handles are for tests. share.js still reads the saved lists through them
+      // until the lists register themselves with it.
+      const ALLOWED = ['js/share.js'];
+      const files = jsFiles(), owner = {}, found = [];
+      for (const f of files) for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/ST\.(_[a-zA-Z]+)\s*=[^=]/g)) owner[m[1]] = f;
+      for (const f of files) {
+        if (ALLOWED.includes(f)) continue;
+        for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/ST\.(_[a-zA-Z]+)/g)) {
+          if (owner[m[1]] && owner[m[1]] !== f && !found.includes(f + ' uses ST.' + m[1])) found.push(f + ' uses ST.' + m[1]);
+        }
+      }
+      t.eq(found, [], 'test handles used by other files');
+      t.ok(await (async () => { const p = await t.open(); return p.evaluate(() => !!(ST.picture && ST.picture.capped && ST.position && ST.position.nudge && ST.snap && ST.snap.build && ST.palette && ST.palette.mine)); })(), 'public names are there');
+    }
   }
 ];

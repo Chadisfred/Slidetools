@@ -8,11 +8,13 @@
   var ST = window.ST, $ = ST.$;
   var R = ST.rebuild, NS_P = R.NS_P, NS_A = R.NS_A, kid = R.kid, kids = R.kids, make = R.make;
   var NS_R = ST.rebuild.NS_R_DOC;
+  // Reading, sizing and cropping pictures is shared with Elements (js/picture.js)
+  var P = ST.picture, imageOf = P.imageOf, capped = P.capped, shrunkText = P.shrunkText, allowCompress = P.allowCompress,
+    coverCrop = P.coverCrop, movedCrop = P.movedCrop, uncroppedBox = P.uncroppedBox;
   // Lucide icon "image" (ISC licence, see THIRD-PARTY-NOTICES.md)
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></svg>';
   var NAMES = ["top left", "top middle", "top right", "middle left", "centre", "middle right", "bottom left", "bottom middle", "bottom right"];
   var SHAPES = ["GeometricShape", "TextBox", "Placeholder", "Callout", "Freeform", "Image"];
-  var KEEP = { png: 1, jpeg: 1, gif: 1, bmp: 1 };
   var FILLS = ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"];
 
   var defaults = { imgPos: 4, imgPpi: "330" };
@@ -20,48 +22,7 @@
 
   function factors(i) { return { x: (i % 3) / 2, y: Math.floor(i / 3) / 2 }; }
 
-  // ---------- Maths (pure) ----------
-  // Crop (fractions) that fills a w x h frame with an iw x ih picture, placed by f
-  function coverCrop(iw, ih, w, h, f) {
-    var ia = iw / ih, fa = w / h, c = { l: 0, t: 0, r: 0, b: 0 };
-    if (ia > fa) { var x = 1 - fa / ia; c.l = x * f.x; c.r = x - c.l; }
-    else { var y = 1 - ia / fa; c.t = y * f.y; c.b = y - c.t; }
-    return c;
-  }
-  // Moves an existing crop to position f, keeping how much is cropped each way
-  function movedCrop(c, f) {
-    var x = c.l + c.r, y = c.t + c.b;
-    return { l: x * f.x, r: x * (1 - f.x), t: y * f.y, b: y * (1 - f.y) };
-  }
-  // The frame that shows the whole picture where a cropped one now sits
-  function uncroppedBox(box, c) {
-    var vw = 1 - c.l - c.r, vh = 1 - c.t - c.b;
-    if (!(vw > 0) || !(vh > 0)) return box;
-    var W = box.width / vw, H = box.height / vh;
-    return { left: box.left - c.l * W, top: box.top - c.t * H, width: W, height: H };
-  }
-
-  // How much to shrink an iw x ih picture so it has at most ppi pixels per inch in the largest
-  // frame it fills (boxes in inches). 1 keeps it: no limit, or no more than a quarter over.
-  var SLACK = 1.25;
-  function capFactor(iw, ih, boxes, ppi) {
-    if (!(ppi > 0) || !(iw > 0) || !(ih > 0)) return 1;
-    var need = 0;
-    boxes.forEach(function (b) { if (b.w > 0 && b.h > 0) need = Math.max(need, ppi * Math.max(b.w / iw, b.h / ih)); });
-    return need > 0 && need * SLACK < 1 ? need : 1;
-  }
-
   // ---------- Slide XML ----------
-  // Lets PowerPoint compress the picture on save, as it marks pictures it inserts itself
-  var DPI_EXT = "{28A0092B-C50C-407E-A947-70E740481C1C}", NS_A14 = "http://schemas.microsoft.com/office/drawing/2010/main";
-  function allowCompress(doc, blip) {
-    var list = kid(blip, NS_A, "extLst");
-    if (list && kids(list, NS_A, "ext").some(function (e) { return e.getAttribute("uri") === DPI_EXT; })) return;
-    if (!list) { list = make(doc, NS_A, "extLst"); blip.appendChild(list); }
-    var ext = make(doc, NS_A, "ext"); ext.setAttribute("uri", DPI_EXT);
-    var d = doc.createElementNS(NS_A14, "a14:useLocalDpi"); d.setAttribute("val", "0");
-    ext.appendChild(d); list.appendChild(ext);
-  }
   function writeCrop(doc, pic, c) {
     var bf = kid(pic, NS_P, "blipFill"), r = kid(bf, NS_A, "srcRect");
     if (!r) { r = make(doc, NS_A, "srcRect"); var blip = kid(bf, NS_A, "blip"); bf.insertBefore(r, blip ? blip.nextSibling : bf.firstChild); }
@@ -103,46 +64,6 @@
     if (!keepPh && !R.readBox(pic)) R.writeBox(pic, apiBox);
     writeCrop(doc, pic, crop);
     return pic;
-  }
-
-  // ---------- Reading pictures ----------
-  function imageOf(file) {
-    var type = String(file.type || "").toLowerCase(), ext = type.split("/")[1] === "jpg" ? "jpeg" : type.split("/")[1];
-    return new Promise(function (resolve, reject) {
-      var url = URL.createObjectURL(file), img = new Image();
-      img.onload = function () { resolve(img); };
-      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("unreadable")); };
-      img.src = url;
-    }).then(function (img) {
-      var size = { w: img.naturalWidth, h: img.naturalHeight };
-      URL.revokeObjectURL(img.src);
-      if (KEEP[ext]) return file.arrayBuffer().then(function (buf) { return { bytes: new Uint8Array(buf), ext: ext, w: size.w, h: size.h, file: file }; });
-      // PowerPoint may not read other formats, such as WebP, so they become PNG
-      var c = document.createElement("canvas"); c.width = size.w; c.height = size.h; c.getContext("2d").drawImage(img, 0, 0);
-      return new Promise(function (res) { c.toBlob(res, "image/png"); }).then(function (b) { return b.arrayBuffer(); })
-        .then(function (buf) { return { bytes: new Uint8Array(buf), ext: "png", w: size.w, h: size.h, file: file }; });
-    });
-  }
-  // Resolves to the picture, or a smaller copy when it has far more pixels than the frames it
-  // fills (boxes in inches) can show at the Resolution setting. Huge photos make PowerPoint slow
-  // to move or recolour them. The whole picture is kept, so the crop can still be changed.
-  // GIFs are kept, since a smaller copy would lose any animation.
-  function capped(im, boxes) {
-    var ppi = ST.state.imgPpi === "full" ? 0 : (+ST.state.imgPpi || 330);
-    var k = capFactor(im.w, im.h, boxes, ppi);
-    if (k >= 1 || im.ext === "gif" || !im.file || typeof createImageBitmap !== "function") return Promise.resolve(im);
-    var w = Math.max(1, Math.round(im.w * k)), h = Math.max(1, Math.round(im.h * k)), jpeg = im.ext === "jpeg";
-    return createImageBitmap(im.file, { resizeWidth: w, resizeHeight: h, resizeQuality: "high" }).then(function (bmp) {
-      var c = document.createElement("canvas"); c.width = w; c.height = h;
-      c.getContext("2d").drawImage(bmp, 0, 0, w, h);
-      if (bmp.close) bmp.close();
-      return new Promise(function (res) { c.toBlob(res, jpeg ? "image/jpeg" : "image/png", jpeg ? 0.92 : undefined); });
-    }).then(function (b) { return b.arrayBuffer(); }).then(function (buf) {
-      return { bytes: new Uint8Array(buf), ext: jpeg ? "jpeg" : "png", w: w, h: h, file: im.file, shrunk: { w: im.w, h: im.h, ppi: ppi } };
-    }).catch(function () { return im; });
-  }
-  function shrunkText(im) {
-    return im && im.shrunk ? " The picture was " + im.shrunk.w + " x " + im.shrunk.h + " pixels, so it was made smaller (" + im.w + " x " + im.h + ") to suit " + im.shrunk.ppi + " ppi." : "";
   }
 
   function ready() {
@@ -319,5 +240,6 @@
     build: build
   });
 
-  ST._images = { imageOf: imageOf, capped: capped, capFactor: capFactor, shrunkText: shrunkText, _allowCompress: allowCompress, coverCrop: coverCrop, movedCrop: movedCrop, uncroppedBox: uncroppedBox, place: place, moveCrop: moveCrop, resetCrop: resetCrop, _pictureFrom: pictureFrom };
+  // Exposed for testing only. The picture helpers are ST.picture (js/picture.js).
+  ST._images = { place: place, moveCrop: moveCrop, resetCrop: resetCrop, _pictureFrom: pictureFrom };
 })();

@@ -1,6 +1,6 @@
 /* Snap: moves shapes onto the guides, the grid's columns and rows, or steps of g.
    Shown inside the Grid tool (js/tools/layout.js) and the Position tool (js/tools/arrange.js), which
-   each call ST._snap.build. Both copies share their settings and the guides read from the file. */
+   each call ST.snap.build. Both copies share their settings and the guides read from the file. */
 (function () {
   "use strict";
 
@@ -558,5 +558,5 @@
     PowerPoint.run(function (context) { return loadGuides(context, false, true); }).catch(function () { /* shown on the next snap */ });
   }
 
-  ST._snap = { defaults: defaults, build: build };
+  ST.snap = { defaults: defaults, build: build };
 })();

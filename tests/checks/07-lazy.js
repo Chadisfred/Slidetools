@@ -37,7 +37,7 @@ module.exports = [
       const p = await t.open();
       await p.evaluate(() => { __m.selSlide = 's1'; __m.sel = { shapes: ['100'], text: null }; window.__left = __m.byId('100').left; });
       t.eq(await p.evaluate(() => ST.isBuilt('arrange')), false, 'Position unbuilt');
-      await p.evaluate(() => ST._arrange.nudge(1, 0));
+      await p.evaluate(() => ST.position.nudge(1, 0));
       await p.waitForTimeout(300);
       t.ok(await p.evaluate(() => __m.byId('100').left > window.__left), 'shape moved right');
     }

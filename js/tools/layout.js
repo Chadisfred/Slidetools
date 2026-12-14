@@ -425,7 +425,7 @@
     $("useArea").addEventListener("click", useArea);
     $("draw").addEventListener("click", drawGrid);
     $("fit").addEventListener("click", fitSelection);
-    if (ST._snap) ST._snap.build(body);
+    if (ST.snap) ST.snap.build(body);
 
     ST.on("change", render, "layout");
     ST.on("selection", drawStage, "layout");
@@ -440,7 +440,7 @@
     icon: ICON,
     levels: [1, 2, 3],
     defaultLevel: 2,
-    defaults: Object.assign({}, defaults, ST._snap ? ST._snap.defaults : {}),
+    defaults: Object.assign({}, defaults, ST.snap ? ST.snap.defaults : {}),
     tip: { what: "Plans columns and rows, draws them on the slide, and snaps shapes to them.", steps: ["Set columns, rows and spacing.", "Check the preview.", "Click Draw on slide or Fit selection, or select shapes and click Snap."] },
     build: build
   });

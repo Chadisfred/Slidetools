@@ -396,7 +396,7 @@
       if (!fadeFile && !S._img && t.box) { ST.toast("Choose a picture first. Type a size places a new picture.", true); return; }
       if (fadeFile && !S._img) {
         var file = fadeFile;
-        return ST._images.imageOf(file).then(function (im) { S._img = im; place(S); }, function () { ST.toast("Couldn't read that picture. Try a PNG or JPEG.", true); });
+        return ST.picture.imageOf(file).then(function (im) { S._img = im; place(S); }, function () { ST.toast("Couldn't read that picture. Try a PNG or JPEG.", true); });
       }
     }
     var bad = checkFields(S);
@@ -420,7 +420,7 @@
         if (!ok) return null;
         // A huge picture is made smaller to suit the frame, as the Images tool does. The chosen
         // picture is kept as it is, so placing again works out the size afresh.
-        var fit = S.elKind === "fade" && full && pre ? ST._images.capped(full, [{ w: pre.w, h: pre.h || pre.w * full.h / full.w }]) : Promise.resolve(full);
+        var fit = S.elKind === "fade" && full && pre ? ST.picture.capped(full, [{ w: pre.w, h: pre.h || pre.w * full.h / full.w }]) : Promise.resolve(full);
         return fit.then(function (im) { useImg = im; return true; });
       }).then(function (ok) {
         if (!ok) return null;
@@ -437,7 +437,7 @@
             S2 = Object.assign({}, S, { _dark: titleDark(S) });
             if (useImg) {
               var rId = extra.addImage(useImg.bytes, useImg.ext), h = box.h || box.w * useImg.h / useImg.w;
-              S2._pic = { rId: rId, iw: useImg.w, ih: useImg.h, crop: ST._images.coverCrop(useImg.w, useImg.h, box.w, h, { x: 0.5, y: 0.5 }) };
+              S2._pic = { rId: rId, iw: useImg.w, ih: useImg.h, crop: ST.picture.coverCrop(useImg.w, useImg.h, box.w, h, { x: 0.5, y: 0.5 }) };
               box = { x: box.x, y: box.y, w: box.w, h: h };
             } else if (old && old.localName === "pic") {
               S2._pic = { xml: new XMLSerializer().serializeToString(old) };
@@ -463,7 +463,7 @@
         if (missing) { ST.toast(R.missText(), true); return; }
         if (noPicture) { ST.toast("Choose a picture, or select one on the slide.", true); return; }
         if (!res || !res.count) { ST.toast("Couldn't place the element.", true); return; }
-        ST.toast(S.elKind === "fade" ? (S._img ? "Placed an image fade. Use PowerPoint's Crop to adjust the picture." + ST._images.shrunkText(useImg) : "Added a fade and headline over the picture. Use PowerPoint's Crop to adjust it.")
+        ST.toast(S.elKind === "fade" ? (S._img ? "Placed an image fade. Use PowerPoint's Crop to adjust the picture." + ST.picture.shrunkText(useImg) : "Added a fade and headline over the picture. Use PowerPoint's Crop to adjust it.")
           : (replaced ? "Replaced the shape with the " : "Placed the ") + kindName.toLowerCase() + ". Edit its text on the slide.");
         ST.refreshSelection();
       }, function (err) { ST.toast("Couldn't change the slide. " + (ST.errorText ? ST.errorText(err) : ""), true); });
@@ -563,7 +563,7 @@
   // Colours: theme colours (which follow the theme), then the template's own colours and yours,
   // the same lists the Colours tool shows. Template and your colours are fixed colours.
   function colourLists() {
-    var C = ST._colours || {}, tpl = C.template ? C.template() : [], mine = C.get ? C.get() : [];
+    var C = ST.palette || {}, tpl = C.template ? C.template() : [], mine = C.mine ? C.mine() : [];
     return {
       theme: COLORS.map(function (c) { return { v: c[0], name: c[1], hex: c[0].charAt(0) === "#" ? c[0] : themeHex[c[0]] }; }),
       template: tpl.filter(function (c) { return c && c.hex && c.hex !== "#FFFFFF"; }).map(function (c) { return { v: c.hex, name: c.name || c.hex, hex: c.hex }; }),
@@ -664,7 +664,7 @@
     ST.on("change", renderPlace, "elements");
     ST.on("layout", function () { loadTheme(); renderColors(); }, "elements");
     ST.on("colours", function () { renderColors(); renderKinds(); });
-    ST.on("ready", function () { loadTheme(); if (ST._colours) ST._colours.ensure(); });
+    ST.on("ready", function () { loadTheme(); if (ST.palette) ST.palette.ensure(); });
   }
 
   ST.registerTool({

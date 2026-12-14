@@ -587,6 +587,7 @@ js/tools/images.js       Images tool (paste into shape, crop position, reset cro
 js/tools/typography.js   Typography tool (spacing, kerning, baseline, margins, autofit)
 js/rebuild.js            In-memory slide rebuild used to crop pictures and make copies, plus zip reading and the shared theme cache
 js/crop.js               Picture cropping for Size
+js/picture.js            Reading, resizing and crop maths for pictures, shared by Images and Elements
 js/clone.js              Copy maths and slide edits for Copies
 js/shortcuts.js          Keyboard shortcuts: names each action and connects it to the tools
 js/update.js             Versions and updates in the settings menu
@@ -645,7 +646,7 @@ There is no build step. GitHub Pages serves the files as they are.
    | `data-min="3"` | Full only |
    | `data-max="1"` | Basic only |
 
-4. Useful helpers on `window.ST`: `state`, `changed()`, `on("change" | "selection" | "reset" | "layout", fn)`, `selection`, `withSelection(props, task)`, `run(task)`, `toast(message, isBad)`, `supports(version)`, `require(need, action, api)` (checks a PowerPoint feature and says why it is missing), `evaluate(text, vars)`, `fieldNumber(input, fallback, max)`, `color` (hex, RGB, HSL and shades). Check these before writing a helper of your own: a function two tools need belongs in `js/core.js` or a shared module.
+4. Useful helpers on `window.ST`: `state`, `changed()`, `on("change" | "selection" | "reset" | "layout", fn)`, `selection`, `withSelection(props, task)`, `run(task)`, `toast(message, isBad)`, `supports(version)`, `require(need, action, api)` (checks a PowerPoint feature and says why it is missing), `evaluate(text, vars)`, `fieldNumber(input, fallback, max)`, `color` (hex, RGB, HSL and shades). Check these before writing a helper of your own: a function two tools need belongs in `js/core.js` or a shared module. A tool that another tool calls gives that part a public name, such as `ST.position` or `ST.palette`. `ST._<tool>` handles are for tests only.
 
 5. Add a manual page `manual/<id>.html` named after the tool's `id`, so How to use in the tool's menu opens it. Follow the other tool pages: overview, annotated panel with a reference row (`data-control`) for every control, how it works, recipes, limits, messages and related tools. Link it from `manual.html` and the sidebar on every page.
 

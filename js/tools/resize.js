@@ -283,7 +283,7 @@
   function build(body) {
     body.appendChild(ST.html(MARKUP));
     // Snap, shared with Grid and Position (js/tools/snap.js)
-    if (ST._snap) ST._snap.build(body.querySelector(".arr-snap-slot"));
+    if (ST.snap) ST.snap.build(body.querySelector(".arr-snap-slot"));
     ST.bindField($("resW"), "resW");
     ST.bindField($("resH"), "resH");
     $("resW").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); resizeSelection(true, false); } });
@@ -311,7 +311,7 @@
     icon: ICON,
     levels: [1, 2, 3],
     defaultLevel: 2,
-    defaults: Object.assign({}, defaults, ST._snap ? ST._snap.defaults : {}),
+    defaults: Object.assign({}, defaults, ST.snap ? ST.snap.defaults : {}),
     tip: { what: "Sets exact sizes with numbers or formulas, snaps shapes to the grid, and matches sizes.", steps: ["Select shapes.", "Type a width or height, such as 2col+gap, and press Enter.", "Or click Largest or Smallest to match sizes."] },
     build: build
   });
