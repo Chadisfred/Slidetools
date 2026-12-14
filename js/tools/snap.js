@@ -388,7 +388,7 @@
   }
   function renderGuideInfoIn(el) {
     if (!ST.inOffice) { el.textContent = "Guides are read from your presentation once the panel is open in PowerPoint."; return; }
-    if (!guidesSupported()) { el.textContent = "This PowerPoint version can't read guides."; return; }
+    if (!guidesSupported()) { el.textContent = ST.unsupportedText("read guides"); return; }
     if (!guides) { el.textContent = "Guides haven't been read yet. They're read the first time you snap, then saved with the presentation."; return; }
     if (guides.partial && !guides.v.length && !guides.h.length) { el.textContent = "No saved guides for this slide yet. They're read the next time you snap, then saved with the presentation."; return; }
     var text = guides.v.length || guides.h.length
@@ -403,7 +403,7 @@
   }
   function readGuidesNow(force) {
     if (!ST.needOffice()) return;
-    if (!guidesSupported()) { ST.toast("This PowerPoint version can't read guides.", true); return; }
+    if (!ST.require(guidesSupported(), "read guides", null)) return;
     ST.run(function (context) {
       return loadGuides(context, force).then(function (g) {
         if (g) ST.toast(g.v.length + g.h.length ? "Read " + ST.plural(g.v.length + g.h.length, "guide") + "." : "No guides found.", !(g.v.length + g.h.length));
@@ -427,7 +427,7 @@
       shapes.load("items/left,items/top,items/width,items/height");
       return loadGuides(context, false).then(function (g) {
         return context.sync().then(function () {
-          if (!g) { ST.toast("This PowerPoint version can't read guides.", true); return; }
+          if (!g) { ST.toast(ST.unsupportedText("read guides"), true); return; }
           if (!g.v.length && !g.h.length) { ST.toast("No guides found. See the guide report at the More level.", true); return; }
           var items = shapes.items;
           if (!items.length) { ST.toast("Select the shapes on your slide first.", true); return; }
@@ -451,7 +451,7 @@
   function snap() {
     if (ST.state.arrSnap === "guides") {
       if (!ST.needOffice()) return;
-      if (!guidesSupported()) { ST.toast("This PowerPoint version can't read guides.", true); return; }
+      if (!ST.require(guidesSupported(), "read guides", null)) return;
       snapToGuides(!!ST.state.arrSnapEdges);
       return;
     }

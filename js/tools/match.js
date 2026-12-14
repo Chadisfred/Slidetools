@@ -79,7 +79,7 @@
   // ---------- Select similar ----------
   function selectOnSlide() {
     if (!ST.needOffice()) return;
-    if (!canSelect()) { ST.toast("This PowerPoint version can't select shapes from the panel.", true); return; }
+    if (!ST.require(canSelect(), "select shapes from the panel", "1.5")) return;
     var list = by();
     if (!list.length) { ST.toast("Tick at least one setting to match by.", true); return; }
     ST.run(function (context) {
@@ -113,7 +113,7 @@
 
   function step(dir) {
     if (!ST.needOffice()) return;
-    if (!canSelect()) { ST.toast("This PowerPoint version can't select shapes from the panel.", true); return; }
+    if (!ST.require(canSelect(), "select shapes from the panel", "1.5")) return;
     if (!reference) { ST.toast("Click Select similar on slide first to set the example.", true); return; }
     var list = by();
     if (!list.length) { ST.toast("Tick at least one setting to match by.", true); return; }

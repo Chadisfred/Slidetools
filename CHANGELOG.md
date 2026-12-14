@@ -2,6 +2,14 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.11.1] 2026-12-14
+
+### Changed
+
+1. A feature this version of PowerPoint lacks is reported in one wording everywhere: "This version of PowerPoint can't" and the action, naming the PowerPoint API version it needs where known.
+2. Number boxes in the style editors, typed hex colours and the text style colour code use shared helpers in core (`ST.fieldNumber`, `ST.color.hex`, `ST.color.toRgb`, `ST.color.fromRgb`) instead of copies in each tool. Colours and Images use the XML namespaces from the slide rebuild instead of their own.
+3. New tools check PowerPoint features with `ST.require(need, action, api)`. A new check fails when a tool keeps its own copy of these helpers.
+
 ## [4.11.0] 2026-12-10
 
 ### Added

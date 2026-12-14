@@ -175,7 +175,7 @@
   // ---------- Selection ----------
   function withSelectedShapes(task) {
     if (!ST.needOffice()) return;
-    if (!ST.supports("1.5")) { ST.toast("This PowerPoint version can't work with selected shapes.", true); return; }
+    if (!ST.require("1.5", "work with selected shapes")) return;
     return ST.run(function (context) {
       var shapes = context.presentation.getSelectedShapes();
       shapes.load("items/type");
@@ -331,7 +331,7 @@
   // ---------- Update all ----------
   function updateAll() {
     if (!ST.needOffice()) return;
-    if (!ST.supports("1.5")) { ST.toast("This PowerPoint version can't update shape styles.", true); return; }
+    if (!ST.require("1.5", "update shape styles")) return;
     if (!styles.length) { ST.toast("Save a shape style first.", true); return; }
     if (busy) return;
     busy = true; review = { scanning: true }; render();

@@ -38,10 +38,7 @@
 
   function roundSelection() {
     if (!ST.needOffice()) return;
-    if (!ST.cornersSupported()) {
-      ST.toast("This PowerPoint version can't change corners yet. Use Round in your VBA Slide Tools.", true);
-      return;
-    }
+    if (!ST.require(ST.cornersSupported(), "change corners", "1.10", "Use Round in your VBA Slide Tools.")) return;
     ST.withSelection(["type", "width", "height", "adjustments/count"], function (context, items) {
       var changed = 0;
       items.forEach(function (s) {
@@ -60,7 +57,7 @@
 
   function readRadius() {
     if (!ST.needOffice()) return;
-    if (!ST.cornersSupported()) { ST.toast("This PowerPoint version can't read corners yet.", true); return; }
+    if (!ST.require(ST.cornersSupported(), "read corners", "1.10")) return;
     ST.withSelection(["type", "width", "height", "adjustments/count"], function (context, items) {
       var s = items.filter(function (x) { return x.type === "GeometricShape" && x.adjustments.count === 1; })[0];
       if (!s) { ST.toast("Select a rounded rectangle to read its radius.", true); return; }

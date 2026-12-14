@@ -354,7 +354,7 @@
   }
   function startLineCheck(then) {
     if (!ST.needOffice() || busy) return;
-    if (!canFormat()) { ST.toast("This PowerPoint version doesn't need the line check.", false); return; }
+    if (!canFormat()) { ST.toast("This version of PowerPoint doesn't need the line check.", false); return; }
     busy = true;
     ST.run(function (context) {
       var slides = context.presentation.getSelectedSlides();
@@ -729,7 +729,7 @@
   // ---------- Actions ----------
   function apply(style) {
     if (!ST.needOffice() || busy) return;
-    if (!canFormat()) { ST.toast("This PowerPoint version can't format existing tables. Use Insert table instead.", true); return; }
+    if (!ST.require(canFormat(), "format existing tables", "1.9", "Use Insert table instead.")) return;
     if (!lineMode()) { checkThen(function () { apply(style); }); return; }
     busy = true;
     ST.run(function (context) {
@@ -749,7 +749,7 @@
 
   function insert() {
     if (!ST.needOffice() || busy) return;
-    if (!canInsert()) { ST.toast("This PowerPoint version can't add tables from the panel.", true); return; }
+    if (!ST.require(canInsert(), "add tables from the panel", "1.8")) return;
     if (canFormat() && !lineMode()) { withLines(insert); return; }
     var style = styles.filter(function (s) { return s.id === Number($("tblInsertStyle").value); })[0] || styles[0];
     if (!style) return;
@@ -815,7 +815,7 @@
             return context.sync().then(function () {
               if (!style.applied) { style.applied = clone(style.props); saveStyles(); }
               var placed = res.opts.left !== undefined ? " at the grid area." : ".";
-              if (!formatted) ST.toast("Added a " + rows + " x " + cols + " table" + placed + " This PowerPoint version couldn't format it.", true);
+              if (!formatted) ST.toast("Added a " + rows + " x " + cols + " table" + placed + " This version of PowerPoint couldn't format it.", true);
               else ST.toast("Added a " + rows + " x " + cols + " table" + placed + refusedNote(failed), failed.length > 0);
               refreshTable();
             });
@@ -828,7 +828,7 @@
   function stackRepeats() {
     if (!ST.needOffice() || busy) return;
     if (canFormat() && !lineMode()) { checkThen(stackRepeats); return; }
-    if (!canInsert()) { ST.toast("This PowerPoint version can't change table text from the panel.", true); return; }
+    if (!ST.require(canInsert(), "change table text from the panel", "1.8")) return;
     busy = true;
     ST.run(function (context) {
       return findTable(context).then(function (shape) {
@@ -858,7 +858,7 @@
   function trimNow() {
     if (!ST.needOffice() || busy) return;
     if (canFormat() && !lineMode()) { checkThen(trimNow); return; }
-    if (!canInsert()) { ST.toast("This PowerPoint version can't change table text from the panel.", true); return; }
+    if (!ST.require(canInsert(), "change table text from the panel", "1.8")) return;
     busy = true;
     ST.run(function (context) {
       return findTable(context).then(function (shape) {
@@ -911,7 +911,7 @@
 
   function updateAll() {
     if (!ST.needOffice() || busy) return;
-    if (!canFormat()) { ST.toast("This PowerPoint version can't format existing tables.", true); return; }
+    if (!ST.require(canFormat(), "format existing tables", "1.9")) return;
     if (!lineMode()) { withLines(updateAll); return; }
     busy = true;
     var done = 0, refused = [];
@@ -1253,8 +1253,8 @@
       ST.toast("Deleted " + s.name + ". Tables that used it keep their formatting.");
     });
   }
-  function num(id, fallback) { var v = ST.evaluate($(id).value, null, null); return v === null || v < 0 ? fallback : Math.round(v * 100) / 100; }
-  function hex(id, fallback) { var v = $(id).value.trim(); return /^#?[0-9a-f]{6}$/i.test(v) ? ("#" + v.replace("#", "")).toUpperCase() : fallback; }
+  function num(id, fallback) { return ST.fieldNumber($(id), fallback); }
+  function hex(id, fallback) { return ST.color.hex($(id).value) || fallback; }
   function saveEditor(s) {
     var P = clone(s.props);
     var name = $("tbName").value.trim();

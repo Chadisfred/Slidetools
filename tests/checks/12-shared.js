@@ -1,0 +1,54 @@
+// Shared helpers: tools use the ones in core instead of keeping their own copies, and a missing
+// PowerPoint feature is reported in one wording.
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..', '..');
+const jsFiles = () => ['js', 'js/tools'].flatMap(d => fs.readdirSync(path.join(ROOT, d)).filter(f => f.endsWith('.js')).map(f => d + '/' + f));
+
+module.exports = [
+  {
+    name: 'ST.require, colour and number helpers',
+    async run(t) {
+      const p = await t.open();
+      const r = await p.evaluate(() => {
+        const out = {};
+        out.have = ST.require('1.5', 'work with selected text');
+        out.missing = ST.require('1.11', 'work with selected text');
+        out.missingText = document.getElementById('toast').textContent;
+        out.check = ST.require(false, 'format existing tables', '1.9', 'Use Insert table instead.');
+        out.checkText = document.getElementById('toast').textContent;
+        out.plain = ST.unsupportedText('read guides');
+        out.rgb = [ST.color.toRgb('#1D1D1F'), ST.color.toRgb('ff8000'), ST.color.toRgb('')];
+        out.fromRgb = ST.color.fromRgb([29, 29, 31]);
+        out.hex = [ST.color.hex(' 1d1d1f '), ST.color.hex('#ABCDEF'), ST.color.hex('red'), ST.color.hex(null)];
+        const box = document.createElement('input');
+        const field = v => { box.value = v; return ST.fieldNumber(box, 7, 20); };
+        out.field = [field('2.345'), field('3*4'), field('99'), field(''), field('-1'), field('abc')];
+        return out;
+      });
+      t.eq([r.have, r.missing, r.check], [true, false, false], 'require answers');
+      t.eq(r.missingText, "This version of PowerPoint can't work with selected text. It needs PowerPoint API 1.11.", 'message for a version');
+      t.eq(r.checkText, "This version of PowerPoint can't format existing tables. It needs PowerPoint API 1.9. Use Insert table instead.", 'message for a tool check');
+      t.eq(r.plain, "This version of PowerPoint can't read guides.", 'message without a version');
+      t.eq(r.rgb, [[29, 29, 31], [255, 128, 0], [0, 0, 0]], 'toRgb');
+      t.eq(r.fromRgb, '#1D1D1F', 'fromRgb');
+      t.eq(r.hex, ['#1D1D1F', '#ABCDEF', null, null], 'hex');
+      t.eq(r.field, [2.35, 12, 20, 7, 7, 7], 'fieldNumber');
+    }
+  },
+  {
+    name: 'tools keep no copies of shared helpers',
+    async run(t) {
+      const found = [];
+      for (const f of jsFiles()) {
+        const text = fs.readFileSync(path.join(ROOT, f), 'utf8');
+        if (/This PowerPoint version/.test(text)) found.push(f + ': says "This PowerPoint version" (use ST.require or ST.unsupportedText)');
+        if (!/^js\/(rebuild|chartcore)\.js$/.test(f) && /\b[A-Z_]+\s*=\s*"http:\/\/schemas\.openxmlformats\.org/.test(text)) found.push(f + ': defines an XML namespace (use ST.rebuild.NS_*)');
+        if (f.startsWith('js/tools/') && /function \w+\(id\b[^)]*\)\s*\{[^}]*ST\.evaluate\(\$\(id\)/.test(text)) found.push(f + ': has its own number box reader (use ST.fieldNumber)');
+        if (f !== 'js/core.js' && /toString\(16\)\)\.slice\(-2\)/.test(text)) found.push(f + ': builds hex colours by hand (use ST.color.fromRgb)');
+      }
+      t.eq(found, [], 'copies of shared helpers');
+    }
+  }
+];

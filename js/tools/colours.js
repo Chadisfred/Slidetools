@@ -4,14 +4,13 @@
 (function () {
   "use strict";
 
-  var ST = window.ST, $ = ST.$;
+  var ST = window.ST, $ = ST.$, NS_A = ST.rebuild.NS_A;
   var STORE_KEY = "SLIDETOOLS_COLOURS";
   var SHAPE_TYPES = ["GeometricShape", "TextBox", "Placeholder", "Callout", "Freeform"];
   // PowerPoint's picker order and names.
   var THEME_SLOTS = ["Light1", "Dark1", "Light2", "Dark2", "Accent1", "Accent2", "Accent3", "Accent4", "Accent5", "Accent6"];
   var THEME_NAMES = { Light1: "Background 1", Dark1: "Text 1", Light2: "Background 2", Dark2: "Text 2", Accent1: "Accent 1", Accent2: "Accent 2", Accent3: "Accent 3", Accent4: "Accent 4", Accent5: "Accent 5", Accent6: "Accent 6" };
   var XML_SLOTS = { Light1: "lt1", Dark1: "dk1", Light2: "lt2", Dark2: "dk2", Accent1: "accent1", Accent2: "accent2", Accent3: "accent3", Accent4: "accent4", Accent5: "accent5", Accent6: "accent6" };
-  var DML = "http://schemas.openxmlformats.org/drawingml/2006/main";
 
   var defaults = { colTarget: "fill", colTab: "theme" };
   ST.addDefaults(defaults);
@@ -51,7 +50,7 @@
       var hex = hexes[XML_SLOTS[slot]];
       if (hex) out.scheme.push({ hex: hex, name: THEME_NAMES[slot], theme: true });
     });
-    Array.prototype.forEach.call(doc.getElementsByTagNameNS(DML, "custClr"), function (el, i) {
+    Array.prototype.forEach.call(doc.getElementsByTagNameNS(NS_A, "custClr"), function (el, i) {
       var hex = colourOf(el);
       if (hex) out.custom.push({ hex: hex, name: el.getAttribute("name") || "Custom colour " + (i + 1), template: true });
     });
@@ -129,7 +128,7 @@
   // ---------- Applying ----------
   function applyColour(c) {
     if (!ST.needOffice()) return;
-    if (!ST.supports("1.5")) { ST.toast("This PowerPoint version can't work with the selection.", true); return; }
+    if (!ST.require("1.5", "work with the selection")) return;
     var target = ST.state.colTarget;
     // Styled text keeps its link, so the text styles must be read first
     var ready = target === "text" && ST.textStyles ? ST.textStyles.ensure() : Promise.resolve();

@@ -99,7 +99,7 @@
   function syncUniform() { var u = !!ST.state.cpUniform; $("cpScaleV").disabled = u; if (u) { ST.state.cpScaleV = ST.state.cpScaleH; $("cpScaleV").value = ST.state.cpScaleV; } }
   function makeCopies(saved) {
     if (!ST.needOffice()) return;
-    if (!ST.clone.supported()) { ST.toast("This version of PowerPoint can't make copies. It needs PowerPoint API 1.8.", true); return; }
+    if (!ST.require(ST.clone.supported(), "make copies", "1.8")) return;
     ST.calculate();
     var S = saved || {};
     if (!saved) COPY_KEYS.forEach(function (k) { S[k] = ST.state[k]; });

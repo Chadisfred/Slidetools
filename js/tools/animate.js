@@ -188,7 +188,7 @@
     var check = cap ? { spec: null } : specFrom(St);
     if (check.bad) { ST.toast(check.bad, true); return; }
     if (!ST.needOffice()) return;
-    if (!R.supported()) { ST.toast("This version of PowerPoint can't change animations. It needs PowerPoint API 1.8.", true); return; }
+    if (!ST.require(R.supported(), "change animations", "1.8")) return;
     ST.setRepeat(cap ? "Animate: " + preset.name : describe(St), function () { apply(preset || { s: St }); });
     var kindsNow = [];
     ST.withSelection(["id", "name", "type", "left", "top", "width", "height"], function (context, items) {
@@ -215,7 +215,7 @@
   }
   function removeFromSelection() {
     if (!ST.needOffice()) return;
-    if (!R.supported()) { ST.toast("This version of PowerPoint can't change animations. It needs PowerPoint API 1.8.", true); return; }
+    if (!ST.require(R.supported(), "change animations", "1.8")) return;
     ST.withSelection(["id", "name", "type", "left", "top", "width", "height"], function (context, items) {
       return ST.confirmSwap("remove animations").then(function (ok) {
         if (!ok) return null;
@@ -279,7 +279,7 @@
   function pasteSet(set, same) {
     if (!same && !(set || copied)) { ST.toast("Copy a set of animations first.", true); return; }
     if (!ST.needOffice()) return;
-    if (!R.supported()) { ST.toast("This version of PowerPoint can't change animations. It needs PowerPoint API 1.8.", true); return; }
+    if (!ST.require(R.supported(), "change animations", "1.8")) return;
     var use = set || copied;
     ST.setRepeat(same ? "Repeat animation set" : "Paste animations", function () { if (same) repeatSet(); else pasteSet(use); });
     ST.withSelection(["id", "name", "type", "left", "top", "width", "height"], function (context, items) {

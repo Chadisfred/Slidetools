@@ -100,7 +100,7 @@
   }
   function apply(style) {
     if (!ST.needOffice()) return;
-    if (!R.supported()) { ST.toast("This version of PowerPoint can't rebuild slides. It needs PowerPoint API 1.8.", true); return; }
+    if (!ST.require(R.supported(), "rebuild slides", "1.8")) return;
     if (!current || !current.info || ST.selection.kind !== "chart") { ST.toast("Select a chart first.", true); return; }
     if (!current.info.supported) { ST.toast("Only bar, line and combo charts can be formatted.", true); return; }
     var target = current;
@@ -262,7 +262,7 @@
       ST.toast("Deleted " + s.name + ". Charts that used it keep their formatting.");
     });
   }
-  function num(id, fallback, max) { var v = ST.evaluate($(id).value, null, null); return v === null || v < 0 ? fallback : Math.min(max || 1e6, Math.round(v * 100) / 100); }
+  function num(id, fallback, max) { return ST.fieldNumber($(id), fallback, max); }
   // A colour box: hex, or a theme colour with optional shades. Anything else is marked and kept as before.
   function spec(id, fallback) {
     var el = $(id), v = el.value.trim().replace(/\s+/g, "");
