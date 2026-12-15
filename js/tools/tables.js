@@ -22,7 +22,7 @@
   // Lucide icon "table" (ISC licence, see THIRD-PARTY-NOTICES.md)
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18" /><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M3 9h18" /><path d="M3 15h18" /></svg>';
 
-  var styles = [], editing = null, busy = false;
+  var styles = [], busy = false;
   var current = null; // the selected table: { shapeId, slideId, cols, values, roles, styleId }
 
   // ---------- Style model ----------
@@ -258,7 +258,7 @@
   var lib = ST.library({
     key: STORE_KEY, noun: "table styles", props: "props",
     get: function () { return styles; }, set: function (v) { styles = v; },
-    before: function () { if (ST.textStyles) ST.textStyles.ensure(); },
+    before: ST.textStyles.ensure,
     // Styles saved before table sizes existed get the default size
     migrate: function (list) {
       list.forEach(function (st) {
@@ -271,7 +271,6 @@
     saved: function () { render(); },
     share: {
       id: "tableStyles", label: "Table styles", order: 3,
-      out: function (s) { return { id: s.id, name: s.name, props: s.props }; },
       make: function (s, id) { return { id: id, name: s.name, props: clone(s.props), applied: null }; },
       update: function (h, s) { h.props = clone(s.props); }
     }
@@ -1150,33 +1149,10 @@
   }
 
   function render() {
-    var list = $("tblList");
-    if (!list) return;
-    list.innerHTML = "";
-    if (!lib.loaded && ST.inOffice) { list.innerHTML = '<div class="muted-note">Reading table styles from this presentation.</div>'; return; }
-    styles.forEach(function (s) {
-      var t = document.createElement("span");
-      t.className = "shape-tile tbl-tile"; t.innerHTML = tile(s.props);
-      ST.ui.styleRow(list, { name: s.name, summary: summary(s.props), title: "Format the selected table with this style", tile: t,
-        edited: s.applied && pending(s), editMin: 2,
-        onApply: function () {
-          var sid = s.id;
-          ST.setRepeat("Apply table style " + s.name, function () { var cur = styles.filter(function (x) { return x.id === sid; })[0]; if (cur) apply(cur); });
-          apply(s);
-        },
-        onEdit: function () { editing = editing === s.id ? null : s.id; render(); } });
-      if (editing === s.id) {
-        var holder = document.createElement("div");
-        holder.innerHTML = editorMarkup(s);
-        list.appendChild(holder);
-        wireEditor(s);
-      }
-    });
+    if (!editor.render()) return;
     var sel = $("tblInsertStyle"), keep = sel.value;
     sel.innerHTML = styles.map(function (s) { return '<option value="' + s.id + '">' + esc(s.name) + "</option>"; }).join("");
     if (keep && byId(Number(keep))) sel.value = keep;
-    var n = styles.filter(function (s) { return s.applied && pending(s); }).length;
-    $("tblUpdate").textContent = n ? "Update all (" + n + " edited)" : "Update all";
     renderRoles();
   }
 
@@ -1188,9 +1164,8 @@
     }).join("") + "</select>";
   }
   var onOff = ST.ui.onOff, colorField = function (id, value) { return ST.ui.colourField(id, value); };
-  function editorMarkup(s) {
-    var P = s.props, html = '<div class="style-editor tbl-editor">' +
-      '<label class="field">Style name<input type="text" id="tbName" maxlength="32" value="' + esc(s.name) + '"></label>';
+  function fields(P) {
+    var html = "";
     html += '<div class="group-label label-row">Fonts' + ST.info("A chosen text style overrides the font settings under it.", "About table fonts") + '</div>';
     PARTS.forEach(function (p) {
       var f = P.fonts[p[0]], k = "tbF_" + p[0];
@@ -1227,30 +1202,12 @@
     html += '<label class="field">Trim spaces at the start and end of cells' + onOff("tbTrim", P.trimSpaces !== false) + '</label>';
     html += '<label class="field">Line up decimals in data columns' + onOff("tbDecimals", P.alignDecimals !== false) + '</label>';
     html += '<label class="field">Total rows start with<input type="text" id="tbTotal" value="' + esc(P.totalPrefix) + '"></label>';
-    html += '<div class="btn-row"><button class="btn" id="tbCancel">Cancel</button><button class="btn primary" id="tbSave">Save</button></div>' +
-      '<div class="btn-row"><button class="btn small" id="tbDup">Duplicate</button><button class="btn small danger" id="tbDel">Delete</button></div></div>';
     return html;
-  }
-  function wireEditor(s) {
-    ST.ui.wireColours(document.querySelector(".tbl-editor"));
-    $("tbCancel").addEventListener("click", function () { editing = null; render(); });
-    $("tbSave").addEventListener("click", function () { saveEditor(s); });
-    $("tbDup").addEventListener("click", function () {
-      var copy = { id: nextId(), name: (s.name + " copy").slice(0, 32), props: clone(s.props), applied: null };
-      styles.push(copy); editing = copy.id; saveStyles();
-    });
-    $("tbDel").addEventListener("click", function () {
-      if (styles.length === 1) { ST.toast("Keep at least one table style.", true); return; }
-      styles = styles.filter(function (x) { return x !== s; }); editing = null; saveStyles();
-      ST.toast("Deleted " + s.name + ". Tables that used it keep their formatting.");
-    });
   }
   function num(id, fallback) { return ST.fieldNumber($(id), fallback); }
   function hex(id, fallback) { return ST.color.hex($(id).value) || fallback; }
-  function saveEditor(s) {
+  function read(s) {
     var P = clone(s.props);
-    var name = $("tbName").value.trim();
-    if (!name) { ST.toast("Give the style a name.", true); return; }
     PARTS.forEach(function (p) {
       var k = "tbF_" + p[0], f = P.fonts[p[0]];
       f.ts = Number($(k + "_ts").value) || null;
@@ -1280,13 +1237,25 @@
     P.size.fitColumns = $("tbSizeFit").value === "1";
     P.size.rowMin = num("tbRowMin", P.size.rowMin) || 1;
     P.size.rowStep = num("tbRowStep", P.size.rowStep) || 0.25;
-    s.name = name; s.props = P; editing = null;
-    saveStyles();
-    ST.toast(s.applied && pending(s) ? "Saved. Click Update all to change the tables that use it." : "Saved " + s.name + ".");
+    return P;
   }
+  function edited(s) { return !!s.applied && pending(s); }
+  var editor = ST.styleEditor({
+    lib: lib, list: function () { return styles; }, set: function (v) { styles = v; }, key: "props",
+    noun: "table style", keepOne: true, editorClass: "tbl-editor",
+    ids: { list: "tblList", name: "tbName", cancel: "tbCancel", save: "tbSave", dup: "tbDup", del: "tbDel", update: "tblUpdate" },
+    deleted: "Tables that used it keep their formatting.",
+    repeat: "Apply table style ", apply: apply, edited: edited,
+    row: function (s) {
+      var t = document.createElement("span");
+      t.className = "shape-tile tbl-tile"; t.innerHTML = tile(s.props);
+      return { summary: summary(s.props), title: "Format the selected table with this style", tile: t, editMin: 2 };
+    },
+    fields: fields, read: read, render: render,
+    saved: function (s) { ST.toast(edited(s) ? "Saved. Click Update all to change the tables that use it." : "Saved " + s.name + "."); }
+  });
   function newStyle() {
-    var s = { id: nextId(), name: "Table style " + nextId(), props: defaultProps(), applied: null };
-    styles.push(s); editing = s.id; render();
+    editor.add({ id: nextId(), name: "Table style " + nextId(), props: defaultProps(), applied: null });
   }
 
   // ---------- Build ----------
@@ -1343,7 +1312,7 @@
     wireSizes("col");
     wireSizes("row");
     ST.on("change", renderSizes, "tables");
-    ST.on("textstyles", function () { if (!editing) render(); });
+    ST.on("textstyles", function () { if (!editor.editing()) render(); });
     render();
   }
 

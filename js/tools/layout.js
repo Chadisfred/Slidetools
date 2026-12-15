@@ -269,7 +269,7 @@
     put: function (list) { ST.state.customPresets = list; ST.changed(); ST.emit("reset"); return Promise.resolve(); },
     out: function (p) { return ST.deepCopy(p); },
     make: function (p, id, ctx) { var n = ST.deepCopy(p); n.id = "u" + ctx.stamp + "_" + id; n.user = true; return n; },
-    update: function (h, p) { Object.keys(p).forEach(function (k) { if (k !== "id") h[k] = ST.deepCopy(p[k]); }); }
+    update: ST.shareable.copyFields
   });
 
   // ---------- Slide actions ----------

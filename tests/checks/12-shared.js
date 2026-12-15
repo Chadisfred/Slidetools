@@ -79,22 +79,22 @@ module.exports = [
   {
     name: 'no function is written twice',
     async run(t) {
-      // Every named function body (function f, var f = function, ST.f = function), with comments
-      // and spacing taken out. Two bodies that match are one helper kept twice: move it to core or
-      // a shared module and call it from both. Short bodies and option callbacks ({ key: function })
-      // are left out.
+      // Every named function body (function f, var f = function, ST.f = function) and every option
+      // callback ({ key: function }), with comments and spacing taken out. Two bodies that match are
+      // one helper kept twice: move it to core or a shared module, or give the option a default, and
+      // call it from both. Short bodies are left out.
       const MIN = 40;
       const seen = new Map(), found = [];
       for (const f of jsFiles()) {
         const text = fs.readFileSync(path.join(ROOT, f), 'utf8');
-        const re = /(?:function\s+([A-Za-z_$][\w$]*)|([A-Za-z_$][\w$.]*)\s*=\s*function)\s*\([^)]*\)\s*\{/g;
+        const re = /(?:function\s+([A-Za-z_$][\w$]*)|([A-Za-z_$][\w$.]*)\s*=\s*function|([A-Za-z_$][\w$]*)\s*:\s*function)\s*\([^)]*\)\s*\{/g;
         let m;
         while ((m = re.exec(text))) {
           let i = re.lastIndex, depth = 1;
           while (i < text.length && depth) { const c = text[i]; if (c === '{') depth++; else if (c === '}') depth--; i++; }
           const body = text.slice(re.lastIndex, i - 1).replace(/\/\/[^\n]*/g, '').replace(/\s+/g, ' ').trim();
           if (body.length < MIN) continue;
-          const where = f + ' ' + (m[1] || m[2]);
+          const where = f + ' ' + (m[1] || m[2] || m[3] + ':') + ' line ' + text.slice(0, m.index).split('\n').length;
           if (seen.has(body)) found.push(where + ' repeats ' + seen.get(body));
           else seen.set(body, where);
         }

@@ -15,7 +15,7 @@
   // Lucide icon "chart-column" (ISC licence, see THIRD-PARTY-NOTICES.md)
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16" /><path d="M18 17V9" /><path d="M13 17V5" /><path d="M8 17v-3" /></svg>';
 
-  var styles = [], editing = null;
+  var styles = [];
   // The selected chart: { key, name, info, roles, highlight, styleId }. Kept until another chart
   // is selected, so selecting the same chart again needs no export.
   var current = null, reading = null, readTimer = null;
@@ -23,19 +23,18 @@
   // ---------- Saving styles in the presentation ----------
   function seed() { if (!styles.length) styles.push({ id: 1, name: "House", props: ST.deepCopy(C.DEFAULT_STYLE) }); }
   var lib = ST.library({
-    key: STORE_KEY, noun: "chart styles",
+    key: STORE_KEY, noun: "chart styles", props: "props",
     get: function () { return styles; }, set: function (v) { styles = v; },
     seed: seed,
     loaded: function () { render(); },
     saved: function () { render(); },
     share: {
       id: "chartStyles", label: "Chart styles", order: 4,
-      out: function (s) { return { id: s.id, name: s.name, props: s.props }; },
       make: function (s, id) { return { id: id, name: s.name, props: ST.deepCopy(s.props) }; },
       update: function (h, s) { h.props = ST.deepCopy(s.props); }
     }
   });
-  var byId = lib.byId, ensureStyles = lib.ensure, saveStyles = lib.save;
+  var byId = lib.byId, ensureStyles = lib.ensure;
 
   // ---------- Reading the selected chart ----------
   function keyOf(item) { return item ? [item.name, item.left, item.top, item.w, item.h].map(function (x) { return typeof x === "number" ? Math.round(x * 100) : x; }).join("|") : ""; }
@@ -86,7 +85,7 @@
     }).then(function () {
       var again = reading !== key || keyOf(ST.selection.items && ST.selection.items[0]) !== key;
       reading = null; renderChart();
-      if (!editing) render(); // the tiles can show theme colours now the theme has been read
+      if (!editor.editing()) render(); // the tiles can show theme colours now the theme has been read
       if (again) refreshChart();
     });
   }
@@ -181,38 +180,14 @@
       return '<i style="height:' + Math.round(h * 100) + "%;background:" + (i === 3 ? col(P.highlight, "var(--accent)") : col(P.muted, "var(--line)")) + '"></i>';
     }).join("");
   }
-  function render() {
-    var list = $("chList");
-    if (!list) return;
-    list.innerHTML = "";
-    if (!lib.loaded && ST.inOffice) { list.innerHTML = '<div class="muted-note">Reading chart styles from this presentation.</div>'; return; }
-    styles.forEach(function (s) {
-      var t = document.createElement("span");
-      t.className = "shape-tile chart-tile"; t.innerHTML = tile(s.props);
-      ST.ui.styleRow(list, { name: s.name, summary: summary(s.props), title: "Format the selected chart with this style", tile: t, editMin: 2,
-        onApply: function () {
-          var sid = s.id;
-          ST.setRepeat("Apply chart style " + s.name, function () { var cur = byId(sid); if (cur) apply(cur); });
-          apply(s);
-        },
-        onEdit: function () { editing = editing === s.id ? null : s.id; render(); } });
-      if (editing === s.id) {
-        var holder = document.createElement("div");
-        holder.innerHTML = editorMarkup(s);
-        list.appendChild(holder);
-        wireEditor(s);
-      }
-    });
-  }
+  function render() { editor.render(); }
 
   // ---------- Editor ----------
   var onOff = ST.ui.onOff, colour = function (id, value) { return ST.ui.colourField(id, value); };
   function text(id, label, value, extra) { return "<label>" + label + '<input type="text" id="' + id + '" value="' + esc(value) + '"' + (extra || "") + "></label>"; }
-  function editorMarkup(s) {
-    var P = Object.assign({}, C.DEFAULT_STYLE, s.props);
-    return '<div class="style-editor chart-editor">' +
-      '<label class="field">Style name<input type="text" id="chName" maxlength="32" value="' + esc(s.name) + '"></label>' +
-      '<div class="group-label label-row">Colours' + ST.info("A colour is a hex value such as #C00000, or a theme colour such as accent1. Add /50 for a darker shade (50% brightness) or /60/40 for a lighter one. Theme colours follow the presentation's theme.", "About chart colours") + "</div>" +
+  function fields(props) {
+    var P = Object.assign({}, C.DEFAULT_STYLE, props);
+    return '<div class="group-label label-row">Colours' + ST.info("A colour is a hex value such as #C00000, or a theme colour such as accent1. Add /50 for a darker shade (50% brightness) or /60/40 for a lighter one. Theme colours follow the presentation's theme.", "About chart colours") + "</div>" +
       '<div class="prop-grid">' +
         "<label>Highlight" + colour("chHi", P.highlight) + "</label>" +
         "<label>Muted" + colour("chMuted", P.muted) + "</label>" +
@@ -241,23 +216,7 @@
       '<div class="group-label">Labels and legend</div><div class="prop-grid">' +
         '<label>Data labels<select id="chLabels">' + options([["none", "None"], ["end", "At the end"], ["inside", "Inside"]], P.labels) + "</select></label>" +
         '<label>Legend<select id="chLegend">' + options([["side", "Side"], ["bottom", "Bottom"], ["top", "Top"], ["none", "None"]], P.legend) + "</select></label>" +
-        '<label>Legend columns<select id="chLegendCols">' + options([[1, "1"], [2, "2"], [3, "3"], [4, "4"]], P.legendColumns) + "</select></label></div>" +
-      '<div class="btn-row"><button class="btn" id="chCancel">Cancel</button><button class="btn primary" id="chSave">Save</button></div>' +
-      '<div class="btn-row"><button class="btn small" id="chDup">Duplicate</button><button class="btn small danger" id="chDel">Delete</button></div></div>';
-  }
-  function wireEditor(s) {
-    ST.ui.wireColours(document.querySelector(".chart-editor"));
-    $("chCancel").addEventListener("click", function () { editing = null; render(); });
-    $("chSave").addEventListener("click", function () { saveEditor(s); });
-    $("chDup").addEventListener("click", function () {
-      var copy = { id: ST.nextId(styles), name: (s.name + " copy").slice(0, 32), props: ST.deepCopy(s.props) };
-      styles.push(copy); editing = copy.id; saveStyles();
-    });
-    $("chDel").addEventListener("click", function () {
-      if (styles.length === 1) { ST.toast("Keep at least one chart style.", true); return; }
-      styles = styles.filter(function (x) { return x !== s; }); editing = null; saveStyles();
-      ST.toast("Deleted " + s.name + ". Charts that used it keep their formatting.");
-    });
+        '<label>Legend columns<select id="chLegendCols">' + options([[1, "1"], [2, "2"], [3, "3"], [4, "4"]], P.legendColumns) + "</select></label></div>";
   }
   function num(id, fallback, max) { return ST.fieldNumber($(id), fallback, max); }
   // A colour box: hex, or a theme colour with optional shades. Anything else is marked and kept as before.
@@ -268,9 +227,8 @@
     el.classList.add("err");
     return fallback;
   }
-  function saveEditor(s) {
-    var P = Object.assign({}, C.DEFAULT_STYLE, ST.deepCopy(s.props)), name = $("chName").value.trim();
-    if (!name) { ST.toast("Give the style a name.", true); return; }
+  function read(s) {
+    var P = Object.assign({}, C.DEFAULT_STYLE, ST.deepCopy(s.props));
     var accents = $("chAccents").value.split(/[,\s]+/).filter(function (a) { return a && (SCHEME.test(a) || /^#[0-9a-f]{6}$/i.test(a)); });
     P.highlight = spec("chHi", P.highlight); P.muted = spec("chMuted", P.muted); P.dark = spec("chDark", P.dark);
     P.accents = accents.length ? accents : P.accents;
@@ -283,14 +241,26 @@
     P.segLine = $("chSeg").value === "1"; P.segColour = spec("chSegC", P.segColour);
     P.lineWidth = num("chLineW", P.lineWidth, 20) || 0.25; P.markers = $("chMarkers").value === "1"; P.smooth = $("chSmooth").value === "1";
     P.labels = $("chLabels").value; P.legend = $("chLegend").value; P.legendColumns = +$("chLegendCols").value || 2;
-    if (document.querySelector(".chart-editor .err")) { ST.toast("Some colours weren't recognised. Use a hex value or a theme colour such as accent1/50.", true); return; }
-    s.name = name; s.props = P; editing = null;
-    saveStyles();
-    ST.toast("Saved " + s.name + ". Click it to format the selected chart.");
+    if (document.querySelector(".chart-editor .err")) { ST.toast("Some colours weren't recognised. Use a hex value or a theme colour such as accent1/50.", true); return null; }
+    return P;
   }
+  var editor = ST.styleEditor({
+    lib: lib, list: function () { return styles; }, set: function (v) { styles = v; }, key: "props",
+    noun: "chart style", keepOne: true, editorClass: "chart-editor",
+    ids: { list: "chList", name: "chName", cancel: "chCancel", save: "chSave", dup: "chDup", del: "chDel" },
+    deleted: "Charts that used it keep their formatting.",
+    repeat: "Apply chart style ", apply: apply,
+    row: function (s) {
+      var t = document.createElement("span");
+      t.className = "shape-tile chart-tile"; t.innerHTML = tile(s.props);
+      return { summary: summary(s.props), title: "Format the selected chart with this style", tile: t, editMin: 2 };
+    },
+    fields: fields, read: read, render: render,
+    saved: function (s) { ST.toast("Saved " + s.name + ". Click it to format the selected chart."); }
+  });
   function newStyle() {
-    var id = lib.nextId(), s = { id: id, name: "Chart style " + id, props: ST.deepCopy(C.DEFAULT_STYLE) };
-    styles.push(s); editing = s.id; render();
+    var id = lib.nextId();
+    editor.add({ id: id, name: "Chart style " + id, props: ST.deepCopy(C.DEFAULT_STYLE) });
   }
 
   // ---------- Build ----------

@@ -82,6 +82,10 @@
     registered = registered.filter(function (p) { return p.id !== part.id; }).concat([part]);
     registered.sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
   };
+  // An update for parts whose items are plain settings: every field but the id is copied over
+  ST.shareable.copyFields = function (have, item) {
+    Object.keys(item).forEach(function (k) { if (k !== "id") have[k] = ST.deepCopy(item[k]); });
+  };
   function parts() {
     return registered.map(function (p) {
       return { id: p.id, label: p.label, get: function () { return p.list().map(p.out); }, part: p };

@@ -343,7 +343,7 @@
       id: "animPresets", label: "Animation presets", order: 7,
       out: function (p) { return ST.deepCopy(p); },
       make: function (p, id, ctx) { var n = ST.deepCopy(p); n.id = "u" + ctx.stamp + "_" + id; return n; },
-      update: function (h, p) { Object.keys(p).forEach(function (k) { if (k !== "id") h[k] = ST.deepCopy(p[k]); }); }
+      update: ST.shareable.copyFields
     }
   });
   var loadPresets = lib.ensure, savePresets = lib.save;
