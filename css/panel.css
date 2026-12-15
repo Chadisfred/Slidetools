@@ -763,3 +763,12 @@ input[type=text]:disabled { opacity: 0.6; }
 .el-compass button.on { background: var(--card); color: var(--accent); box-shadow: 0 1px 3px var(--shadow); }
 .el-compass button.near { color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); opacity: .7; }
 .el-fadedir .el-angle { margin-top: 8px; max-width: 132px; }
+
+/* Deck check results */
+.dc-list { display: grid; gap: 4px; }
+.dc-head { display: flex; justify-content: flex-end; }
+.dc-row { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; }
+.dc-show { display: grid; gap: 1px; text-align: left; background: none; border: 1px solid var(--field-line); border-radius: 6px; padding: 4px 8px; cursor: pointer; min-width: 0; }
+.dc-show:hover { border-color: var(--accent-line); }
+.dc-where { font-size: 11px; color: var(--muted); }
+.dc-what { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

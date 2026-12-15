@@ -16,7 +16,7 @@ const FX = {
   font: JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/text-style-font.json'), 'utf8'))
 };
 const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.xml': 'application/xml' };
-const IDS = ['layout', 'arrange', 'resize', 'copies', 'animate', 'elements', 'typography', 'colours', 'styles', 'shapestyles', 'images', 'tables', 'charts', 'corners', 'match'];
+const IDS = ['layout', 'arrange', 'resize', 'copies', 'animate', 'elements', 'typography', 'colours', 'styles', 'shapestyles', 'images', 'tables', 'charts', 'corners', 'match', 'deckcheck'];
 
 function serve() {
   const server = http.createServer((req, res) => {

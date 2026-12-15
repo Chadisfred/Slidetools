@@ -386,6 +386,15 @@
       });
     },
     clear: function () { themes = {}; lastTheme = null; },
+    // A theme part's fonts: { heading, body }, the Latin typefaces, or null where none is set
+    fonts: function (text) {
+      var d = new DOMParser().parseFromString(text || "<x/>", "application/xml"), out = {};
+      [["heading", "majorFont"], ["body", "minorFont"]].forEach(function (a) {
+        var el = d.getElementsByTagNameNS(NS_A, a[1])[0], latin = el && kid(el, NS_A, "latin");
+        out[a[0]] = latin && latin.getAttribute("typeface") || null;
+      });
+      return out;
+    },
     // The theme parts read most recently, without asking PowerPoint (null before any read)
     cached: function () { return lastTheme; },
     // A theme part's colour scheme: { dk1, lt1, dk2, lt2, accent1..6, hlink, folHlink } as

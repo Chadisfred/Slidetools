@@ -2,6 +2,12 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.17.0] 2026-12-15
+
+### Added
+
+1. Deck check, a new tool under Content. It looks through all slides or the slide you are on for shapes off the grid steps, outlines, margins other than 0, g/4, g/2 or g, and fonts that aren't the theme's. Each finding is a row that goes to the shape, with Fix, and Fix all fixes the list.
+
 ## [4.16.0] 2026-12-15
 
 ### Changed

@@ -159,30 +159,7 @@
   }
 
   // ---------- Rendering ----------
-  function renderChips() {
-    var el = $("matchBy"), on = by();
-    if (!el.children.length) {
-      CRITERIA.forEach(function (c) {
-        var b = document.createElement("button");
-        b.className = "mini-chip";
-        b.textContent = c[1];
-        b.setAttribute("data-v", c[0]);
-        b.setAttribute("aria-pressed", "false");
-        b.addEventListener("click", function () {
-          var list = by(), i = list.indexOf(c[0]);
-          if (i >= 0) list.splice(i, 1); else list.push(c[0]);
-          ST.state.matchBy = CRITERIA.map(function (x) { return x[0]; }).filter(function (k) { return list.indexOf(k) >= 0; }).join(",");
-          ST.changed();
-        });
-        el.appendChild(b);
-      });
-    }
-    Array.prototype.forEach.call(el.children, function (b) {
-      var isOn = on.indexOf(b.getAttribute("data-v")) >= 0;
-      b.classList.toggle("on", isOn);
-      b.setAttribute("aria-pressed", String(isOn));
-    });
-  }
+  function renderChips() { ST.ui.chips($("matchBy"), "matchBy", CRITERIA); }
   function renderSupport() {
     var ok = !ST.inOffice || canSelect();
     ["matchSelect", "matchPrev", "matchNext"].forEach(function (id) { $(id).disabled = !ok; });
