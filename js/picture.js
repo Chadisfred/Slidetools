@@ -51,6 +51,20 @@
   }
 
   // ---------- Reading pictures ----------
+  // True for a JPEG in CMYK print colours (four colour channels in its frame header).
+  // Browsers turn CMYK into screen colours without its colour profile, which washes the
+  // picture out, while PowerPoint converts it properly, so such a file is never redrawn.
+  function isCmyk(bytes) {
+    for (var i = 2; i + 9 < bytes.length;) {
+      if (bytes[i] !== 0xFF) { i++; continue; }
+      var m = bytes[i + 1];
+      if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) return bytes[i + 9] === 4;
+      if (m === 0xFF) { i++; continue; }
+      if (m === 0x01 || (m >= 0xD0 && m <= 0xD8)) { i += 2; continue; }
+      i += 2 + ((bytes[i + 2] << 8) | bytes[i + 3]);
+    }
+    return false;
+  }
   function imageOf(file) {
     var type = String(file.type || "").toLowerCase(), ext = type.split("/")[1] === "jpg" ? "jpeg" : type.split("/")[1];
     return new Promise(function (resolve, reject) {
@@ -61,7 +75,10 @@
     }).then(function (img) {
       var size = { w: img.naturalWidth, h: img.naturalHeight };
       URL.revokeObjectURL(img.src);
-      if (KEEP[ext]) return file.arrayBuffer().then(function (buf) { return { bytes: new Uint8Array(buf), ext: ext, w: size.w, h: size.h, file: file }; });
+      if (KEEP[ext]) return file.arrayBuffer().then(function (buf) {
+        var bytes = new Uint8Array(buf);
+        return { bytes: bytes, ext: ext, w: size.w, h: size.h, file: file, cmyk: ext === "jpeg" && isCmyk(bytes) };
+      });
       // PowerPoint may not read other formats, such as WebP, so they become PNG
       var c = document.createElement("canvas"); c.width = size.w; c.height = size.h; c.getContext("2d").drawImage(img, 0, 0);
       return new Promise(function (res) { c.toBlob(res, "image/png"); }).then(function (b) { return b.arrayBuffer(); })
@@ -71,10 +88,12 @@
   // Resolves to the picture, or a smaller copy when it has far more pixels than the frames it
   // fills (boxes in inches) can show at the Resolution setting. Huge photos make PowerPoint slow
   // to move or recolour them. The whole picture is kept, so the crop can still be changed.
-  // GIFs are kept, since a smaller copy would lose any animation.
+  // GIFs are kept, since a smaller copy would lose any animation, and CMYK JPEGs, since a
+  // smaller copy would lose their colours (see isCmyk).
   function capped(im, boxes) {
     var ppi = ST.state.imgPpi === "full" ? 0 : (+ST.state.imgPpi || 330);
     var k = capFactor(im.w, im.h, boxes, ppi);
+    if (k < 1 && im.cmyk) return Promise.resolve({ bytes: im.bytes, ext: im.ext, w: im.w, h: im.h, file: im.file, cmyk: true, keptCmyk: true });
     if (k >= 1 || im.ext === "gif" || !im.file || typeof createImageBitmap !== "function") return Promise.resolve(im);
     var w = Math.max(1, Math.round(im.w * k)), h = Math.max(1, Math.round(im.h * k)), jpeg = im.ext === "jpeg";
     return createImageBitmap(im.file, { resizeWidth: w, resizeHeight: h, resizeQuality: "high" }).then(function (bmp) {
@@ -87,9 +106,10 @@
     }).catch(function () { return im; });
   }
   function shrunkText(im) {
+    if (im && im.keptCmyk) return " The picture uses CMYK print colours, so it was kept at full size to keep its colours right.";
     return im && im.shrunk ? " The picture was " + im.shrunk.w + " x " + im.shrunk.h + " pixels, so it was made smaller (" + im.w + " x " + im.h + ") to suit " + im.shrunk.ppi + " ppi." : "";
   }
 
-  ST.picture = { imageOf: imageOf, capped: capped, capFactor: capFactor, shrunkText: shrunkText, allowCompress: allowCompress,
+  ST.picture = { imageOf: imageOf, isCmyk: isCmyk, capped: capped, capFactor: capFactor, shrunkText: shrunkText, allowCompress: allowCompress,
                  coverCrop: coverCrop, movedCrop: movedCrop, uncroppedBox: uncroppedBox };
 })();
