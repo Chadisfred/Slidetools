@@ -1,5 +1,6 @@
 /* Colours tool: a palette saved in the presentation, plus the theme colours, applied to
    fill, outline or text in one click. Text recolouring keeps Styles links intact.
+   Quick buttons swap fill and outline, remove either, and set the outline weight.
    Theme colours are only read, never changed, because they live on the slide master. */
 (function () {
   "use strict";
@@ -149,6 +150,68 @@
         });
       });
     }); });
+  }
+
+  // ---------- Fill and outline buttons ----------
+  var WEIGHTS = [["0.25", "&frac14; pt", "Outline 0.25 pt"], ["0.5", "&frac12; pt", "Outline 0.5 pt"], ["1", "1 pt", "Outline 1 pt"], ["2", "2 pt", "Outline 2 pt"]];
+  // Runs change(shape) on each selected shape that can take it, in one write, then words the toast
+  function onSelected(kinds, load, change, done) {
+    if (!ST.needOffice()) return;
+    if (!ST.require("1.5", "work with the selection")) return;
+    ST.run(function (context) {
+      var shapes = context.presentation.getSelectedShapes();
+      shapes.load("items/type");
+      return context.sync().then(function () {
+        var list = shapes.items.filter(function (s) { return kinds(s.type); });
+        if (!list.length) { ST.toast("Select a shape first.", true); return; }
+        if (!load) return list;
+        list.forEach(function (s) { load(s); });
+        return context.sync().then(function () { return list; });
+      }).then(function (list) {
+        if (!list) return;
+        var n = 0;
+        list.forEach(function (s) { if (change(s) !== false) n++; });
+        return context.sync().then(function () { done(n, list.length - n); });
+      });
+    });
+  }
+  function fillable(t) { return SHAPE_TYPES.indexOf(t) >= 0; }
+  function outlinable(t) { return t !== "Image" && t !== "Group"; }
+  function noFill() {
+    ST.setRepeat("No fill", noFill);
+    onSelected(fillable, null, function (s) { s.fill.clear(); }, function (n) {
+      ST.toast("Removed the fill from " + ST.plural(n, "shape") + ".");
+    });
+  }
+  function noOutline() {
+    ST.setRepeat("No outline", noOutline);
+    onSelected(outlinable, null, function (s) { s.lineFormat.visible = false; }, function (n) {
+      ST.toast("Removed the outline from " + ST.plural(n, "shape") + ".");
+    });
+  }
+  function setWeight(v) {
+    var w = +v;
+    ST.setRepeat("Outline " + w + " pt", function () { setWeight(v); });
+    onSelected(outlinable, null, function (s) { s.lineFormat.visible = true; s.lineFormat.weight = w; }, function (n) {
+      ST.toast("Set a " + w + " pt outline on " + ST.plural(n, "shape") + ".");
+    });
+  }
+  // Fill colour becomes the outline colour and the other way round. A side that is off turns
+  // the other side off. Gradient, picture and pattern fills are left as they are.
+  function swap() {
+    ST.setRepeat("Swap fill and outline", swap);
+    onSelected(fillable, function (s) { s.fill.load("type,foregroundColor"); s.lineFormat.load("visible,color"); }, function (s) {
+      var f = s.fill, l = s.lineFormat, solid = f.type === "Solid", none = f.type === "NoFill";
+      if (!solid && !none) return false;
+      var fillHex = solid ? f.foregroundColor : null, lineHex = l.visible ? l.color : null;
+      if (!fillHex && !lineHex) return false;
+      if (lineHex) f.setSolidColor(lineHex); else f.clear();
+      if (fillHex) { l.visible = true; l.color = fillHex; } else l.visible = false;
+    }, function (n, skipped) {
+      var note = skipped ? " Left " + ST.plural(skipped, "shape") + " as it was, because only solid fills and outlines swap." : "";
+      if (!n) { ST.toast("Nothing to swap. Only solid fills and outlines swap.", true); return; }
+      ST.toast("Swapped the fill and outline of " + ST.plural(n, "shape") + "." + note);
+    });
   }
 
   function applyText(context, c) {
@@ -315,6 +378,7 @@
     updateDatalist();
     if (!themeRow) return;
     ST.ui.mark($("colTarget"), ST.state.colTarget);
+    $("colWeight").hidden = ST.state.colTarget !== "line";
     themeRow.innerHTML = ""; mine.innerHTML = ""; edit.innerHTML = "";
     // Base theme colours, then five rows of tints and shades under each, like PowerPoint.
     theme.forEach(function (c, i) { themeRow.appendChild(swatch(c, i)); });
@@ -361,6 +425,8 @@
 
   var MARKUP =
     '<div class="seg seg3" id="colTarget"></div>' +
+    ST.ui.segHtml("colQuick", [["swap", "Swap", "Swap fill and outline colours"], ["nofill", "No fill", "Remove the fill"], ["noline", "No outline", "Remove the outline"]]) +
+    ST.ui.segHtml("colWeight", WEIGHTS) +
     '<div class="seg col-tabs" id="colTabs"><button data-v="theme">Theme</button><button data-v="template">Template</button><button data-v="mine">Yours</button></div>' +
     '<div id="colThemeWrap" class="col-pane"><div class="theme-grid" id="colTheme"></div><div class="theme-grid tints" id="colTints"></div></div>' +
     '<div id="colTemplateWrap" class="col-pane" hidden>' +
@@ -379,6 +445,8 @@
   function build(body) {
     body.appendChild(ST.html(MARKUP));
     ST.ui.seg($("colTarget"), [["fill", "Fill"], ["line", "Outline"], ["text", "Text"]], function (v) { ST.state.colTarget = v; ST.save(); render(); });
+    ST.ui.onSeg($("colQuick"), function (v) { if (v === "swap") swap(); else if (v === "nofill") noFill(); else noOutline(); });
+    ST.ui.onSeg($("colWeight"), setWeight);
     ST.ui.onSeg($("colTabs"), function (v) { ST.state.colTab = v; ST.save(); render(); });
     var pick = $("colPick"), hex = $("colHex");
     pick.addEventListener("input", function () { hex.value = pick.value.toUpperCase(); });
@@ -398,7 +466,7 @@
     levels: [1, 2],
     defaultLevel: 1,
     defaults: defaults,
-    tip: { what: "Applies theme, template and your own colours.", steps: ["Choose Fill, Outline or Text.", "Select shapes or text.", "Click a swatch."] },
+    tip: { what: "Applies theme, template and your own colours.", steps: ["Choose Fill, Outline or Text.", "Select shapes or text.", "Click a swatch, or Swap, No fill or No outline."] },
     build: build
   });
 
@@ -414,5 +482,5 @@
   });
 
   // Exposed for testing only
-  ST._colours = { get: function () { return palette; }, theme: function () { return theme; }, template: function () { return template; }, put: function (list) { palette = list; loaded = true; loading = Promise.resolve(list); return save(); }, ensure: function () { return ensure(); } };
+  ST._colours = { swap: swap, noFill: noFill, noOutline: noOutline, setWeight: setWeight, get: function () { return palette; }, theme: function () { return theme; }, template: function () { return template; }, put: function (list) { palette = list; loaded = true; loading = Promise.resolve(list); return save(); }, ensure: function () { return ensure(); } };
 })();

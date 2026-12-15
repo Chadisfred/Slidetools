@@ -482,8 +482,10 @@ Your template's colours and your own, one click away.
 
 | Level | Shows |
 | --- | --- |
-| Basic | Fill, Outline or Text switch, and three tabs: Theme, Template and Yours |
+| Basic | Fill, Outline or Text switch, Swap, No fill and No outline buttons, outline weights when Outline is on, and three tabs: Theme, Template and Yours |
 | More | On the Yours tab, rename, reorder and remove your colours |
+
+Swap trades the fill and outline colours of each selected shape, as in Illustrator. A shape with no outline gets its fill colour as the outline and loses its fill, and the other way round. Gradient, picture and pattern fills are left alone. No fill and No outline turn either side off, and the weight buttons (0.25, 0.5, 1 and 2 pt) turn the outline on at that weight. Repeat last action (Ctrl+Alt+Shift+D) repeats any of them.
 
 The tabs:
 
