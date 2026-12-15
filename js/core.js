@@ -710,33 +710,51 @@
   // PowerPoint draws an outline centred on a shape's edge, so half its weight shows outside the
   // size it reports. With Measure to the outline on, Size, Snap and Grid Fit work with the box
   // you see: a wrapped shape reads and writes left, top, width and height of that box.
+  // PowerPoint also reports a turned shape's frame as it was before turning, so a shape turned a
+  // quarter turn looks w x h swapped around the same centre. Snap and Grid Fit ask for that too.
   ST.addDefaults({ edgeOutline: false });
   var OUTLINED = ["GeometricShape", "TextBox", "Placeholder", "Callout", "Freeform"];
-  function edgeBox(s, i) {
-    return {
-      shape: s, id: s.id, name: s.name, type: s.type, inset: i,
-      get left() { return s.left - i; }, set left(v) { s.left = v + i; },
-      get top() { return s.top - i; }, set top(v) { s.top = v + i; },
-      get width() { return s.width + 2 * i; }, set width(v) { s.width = Math.max(1, v - 2 * i); },
-      get height() { return s.height + 2 * i; }, set height(v) { s.height = Math.max(1, v - 2 * i); }
+  function quarterTurn(deg) { var r = ((deg % 180) + 180) % 180; return Math.abs(r - 90) < 0.01; }
+  function edgeBox(s, i, turned) {
+    var vw = function () { return (turned ? s.height : s.width) + 2 * i; };
+    var vh = function () { return (turned ? s.width : s.height) + 2 * i; };
+    // A new size keeps the box's top left corner where it was, as it does for a plain shape
+    function resize(across, v) {
+      var L = b.left, T = b.top, n = Math.max(1, v - 2 * i);
+      if (across !== turned) s.width = n; else s.height = n;
+      b.left = L; b.top = T;
+    }
+    var b = {
+      shape: s, id: s.id, name: s.name, type: s.type, inset: i, turned: turned,
+      get left() { return s.left + s.width / 2 - vw() / 2; }, set left(v) { s.left = v + vw() / 2 - s.width / 2; },
+      get top() { return s.top + s.height / 2 - vh() / 2; }, set top(v) { s.top = v + vh() / 2 - s.height / 2; },
+      get width() { return vw(); }, set width(v) { resize(true, v); },
+      get height() { return vh(); }, set height(v) { resize(false, v); }
     };
+    return b;
   }
   ST.edges = {
     on: function () { return !!ST.state.edgeOutline; },
-    // The items, each with a visible outline wrapped in its visible box. Items need type, width
-    // and height loaded.
-    // skip[i] true leaves that item as it is. Off, or with nothing outlined, it costs no sync.
-    wrap: function (context, items, skip) {
-      if (!ST.edges.on()) return Promise.resolve(items);
+    // Properties to load for wrap with turns: the frame, and the rotation where PowerPoint has it
+    props: function (base) { return ST.supports("1.10") ? base.concat(["rotation"]) : base; },
+    // The items, each with a visible outline or a quarter turn wrapped in the box you see. Items
+    // need type, left, top, width and height loaded, and rotation (see props) for opts.turns.
+    // skip[i] true leaves that item as it is. With nothing to wrap it costs no sync.
+    wrap: function (context, items, skip, opts) {
+      var turns = !!(opts && opts.turns) && ST.supports("1.10");
+      var turned = items.map(function (s, k) { return turns && !(skip && skip[k]) && typeof s.rotation === "number" && quarterTurn(s.rotation); });
       var lines = items.map(function (s, k) {
         // A line's outline is the line itself, so lines keep their own size
-        if ((skip && skip[k]) || OUTLINED.indexOf(s.type) < 0 || s.width === 0 || s.height === 0) return null;
+        if (!ST.edges.on() || (skip && skip[k]) || OUTLINED.indexOf(s.type) < 0 || s.width === 0 || s.height === 0) return null;
         s.lineFormat.load("visible,weight");
         return s.lineFormat;
       });
-      if (!lines.some(Boolean)) return Promise.resolve(items);
+      var box = function (ins) {
+        return items.map(function (s, k) { return ins[k] || turned[k] ? edgeBox(s, ins[k], turned[k]) : s; });
+      };
+      if (!lines.some(Boolean)) return Promise.resolve(turned.some(Boolean) ? box(items.map(function () { return 0; })) : items);
       return context.sync().then(function () {
-        return items.map(function (s, k) { var l = lines[k]; return l && l.visible && l.weight > 0 ? edgeBox(s, l.weight / 2) : s; });
+        return box(lines.map(function (l) { return l && l.visible && l.weight > 0 ? l.weight / 2 : 0; }));
       });
     }
   };

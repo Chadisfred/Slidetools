@@ -424,13 +424,13 @@
   function snapToGuides(edges) {
     ST.run(function (context) {
       var shapes = context.presentation.getSelectedShapes();
-      shapes.load("items/type,items/left,items/top,items/width,items/height");
+      shapes.load(ST.edges.props(["type", "left", "top", "width", "height"]).map(function (k) { return "items/" + k; }).join(","));
       return loadGuides(context, false).then(function (g) {
         return context.sync().then(function () {
           if (!g) { ST.toast(ST.unsupportedText("read guides"), true); return; }
           if (!g.v.length && !g.h.length) { ST.toast("No guides found. See the guide report at the More level.", true); return; }
           if (!shapes.items.length) { ST.toast("Select the shapes on your slide first.", true); return; }
-          return ST.edges.wrap(context, shapes.items).then(function (items) { return toGuides(context, items, g); });
+          return ST.edges.wrap(context, shapes.items, null, { turns: true }).then(function (items) { return toGuides(context, items, g); });
         });
       });
     });
@@ -459,8 +459,8 @@
     }
     var g = ST.calculate();
     if (!g.valid) { ST.toast("The grid isn't valid. Check its spacing and area.", true); return; }
-    ST.withSelection(["type", "left", "top", "width", "height"], function (context, all) {
-      return ST.edges.wrap(context, all).then(function (items) { return toGrid(context, items, g); });
+    ST.withSelection(ST.edges.props(["type", "left", "top", "width", "height"]), function (context, all) {
+      return ST.edges.wrap(context, all, null, { turns: true }).then(function (items) { return toGrid(context, items, g); });
     });
   }
   function toGrid(context, items, g) {

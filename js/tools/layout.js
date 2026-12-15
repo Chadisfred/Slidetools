@@ -358,8 +358,8 @@
   function fitSelection() {
     var grid = ST.calculate();
     if (!grid.valid) { ST.toast("The grid doesn't fit its area. Check the spacing, size and number of columns and rows.", true); return; }
-    ST.withSelection(["type", "left", "top", "width", "height"], function (context, all) {
-      return ST.edges.wrap(context, all).then(function (items) { return fitInto(context, items, grid); });
+    ST.withSelection(ST.edges.props(["type", "left", "top", "width", "height"]), function (context, all) {
+      return ST.edges.wrap(context, all, null, { turns: true }).then(function (items) { return fitInto(context, items, grid); });
     });
   }
   function fitInto(context, items, grid) {
