@@ -2,6 +2,12 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.14.1] 2026-12-15
+
+### Fixed
+
+1. Snap and Grid Fit: a shape turned 90 or 270 degrees now lands where it looks. PowerPoint reports a turned shape's frame as it was before the turn, so a 2 x 1 in shape turned 90 degrees was placed as if it were still lying flat and showed half an inch off the line. Snap (Guides, Columns and Steps) and Grid Fit now use the box you see, and Grid Fit fills the cell with it. Shapes at other angles are placed by their frame as before. Needs PowerPoint API 1.10 to read the angle.
+
 ## [4.14.0] 2026-12-15
 
 ### Added
