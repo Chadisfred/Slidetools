@@ -2,6 +2,12 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.12.5] 2026-12-15
+
+### Fixed
+
+1. Images and Image fade: photos saved in CMYK print colours no longer come out faded. The Resolution setting made large pictures smaller inside the panel, and the panel's browser turns CMYK into screen colours without the picture's colour profile, which washed them out. CMYK JPEGs are now placed as they are, at full size, so PowerPoint converts their colours as its own Insert does, and the message says why the picture was kept.
+
 ## [4.12.4] 2026-12-14
 
 ### Added

@@ -19,6 +19,9 @@ const JPEG_SIZE = (b) => {
   return null;
 };
 
+// A 400 x 300 CMYK JPEG, as print work is often saved
+const CMYK_B64 = require('fs').readFileSync(require('path').join(__dirname, '../fixtures/cmyk.b64'), 'utf8').trim();
+
 module.exports = [
   {
     name: 'huge pictures are made smaller to the resolution setting, and others are kept',
@@ -69,6 +72,26 @@ module.exports = [
       t.eq(r.saved, '330', 'resolution setting saved');
       t.budget('place a huge picture: slide exports', c.exports, 1);
       t.budget('place a huge picture: inserts', c.inserts, 1);
+    }
+  },
+  {
+    name: 'CMYK photos are kept as they are, since a smaller copy would wash out their colours',
+    async run(t) {
+      const p = await t.open({ deck: 'picture', panels: { v: 2, open: 'images', noAutoOpen: true, levels: { images: 2 } } });
+      await p.evaluate(MAKE_JPEG, [4000, 3000]);
+      const r = await p.evaluate(async (b64) => {
+        const I = ST.picture, bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+        const cm = await I.imageOf(new File([bytes], 'print.jpg', { type: 'image/jpeg' })), rgb = await I.imageOf(window.__pic);
+        ST.state.imgPpi = '330';
+        const a = await I.capped(cm, [{ w: 0.2, h: 0.15 }]);
+        const b = await I.capped(rgb, [{ w: 2, h: 1 }]);
+        return { flags: [cm.cmyk, rgb.cmyk], size: [a.w, a.h], same: a.bytes === cm.bytes, shrunk: !!a.shrunk, text: I.shrunkText(a), rgbShrunk: !!b.shrunk };
+      }, CMYK_B64);
+      t.eq(r.flags, [true, false], 'a CMYK JPEG is told apart from an RGB one');
+      t.eq(r.size, [400, 300], 'the CMYK picture keeps its size');
+      t.ok(r.same && !r.shrunk, 'the CMYK picture keeps its own bytes');
+      t.ok(/CMYK/.test(r.text), 'the toast says why: ' + r.text);
+      t.ok(r.rgbShrunk, 'RGB photos are still made smaller');
     }
   }
 ];
