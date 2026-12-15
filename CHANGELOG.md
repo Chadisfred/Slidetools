@@ -2,6 +2,14 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.13.0] 2026-12-15
+
+### Added
+
+1. Colours: Swap, No fill and No outline buttons under Fill, Outline and Text. Swap trades each selected shape's fill and outline colours, as in Illustrator, and a side that is off turns the other side off. Gradient, picture and pattern fills are left as they are, and the message says how many.
+2. Colours: outline weight buttons (0.25, 0.5, 1 and 2 pt) when Outline is chosen. Each turns the outline on at that weight.
+3. Repeat last action (Ctrl+Alt+Shift+D) repeats Swap, No fill, No outline and a weight, so an outline can be cleared from shape after shape without opening the panel.
+
 ## [4.12.5] 2026-12-15
 
 ### Fixed
