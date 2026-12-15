@@ -139,7 +139,8 @@
   //   saved     run before each save (usually render)
   //   quiet     true to start with an empty list, without a message, when a read fails
   //   share     a part for Share settings (see ST.shareable in js/share.js), without ensure,
-  //             list and put, which the library fills in
+  //             list and put, which the library fills in. Without out, an item goes in the code
+  //             as its id, name and props field
   ST.library = function (o) {
     var lib = { loaded: false }, loading = null;
     function finish() {
@@ -179,6 +180,8 @@
     if (o.share && ST.shareable) {
       var part = {};
       Object.keys(o.share).forEach(function (k) { part[k] = o.share[k]; });
+      // By default the code holds each item's id, name and saved settings
+      if (!part.out) part.out = function (s) { var x = { id: s.id, name: s.name }; x[o.props] = s[o.props]; return x; };
       part.ensure = lib.ensure; part.list = o.get; part.put = lib.put;
       ST.shareable(part);
     }

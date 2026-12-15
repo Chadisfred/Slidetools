@@ -10,6 +10,19 @@ All notable changes to Slide Tools are listed here, newest first. Version number
 2. Colours: outline weight buttons (0.25, 0.5, 1 and 2 pt) when Outline is chosen. Each turns the outline on at that weight.
 3. Repeat last action (Ctrl+Alt+Shift+D) repeats Swap, No fill, No outline and a weight, so an outline can be cleared from shape after shape without opening the panel.
 
+## [4.12.6] 2026-12-15
+
+### Changed
+
+1. Text styles, Shape styles, Tables and Charts draw their style list and style editor with one shared part, `ST.styleEditor` in `js/styleeditor.js`. Each tool now gives only its own fields. The editor looks and works the same in all four: Style name first, then the tool's settings, then Cancel and Save changes (Save style for a new one), then Duplicate where the tool has it and Delete style.
+2. Pressing Enter in Style name saves in Tables and Charts too, as it already did in Text styles and Shape styles.
+3. Tables and Charts refuse a style name that is already in use, as Text styles and Shape styles did, so a settings code never holds two styles with the same name.
+4. The check for functions written twice now also reads option callbacks, such as the Share settings `out`, `make` and `update` of each list. Lists that save `id`, `name` and their settings no longer write their own `out`: `ST.library` gives it. Layout and Animation presets share `ST.shareable.copyFields`.
+
+### Added
+
+1. A check (`tests/checks/17-style-editor.js`) opens the editor in all four tools and fails when the frame, the buttons, Enter, a repeated name, Duplicate or Delete behave differently in one of them, or when a tool draws style rows or editor buttons itself.
+
 ## [4.12.5] 2026-12-15
 
 ### Fixed

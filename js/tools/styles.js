@@ -24,8 +24,6 @@
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5h6" /><path d="M15 12h6" /><path d="M3 19h18" /><path d="m3 12 3.553-7.724a.5.5 0 0 1 .894 0L11 12" /><path d="M3.92 10h6.16" /></svg>';
 
   var styles = [];        // [{ id, name, font, applied }]
-  var editing = null;     // id being edited, or "new"
-  var draft = null;       // sampled or new style waiting for a name
 
   // ---------- Font properties ----------
   var BASIC_PROPS = ["name", "size", "bold", "italic", "underline"];
@@ -159,12 +157,11 @@
     saved: function () { render(); ST.emit("textstyles"); },
     share: {
       id: "textStyles", label: "Text styles", order: 1,
-      out: function (s) { return { id: s.id, name: s.name, font: s.font }; },
       make: function (s, id, ctx) { ctx.idMap[s.id] = id; return { id: id, name: s.name, font: clone(s.font), applied: clone(s.font) }; },
       update: function (h, s, ctx) { ctx.idMap[s.id] = h.id; h.font = clone(s.font); }
     }
   });
-  var byId = lib.byId, nextId = lib.nextId, pending = lib.pending, ensureStyles = lib.ensure, saveStyles = lib.save;
+  var byId = lib.byId, pending = lib.pending, ensureStyles = lib.ensure;
 
   // ---------- Writing to text ----------
   // Sets the style's settings on a text range. keepColor keeps the text's own colour
@@ -275,23 +272,15 @@
         var left = props().filter(function (p) { return f[p] === null; });
         var boldNote = false;
         if (isWeighted(f.name) && f.bold !== false) { f.bold = false; boldNote = true; }
-        draft = { font: f, link: true, boldNote: boldNote };
-        editing = "new";
-        render();
-        var name = $("styleName");
-        if (name) { name.value = ""; name.focus(); }
+        editor.openNew({ value: f, link: true, boldNote: boldNote });
         if (left.length) ST.toast("Mixed settings left out: " + left.join(", ") + ".");
       });
     });
   }
 
   function newStyle() {
-    draft = { font: { name: "Segoe UI", size: 14, color: "#1D1D1F", bold: false, italic: false, underline: "None",
-                      allCaps: null, smallCaps: null, strikethrough: null, superscript: null, subscript: null }, link: false };
-    editing = "new";
-    render();
-    var name = $("styleName");
-    if (name) name.focus();
+    editor.openNew({ value: { name: "Segoe UI", size: 14, color: "#1D1D1F", bold: false, italic: false, underline: "None",
+                              allCaps: null, smallCaps: null, strikethrough: null, superscript: null, subscript: null }, link: false });
   }
 
   function apply(style, opts) {
@@ -549,15 +538,13 @@
   }
   var esc = ST.esc;
 
-  function editorMarkup(name, f, isNew) {
+  function fields(f) {
     if (ST.palette && ST.palette.ensure) ST.palette.ensure(); // the picker suggests the Colours list
     var caps = f.allCaps ? "all" : f.smallCaps ? "small" : (f.allCaps === false && f.smallCaps === false ? "none" : "");
     var pos = f.superscript ? "super" : f.subscript ? "sub" : (f.superscript === false && f.subscript === false ? "normal" : "");
     var underline = f.underline === null || f.underline === undefined ? "" : (f.underline && f.underline !== "None" ? "1" : "0");
     var extra = props().indexOf("allCaps") >= 0;
-    return '<div class="style-editor">' +
-      '<label class="field">Style name<input type="text" id="styleName" maxlength="32" value="' + esc(name) + '" placeholder="e.g. Header"></label>' +
-      '<div class="row">' +
+    return '<div class="row">' +
         '<label class="field">Font<input type="text" id="sFont" list="fontList" autocomplete="off" value="' + esc(f.name) + '" placeholder="Leave"></label>' +
         '<label class="field">Size (pt)<input type="text" id="sSize" inputmode="decimal" value="' + esc(f.size) + '" placeholder="Leave"></label>' +
       '</div>' +
@@ -571,22 +558,16 @@
           '<label>Position' + optSelect("sPos", [["", "Leave"], ["normal", "Normal"], ["super", "Superscript"], ["sub", "Subscript"]], pos) + '</label>' : "") +
       '</div>' +
       '<datalist id="fontList"></datalist>' +
-      '<div class="weight-note" id="sWarn" hidden></div>' +
-      (isNew && draft && draft.link ? '' : "") +
-      '<div class="btn-row">' +
-        '<button class="btn" id="sCancel">Cancel</button>' +
-        '<button class="btn primary" id="sSave">' + (isNew ? "Save style" : "Save changes") + '</button>' +
-      '</div>' +
-      (isNew ? "" : '<button class="btn small danger" id="sDelete">Delete style</button>') +
-    '</div>';
+      '<div class="weight-note" id="sWarn" hidden></div>';
   }
 
-  function readEditor() {
+  // The edited font, or null after saying what is wrong
+  function read() {
     var f = {};
     var name = $("sFont").value.trim(); f.name = name || null;
     var size = ST.evaluate($("sSize").value, null, null); f.size = size > 0 ? Math.round(size * 10) / 10 : null;
     var color = $("sColor").value.trim();
-    if (!/^#?[0-9a-f]{6}$/i.test(color)) return { error: "Colour needs to be a 6 digit hex code like #0071E3." };
+    if (!/^#?[0-9a-f]{6}$/i.test(color)) { ST.toast("Colour needs to be a 6 digit hex code like #0071E3.", true); return null; }
     f.color = ("#" + color.replace("#", "")).toUpperCase();
     var tri = function (id) { var v = $(id).value; return v === "" ? null : v === "1"; };
     f.bold = tri("sBold"); f.italic = tri("sItalic");
@@ -600,42 +581,8 @@
     } else {
       f.strikethrough = f.allCaps = f.smallCaps = f.superscript = f.subscript = null;
     }
-    if (!f.name && !f.size) return { error: "A style needs at least a font or a size." };
-    return { font: f, name: $("styleName").value.trim() };
-  }
-
-  function saveEditor() {
-    var r = readEditor();
-    if (r.error) { ST.toast(r.error, true); return; }
-    if (!r.name) { ST.toast("Give the style a name.", true); $("styleName").focus(); return; }
-    var clash = styles.filter(function (s) { return s.name.toLowerCase() === r.name.toLowerCase() && s.id !== editing; })[0];
-    if (clash) { ST.toast("There's already a style called " + clash.name + ".", true); return; }
-    if (editing === "new") {
-      var id = nextId();
-      if (!id) { ST.toast("This presentation already has the maximum of " + MAX_ID + " styles.", true); return; }
-      var s = { id: id, name: r.name, font: r.font, applied: clone(r.font) };
-      var link = draft && draft.link;
-      styles.push(s);
-      editing = null; draft = null;
-      saveStyles().then(function () {
-        if (link) apply(s, { message: "Saved " + s.name + " and linked the sampled text." });
-        else ST.toast("Saved " + s.name + ". Select text and click it to apply.");
-      });
-    } else {
-      var st = byId(editing);
-      st.name = r.name; st.font = r.font;
-      editing = null;
-      saveStyles();
-      ST.toast(pending(st) ? "Saved. Click Update all to change the text that uses " + st.name + "." : "Saved " + st.name + ".");
-    }
-  }
-
-  function deleteStyle(id) {
-    var s = byId(id);
-    styles = styles.filter(function (x) { return x.id !== id; });
-    editing = null;
-    saveStyles();
-    ST.toast("Deleted " + s.name + ". Text keeps its look.");
+    if (!f.name && !f.size) { ST.toast("A style needs at least a font or a size.", true); return null; }
+    return f;
   }
 
   // ---------- Rendering ----------
@@ -665,50 +612,38 @@
   }
 
   function render() {
-    var list = $("styleList"), form = $("styleForm"), rev = $("styleReview");
+    var list = $("styleList"), rev = $("styleReview");
     if (!list) return;
-    form.innerHTML = ""; rev.innerHTML = "";
-    list.hidden = false; rev.hidden = true;
+    rev.innerHTML = ""; rev.hidden = true; list.hidden = false;
     $("styleActions").hidden = false;
-
-    if (updater.active()) { updater.render(rev); list.hidden = true; $("styleActions").hidden = true; return; }
-
-    if (editing === "new") {
-      form.innerHTML = editorMarkup("", draft.font, true);
-      wireEditor();
-    }
-
-    list.innerHTML = "";
-    if (!lib.loaded && ST.inOffice) { list.innerHTML = '<div class="muted-note">Reading styles from this presentation.</div>'; return; }
-    if (!styles.length && editing !== "new") {
-      list.innerHTML = '<div class="muted-note">No styles yet. Select text, then click Sample.</div>';
-    }
-    styles.forEach(function (s) {
+    if (updater.active()) { $("styleForm").innerHTML = ""; list.innerHTML = ""; updater.render(rev); list.hidden = true; $("styleActions").hidden = true; return; }
+    editor.render();
+  }
+  var editor = ST.styleEditor({
+    lib: lib, list: function () { return styles; }, set: function (v) { styles = v; }, key: "font",
+    noun: "style", placeholder: "e.g. Header",
+    ids: { list: "styleList", form: "styleForm", name: "styleName", cancel: "sCancel", save: "sSave", del: "sDelete", update: "updateAll" },
+    empty: "No styles yet. Select text, then click Sample.",
+    full: "This presentation already has the maximum of " + MAX_ID + " styles.",
+    deleted: "Text keeps its look.",
+    repeat: "Apply text style ", apply: apply, edited: pending,
+    row: function (s) {
       var aa = document.createElement("span");
       aa.className = "aa";
       aa.textContent = s.font.allCaps ? "AA" : "Aa";
       var light = ST.color.luma(s.font.color) > 200;
       aa.setAttribute("style", sampleStyle(s.font) + (light ? "background:#3a3a3c;" : ""));
-      ST.ui.styleRow(list, { name: s.name, summary: summary(s.font), title: "Apply to the selected text", tile: aa, edited: pending(s),
-        onApply: function () {
-          var sid = s.id;
-          ST.setRepeat("Apply text style " + s.name, function () { var cur = styles.filter(function (x) { return x.id === sid; })[0]; if (cur) apply(cur); });
-          apply(s);
-        },
-        onEdit: function () { editing = editing === s.id ? null : s.id; render(); } });
-      if (editing === s.id) {
-        var holder = document.createElement("div");
-        holder.innerHTML = editorMarkup(s.name, s.font, false);
-        list.appendChild(holder);
-        wireEditor(s.id);
-      }
-    });
-    var n = styles.filter(pending).length;
-    $("updateAll").textContent = n ? "Update all (" + n + " edited)" : "Update all";
-  }
+      return { summary: summary(s.font), title: "Apply to the selected text", tile: aa };
+    },
+    fields: fields, wire: wireFields, read: read, render: render,
+    saved: function (s, isNew, draft) {
+      if (isNew && draft.link) apply(s, { message: "Saved " + s.name + " and linked the sampled text." });
+      else if (isNew) ST.toast("Saved " + s.name + ". Select text and click it to apply.");
+      else ST.toast(pending(s) ? "Saved. Click Update all to change the text that uses " + s.name + "." : "Saved " + s.name + ".");
+    }
+  });
 
-  function wireEditor(id) {
-    var pick = $("sColorPick"), text = $("sColor");
+  function wireFields(root, s, isNew, draft) {
     var fontBox = $("sFont"), boldBox = $("sBold"), warn = $("sWarn");
     var lastAutoFont = null;
     function checkWeight(fromFont) {
@@ -740,7 +675,7 @@
     updateFontList();
     collectDeckFonts();
     tryInstalledFonts();
-    if (draft && draft.boldNote && editing === "new") {
+    if (isNew && draft.boldNote) {
       lastAutoFont = fontBox.value.trim();
       warn.hidden = false;
       warn.textContent = "Bold set to Off, because " + lastAutoFont + " is already a weighted font.";
@@ -748,12 +683,6 @@
     } else {
       checkWeight(false);
     }
-    pick.addEventListener("input", function () { text.value = pick.value.toUpperCase(); });
-    text.addEventListener("input", function () { if (/^#?[0-9a-f]{6}$/i.test(text.value.trim())) pick.value = ("#" + text.value.trim().replace("#", "")).toLowerCase(); });
-    $("sCancel").addEventListener("click", function () { editing = null; draft = null; render(); });
-    $("sSave").addEventListener("click", saveEditor);
-    $("styleName").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); saveEditor(); } });
-    if (id) $("sDelete").addEventListener("click", function () { deleteStyle(id); });
   }
 
   // ---------- Build ----------

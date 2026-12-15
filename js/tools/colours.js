@@ -471,12 +471,13 @@
   });
 
   // Share settings: colours are added by hex, and one already in the list is kept as it is
+  function shared(c) { return { hex: c.hex, name: c.name || "" }; }
   ST.shareable({
     id: "colours", label: "Colours", order: 5,
     ensure: function () { return ensure(); }, list: function () { return palette; },
     put: function (list) { return ST._colours.put(list); },
-    out: function (c) { return { hex: c.hex, name: c.name || "" }; },
-    make: function (c) { return { hex: c.hex, name: c.name || "" }; },
+    out: shared,
+    make: shared,
     same: function (a, b) { return String(a.hex).toUpperCase() === String(b.hex).toUpperCase(); }
   });
 
