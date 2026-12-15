@@ -27,7 +27,7 @@
   // Lucide icon "paintbrush" (ISC licence, see THIRD-PARTY-NOTICES.md)
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.622 17.897-10.68-2.913" /><path d="M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z" /><path d="M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15" /></svg>';
 
-  var styles = [], editing = null, draft = null;
+  var styles = [];
 
   // ---------- Helpers ----------
   var clone = ST.deepCopy;
@@ -55,17 +55,16 @@
   var lib = ST.library({
     key: STORE_KEY, noun: "shape styles", props: "props",
     get: function () { return styles; }, set: function (v) { styles = v; },
-    before: function () { if (ST.textStyles) ST.textStyles.ensure(); },
+    before: ST.textStyles.ensure,
     loaded: function () { render(); refreshStatus(); },
     saved: function () { render(); },
     share: {
       id: "shapeStyles", label: "Shape styles", order: 2,
-      out: function (s) { return { id: s.id, name: s.name, props: s.props }; },
       make: function (s, id, ctx) { var p = remap(s.props, ctx); return { id: id, name: s.name, props: p, applied: clone(p) }; },
       update: function (h, s, ctx) { h.props = remap(s.props, ctx); }
     }
   });
-  var byId = lib.byId, nextId = lib.nextId, pending = lib.pending, ensureStyles = lib.ensure, saveStyles = lib.save;
+  var byId = lib.byId, pending = lib.pending, ensureStyles = lib.ensure;
 
   // ---------- Reading shapes ----------
   // Loads everything a shape style cares about for a list of shapes, in two round trips.
@@ -193,11 +192,7 @@
       var v = clone(infos[0].values), notes = [];
       if (v.fillType === "Other") { v.fillType = null; v.fillColor = null; v.fillTransparency = null; notes.push("gradient, picture and pattern fills can't be copied, so fill was left out"); }
       if (v.lineVisible === false) { v.lineColor = v.lineWeight = v.lineDash = v.lineStyle = v.lineTransparency = null; }
-      draft = { props: v, linkIds: infos.slice(0, 1) };
-      editing = "new";
-      render();
-      var name = $("ssName");
-      if (name) name.focus();
+      editor.openNew({ value: v, linkIds: infos.slice(0, 1) });
       if (notes.length) ST.toast("Note: " + notes.join(", ") + ".");
     });
   }
@@ -206,11 +201,7 @@
     var p = blank();
     p.fillType = "Solid"; p.fillColor = "#0071E3"; p.fillTransparency = 0;
     p.lineVisible = false;
-    draft = { props: p, linkIds: null };
-    editing = "new";
-    render();
-    var name = $("ssName");
-    if (name) name.focus();
+    editor.openNew({ value: p, linkIds: null });
   }
 
   function apply(style, opts) {
@@ -374,13 +365,10 @@
       opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(value) === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select>";
   }
 
-  function editorMarkup(name, p, isNew) {
+  function fields(p) {
     var fillMode = p.fillType === "Solid" ? "Solid" : p.fillType === "NoFill" ? "NoFill" : "";
     var lineMode = p.lineVisible === true ? "1" : p.lineVisible === false ? "0" : "";
-    return '<div class="style-editor">' +
-      '<label class="field">Style name<input type="text" id="ssName" maxlength="32" value="' + esc(name) + '" placeholder="e.g. Card"></label>' +
-
-      '<div class="group-label">Fill</div>' +
+    return '<div class="group-label">Fill</div>' +
       '<div class="row"><label class="field">Fill' + sel("ssFillType", [["Solid", "Solid colour"], ["NoFill", "No fill"]], fillMode) + '</label>' +
         '<label class="field ss-fill">Transparency (%)<input type="text" id="ssFillT" inputmode="decimal" value="' + pct(p.fillTransparency) + '" placeholder="Leave"></label></div>' +
       '<label class="field ss-fill">Fill colour' + colorField("ssFillC", p.fillColor) + '</label>' +
@@ -404,15 +392,11 @@
       '<div class="row"><label class="field">Vertical alignment' + sel("ssVA", VALIGNS, p.vAlign) + '</label>' +
         '<label class="field">Wrap text' + tri("ssWrap", p.wordWrap) + '</label></div>' +
       '<label class="field">Autofit' + sel("ssAuto", AUTOSIZES, p.autoSize) + '</label>' +
-      '<label class="field">Text style for the text inside' + textStyleOptions(p.textStyleId) + '</label>' +
-
-      (isNew && draft && draft.linkIds ? '' : "") +
-      '<div class="btn-row"><button class="btn" id="ssCancel">Cancel</button><button class="btn primary" id="ssSave">' + (isNew ? "Save style" : "Save changes") + '</button></div>' +
-      (isNew ? "" : '<button class="btn small danger" id="ssDelete">Delete style</button>') +
-    '</div>';
+      '<label class="field">Text style for the text inside' + textStyleOptions(p.textStyleId) + '</label>';
   }
 
-  function readEditor() {
+  // The edited settings, or null after saying what is wrong
+  function read() {
     var p = blank(), err = null;
     function numOf(id, scale, min, max) {
       var t = $(id).value.trim();
@@ -445,43 +429,17 @@
     p.autoSize = $("ssAuto").value || null;
     var w = $("ssWrap").value; p.wordWrap = w === "" ? null : w === "1";
     var t = $("ssText").value; p.textStyleId = t ? parseInt(t, 10) : null;
-    if (err) return { error: err };
-    if (!KEYS.some(function (k) { return has(p[k]); })) return { error: "empty" };
-    return { props: p, name: $("ssName").value.trim() };
-  }
-
-  function saveEditor() {
-    var r = readEditor();
-    if (r.error === "empty") { ST.toast("Set at least one thing for the style to change.", true); return; }
-    if (r.error) {
-      var box = $(r.error);
-      ST.toast(/C$/.test(r.error) ? "Colours need a hex code like #0071E3, or a colour name." : "Check that number. Transparency is 0 to 100.", true);
+    if (err) {
+      var box = $(err);
+      ST.toast(/C$/.test(err) ? "Colours need a hex code like #0071E3, or a colour name." : "Check that number. Transparency is 0 to 100.", true);
       box.classList.add("err"); box.focus();
-      return;
+      return null;
     }
-    if (!r.name) { ST.toast("Give the style a name.", true); $("ssName").focus(); return; }
-    var clash = styles.filter(function (s) { return s.name.toLowerCase() === r.name.toLowerCase() && s.id !== editing; })[0];
-    if (clash) { ST.toast("There's already a shape style called " + clash.name + ".", true); return; }
-    if (editing === "new") {
-      var s = { id: nextId(), name: r.name, props: r.props, applied: clone(r.props) };
-      var link = draft && draft.linkIds;
-      styles.push(s);
-      editing = null; draft = null;
-      saveStyles().then(function () {
-        if (link) apply(s, { message: "Saved " + s.name + " and applied it to the sampled shape." });
-        else ST.toast("Saved " + s.name + ". Select shapes and click it to apply.");
-      });
-    } else {
-      var st = byId(editing);
-      st.name = r.name; st.props = r.props;
-      editing = null;
-      saveStyles();
-      ST.toast(pending(st) ? "Saved. Click Update all to change the shapes that use " + st.name + "." : "Saved " + st.name + ".");
-    }
+    if (!KEYS.some(function (k) { return has(p[k]); })) { ST.toast("Set at least one thing for the style to change.", true); return null; }
+    return p;
   }
 
-  function wireEditor(id) {
-    ST.ui.wireColours($("ssFillC").closest(".style-editor") || document);
+  function wireFields() {
     function sync() {
       var fill = $("ssFillType").value === "Solid", line = $("ssLineOn").value !== "0";
       Array.prototype.forEach.call(document.querySelectorAll(".ss-fill"), function (el) { el.hidden = !fill; });
@@ -493,16 +451,6 @@
     });
     $("ssLineOn").addEventListener("change", sync);
     sync();
-    $("ssCancel").addEventListener("click", function () { editing = null; draft = null; render(); });
-    $("ssSave").addEventListener("click", saveEditor);
-    $("ssName").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); saveEditor(); } });
-    if (id) $("ssDelete").addEventListener("click", function () {
-      var s = byId(id);
-      styles = styles.filter(function (x) { return x.id !== id; });
-      editing = null;
-      saveStyles();
-      ST.toast("Deleted " + s.name + ". Shapes keep their look.");
-    });
   }
 
   // ---------- Rendering ----------
@@ -534,35 +482,32 @@
   }
 
   function render() {
-    var list = $("ssList"), form = $("ssForm"), rev = $("ssReview");
+    var list = $("ssList"), rev = $("ssReview");
     if (!list) return;
-    form.innerHTML = ""; rev.innerHTML = ""; rev.hidden = true; list.hidden = false; $("ssActions").hidden = false;
-    if (updater.active()) { updater.render(rev); list.hidden = true; $("ssActions").hidden = true; return; }
-    if (editing === "new") { form.innerHTML = editorMarkup("", draft.props, true); wireEditor(); }
-    list.innerHTML = "";
-    if (!lib.loaded && ST.inOffice) { list.innerHTML = '<div class="muted-note">Reading shape styles from this presentation.</div>'; return; }
-    if (!styles.length && editing !== "new") list.innerHTML = '<div class="muted-note">No shape styles yet. Select a shape, then click Sample.</div>';
-    styles.forEach(function (s) {
+    rev.innerHTML = ""; rev.hidden = true; list.hidden = false; $("ssActions").hidden = false;
+    if (updater.active()) { $("ssForm").innerHTML = ""; list.innerHTML = ""; updater.render(rev); list.hidden = true; $("ssActions").hidden = true; return; }
+    editor.render();
+  }
+  var editor = ST.styleEditor({
+    lib: lib, list: function () { return styles; }, set: function (v) { styles = v; }, key: "props",
+    noun: "shape style", placeholder: "e.g. Card",
+    ids: { list: "ssList", form: "ssForm", name: "ssName", cancel: "ssCancel", save: "ssSave", del: "ssDelete", update: "ssUpdate" },
+    empty: "No shape styles yet. Select a shape, then click Sample.",
+    deleted: "Shapes keep their look.",
+    repeat: "Apply shape style ", apply: apply, edited: pending,
+    row: function (s) {
       var t = document.createElement("span");
       t.className = "shape-tile"; t.innerHTML = "<i></i>";
       t.firstChild.setAttribute("style", tileStyle(s.props));
-      ST.ui.styleRow(list, { name: s.name, summary: summary(s.props), title: "Apply to the selected shapes", tile: t, edited: pending(s),
-        onApply: function () {
-          var sid = s.id;
-          ST.setRepeat("Apply shape style " + s.name, function () { var cur = styles.filter(function (x) { return x.id === sid; })[0]; if (cur) apply(cur); });
-          apply(s);
-        },
-        onEdit: function () { editing = editing === s.id ? null : s.id; render(); } });
-      if (editing === s.id) {
-        var holder = document.createElement("div");
-        holder.innerHTML = editorMarkup(s.name, s.props, false);
-        list.appendChild(holder);
-        wireEditor(s.id);
-      }
-    });
-    var n = styles.filter(pending).length;
-    $("ssUpdate").textContent = n ? "Update all (" + n + " edited)" : "Update all";
-  }
+      return { summary: summary(s.props), title: "Apply to the selected shapes", tile: t };
+    },
+    fields: fields, wire: wireFields, read: read, render: render,
+    saved: function (s, isNew, draft) {
+      if (isNew && draft.linkIds) apply(s, { message: "Saved " + s.name + " and applied it to the sampled shape." });
+      else if (isNew) ST.toast("Saved " + s.name + ". Select shapes and click it to apply.");
+      else ST.toast(pending(s) ? "Saved. Click Update all to change the shapes that use " + s.name + "." : "Saved " + s.name + ".");
+    }
+  });
 
   // ---------- Build ----------
   var MARKUP =
@@ -587,7 +532,7 @@
     ST.on("textstyles", function () {
       var box = $("ssText");
       if (box) { var v = box.value; box.outerHTML = textStyleOptions(v); }
-      if (!editing) render();
+      if (!editor.editing()) render();
     });
     render();
   }
