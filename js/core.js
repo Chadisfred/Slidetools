@@ -554,7 +554,94 @@
     // Marks the button whose data-v is value
     mark: function (el, value) {
       if (el) Array.prototype.forEach.call(el.children, function (b) { b.classList.toggle("on", b.getAttribute("data-v") === String(value)); });
+    },
+    // A row editor for a list saved in ST.state[key] as text: one line per row, cells joined
+    // with " | ", empty rows left out, so saved settings keep the same format. columns are
+    // [[label, placeholder, width]], width a share of the row (1 when left out). o.add names the Add button. Enter adds a row under the current
+    // one, and pasting several lines, or cells split by | or tabs, fills rows.
+    rows: function (el, key, columns, o) {
+      o = o || {};
+      var n = columns.length, list = [], last = null;
+      var blank = function () { return columns.map(function () { return ""; }); };
+      el.classList.add("rows-edit");
+      el.style.setProperty("--rows-grid", columns.map(function (col) { return "minmax(0, " + (col[2] || 1) + "fr)"; }).join(" "));
+      function save() {
+        ST.state[key] = list.filter(function (r) { return r.join("").trim(); }).map(function (r) {
+          return r.map(function (c) { return c.trim(); }).join(" | ").trim();
+        }).join("\n");
+        last = ST.state[key];
+        ST.changed();
+      }
+      function focus(i, c) {
+        var input = el.querySelector('[data-row="' + i + '"][data-cell="' + (c || 0) + '"]');
+        if (input) input.focus();
+      }
+      function insert(at, rowsIn) {
+        Array.prototype.splice.apply(list, [at, 0].concat(rowsIn));
+        save(); render(); focus(at + rowsIn.length - 1);
+      }
+      function render() {
+        el.innerHTML = '<div class="rows-head">' + columns.map(function (col) { return "<span>" + ST.esc(col[0]) + "</span>"; }).join("") + "</div>";
+        list.forEach(function (r, i) {
+          var row = document.createElement("div");
+          row.className = "rows-row";
+          row.innerHTML = columns.map(function (col, c) {
+            return '<input type="text" data-row="' + i + '" data-cell="' + c + '" placeholder="' + ST.esc(col[1] || "") + '" aria-label="' + ST.esc(col[0] + " " + (i + 1)) + '">';
+          }).join("") + '<button class="icon-btn" title="Move up">&uarr;</button><button class="icon-btn" title="Move down">&darr;</button><button class="icon-btn" title="Remove row">&times;</button>';
+          Array.prototype.forEach.call(row.querySelectorAll("input"), function (input, c) {
+            input.value = r[c];
+            input.addEventListener("input", function () { r[c] = input.value; save(); });
+            input.addEventListener("keydown", function (e) {
+              if (e.key === "Enter") { e.preventDefault(); insert(i + 1, [blank()]); }
+            });
+            input.addEventListener("paste", function (e) {
+              var text = e.clipboardData && e.clipboardData.getData("text/plain");
+              if (!text || !/[\n|\t]/.test(text.trim())) return;
+              var got = ST.splitRows(text.replace(/\t/g, "|"), n); // tabs come from a spreadsheet
+              if (!got.length) return;
+              e.preventDefault();
+              if (r.join("").trim()) insert(i + 1, got);
+              else { list.splice(i, 1); insert(i, got); }
+            });
+          });
+          var btns = row.querySelectorAll(".icon-btn");
+          btns[0].disabled = i === 0; btns[1].disabled = i === list.length - 1;
+          btns[0].addEventListener("click", function () { list.splice(i - 1, 0, list.splice(i, 1)[0]); save(); render(); });
+          btns[1].addEventListener("click", function () { list.splice(i + 1, 0, list.splice(i, 1)[0]); save(); render(); });
+          btns[2].addEventListener("click", function () {
+            list.splice(i, 1);
+            if (!list.length) list.push(blank());
+            save(); render();
+          });
+          el.appendChild(row);
+        });
+        var add = document.createElement("button");
+        add.className = "btn small rows-add";
+        add.textContent = o.add || "Add row";
+        add.addEventListener("click", function () { insert(list.length, [blank()]); });
+        el.appendChild(add);
+      }
+      function load() {
+        if (ST.state[key] === last) return; // unchanged, so keep any empty row being filled in
+        last = ST.state[key];
+        list = ST.splitRows(last, n);
+        if (!list.length) list.push(blank());
+        render();
+      }
+      ST.on("reset", load);
+      load();
+      return el;
     }
+  };
+
+  // Lines of a list, split at | into n trimmed cells each. Empty lines are skipped, and a line
+  // with more than n cells keeps the rest, joined again, in the last one.
+  ST.splitRows = function (text, n) {
+    return String(text || "").split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) {
+      var parts = l.split("|").map(function (p) { return p.trim(); });
+      while (parts.length < n) parts.push("");
+      return parts.slice(0, n - 1).concat([parts.slice(n - 1).join(" | ")]);
+    });
   };
 
   // ---------- Grid maths ----------

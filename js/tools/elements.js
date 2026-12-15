@@ -153,20 +153,12 @@
       { h: h, cells: [{ paras: ps, inset: { l: bar / 2 + gap, t: 0, r: 0, b: 0 }, lines: { l: { w: bar, c: c.base } } }] }] } };
   }
 
-  // Lines of a list field, split at | into at most n parts each, trimmed. Empty lines are skipped.
-  function rows(text, n) {
-    return String(text || "").split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) {
-      var parts = l.split("|").map(function (p) { return p.trim(); });
-      while (parts.length < n) parts.push("");
-      return parts.slice(0, n - 1).concat([parts.slice(n - 1).join(" | ")]);
-    });
-  }
   function rule(k) { return Math.max(1, Math.round(k * 4) / 4 + 0.25); }
   function sum(list) { return list.reduce(function (a, v) { return a + v; }, 0); }
   // Stat tiles: one table with a cell per tile, each with its own outline, and narrow empty
   // columns between them for the gaps
   function statTiles(S, b, slot) {
-    var list = rows(S.elTiles, 2), n = Math.max(1, list.length), kW = scaleFor(b.w), gap = Math.round(12 * kW);
+    var list = ST.splitRows(S.elTiles, 2), n = Math.max(1, list.length), kW = scaleFor(b.w), gap = Math.round(12 * kW);
     if (!list.length) list = [["", ""]];
     var tileW = (b.w - gap * (n - 1)) / n, k = scaleFor(Math.max(tileW * 1.5, 120)), c = palette(slot), pad = Math.round(10 * k);
     var L = { w: rule(k) * 0.75, c: c.base }, lSz = 11 * k;
@@ -183,7 +175,7 @@
   // Number stack: a title, then entries of a label over a big number with a smaller unit, with
   // thin lines between entries and an outline round the panel
   function numberStack(S, b, slot) {
-    var list = rows(S.elSkItems, 3), k = scaleFor(b.w), c = palette(slot), pad = Math.round(14 * k), inW = b.w - 2 * pad;
+    var list = ST.splitRows(S.elSkItems, 3), k = scaleFor(b.w), c = palette(slot), pad = Math.round(14 * k), inW = b.w - 2 * pad;
     var O = { w: rule(k), c: c.base }, T = { w: 0.75, c: c.light }, tSz = 26 * k, lSz = 13 * k, nSz = 44 * k, title = String(S.elSkTitle || "").trim();
     var out = [];
     if (title) out.push({ h: Math.round(textH(title, tSz, inW) + 2 * pad), cells: [{ paras: [para([{ t: title, b: true, sz: tSz, c: c.base, mj: true }])], inset: { l: pad, t: pad * 1.5, r: pad, b: pad / 2 }, anchor: "b", lines: { l: O, t: O, r: O } }] });
@@ -369,8 +361,8 @@
       if (String(S.elRgGoal || "").trim() && !pct(S.elRgGoal)) return "Goal must be a percentage from 0 to 100, or empty for no goal tick.";
     }
     if (S.elKind === "grid") { var n = +String(S.elGrCols || "").trim(); if (!(n >= 2 && n <= 5 && Math.round(n) === n)) return "Columns must be a whole number from 2 to 5."; }
-    if (S.elKind === "tiles" && !rows(S.elTiles, 2).length) return "Type at least one tile, such as 40 | sites.";
-    if (S.elKind === "stack" && !rows(S.elSkItems, 3).length) return "Type at least one entry, such as Revenue growth | 2-4% |.";
+    if (S.elKind === "tiles" && !ST.splitRows(S.elTiles, 2).length) return "Fill in at least one tile.";
+    if (S.elKind === "stack" && !ST.splitRows(S.elSkItems, 3).length) return "Fill in at least one entry.";
     return "";
   }
   function targetBox(S) {
@@ -484,6 +476,8 @@
   function field(id, label, ph, area) {
     return '<label class="field">' + label + (area ? '<textarea id="' + id + '" rows="3" placeholder="' + ph + '"></textarea>' : '<input type="text" id="' + id + '" placeholder="' + ph + '">') + "</label>";
   }
+  // A label over a row editor, filled by ST.ui.rows in build
+  function rowsField(id, label) { return '<div class="field rows-field">' + label + '<div id="' + id + '"></div></div>'; }
   var FIELDS = {
     stat: '<div class="el-fields" data-kind="stat">' + '<div class="row">' + field("elStTitle", "Title", "e.g. Region name") + field("elStValue", "Value", "e.g. +5.0%") + "</div>" +
       '<div class="toggle"><span class="label-row">Arrow from the sign' + ST.info("A value starting with + gets an up arrow, one starting with - gets a down arrow, and 0 gets a flat arrow.", "About the arrow") + '</span><label class="switch"><input type="checkbox" id="elStArrow"><span></span></label></div>' +
@@ -492,8 +486,8 @@
     pointer: '<div class="el-fields" data-kind="pointer">' + field("elPtTitle", "Title", "e.g. Key insight") + field("elPtBullets", "Bullets, one per line", "First point\nSecond point", true) +
       '<div class="row">' + field("elPtLabel", "Footer label", "e.g. Action needed:") + field("elPtFoot", "Footer text", "e.g. Next step") + "</div></div>",
     bignum: '<div class="el-fields" data-kind="bignum">' + field("elBnTitle", "Title", "Optional, above the number") + '<div class="row">' + field("elBnNum", "Number", "e.g. 75%") + field("elBnUnit", "Unit", "Optional, e.g. M") + "</div>" + field("elBnLabel", "Label", "What it measures") + field("elBnNote", "Note", "Optional") + "</div>",
-    tiles: '<div class="el-fields" data-kind="tiles">' + field("elTiles", "Tiles, one per line: number | label", "40 | sites\n120+ | markets", true) + "</div>",
-    stack: '<div class="el-fields" data-kind="stack">' + field("elSkTitle", "Title", "e.g. Outlook") + field("elSkItems", "Entries, one per line: label | number | unit", "Revenue growth | 2-4% |\nInvestments | 650 | M", true) + "</div>",
+    tiles: '<div class="el-fields" data-kind="tiles">' + rowsField("elTiles", "Tiles") + "</div>",
+    stack: '<div class="el-fields" data-kind="stack">' + field("elSkTitle", "Title", "e.g. Outlook") + rowsField("elSkItems", "Entries") + "</div>",
     callout: '<div class="el-fields" data-kind="callout">' + field("elCoTitle", "Title", "e.g. Key point") + field("elCoText", "Text", "One or two sentences", true) + "</div>",
     grid: '<div class="el-fields" data-kind="grid">' + field("elGrTitle", "Title", "Optional") +
       '<div class="row"><label class="field">Columns<input type="text" id="elGrCols" inputmode="numeric" placeholder="2 to 5"></label><div class="field">Style' + seg("elGrStyle", [["grey", "Grey columns"], ["box", "Outlined box"]]) + "</div></div>" +
@@ -623,9 +617,11 @@
   function build(body) {
     body.appendChild(ST.html(MARKUP));
     ["elStTitle", "elStValue", "elStSub", "elStBullets", "elStFootB", "elStFootN", "elPtTitle", "elPtBullets", "elPtLabel", "elPtFoot", "elBnNum", "elBnLabel", "elBnNote", "elFdTitle", "elFdFrom", "elFdTo", "elW", "elH",
-      "elBnTitle", "elBnUnit", "elTiles", "elSkTitle", "elSkItems", "elCoTitle", "elCoText", "elGrTitle", "elGrCols", "elGrItems", "elRgValue", "elRgGoal", "elRgCentre", "elRgTitle", "elRgCaption"].forEach(function (k) {
+      "elBnTitle", "elBnUnit", "elSkTitle", "elCoTitle", "elCoText", "elGrTitle", "elGrCols", "elGrItems", "elRgValue", "elRgGoal", "elRgCentre", "elRgTitle", "elRgCaption"].forEach(function (k) {
       ST.bindField($(k), k, k === "elW" || k === "elH" ? { onInput: renderPlace } : null);
     });
+    ST.ui.rows($("elTiles"), "elTiles", [["Number", "e.g. 40", 2], ["Label", "e.g. sites", 3]], { add: "Add tile" });
+    ST.ui.rows($("elSkItems"), "elSkItems", [["Label", "e.g. Revenue growth", 5], ["Number", "e.g. 2-4%", 3], ["Unit", "M", 2]], { add: "Add entry" });
     $("elStArrow").addEventListener("change", function () { ST.state.elStArrow = $("elStArrow").checked; ST.save(); });
     ST.ui.onSeg($("elPlace"), function (v) { ST.state.elPlace = v; ST.save(); renderPlace(); });
     ST.ui.onSeg($("elColTabs"), function (v) { ST.state.elColTab = v; ST.save(); renderColors(); });
@@ -668,5 +664,5 @@
     build: build
   });
 
-  ST._elements = { checkFields: checkFields, rows: rows, fadeFill: fadeFill, fadeAngle: fadeAngle, titleDark: titleDark, setFadeFile: setFadeFile, elementXml: elementXml, arrowFor: arrowFor, bullets: bullets, readTheme: readTheme, targetBox: targetBox, place: place, KINDS: KINDS };
+  ST._elements = { checkFields: checkFields, fadeFill: fadeFill, fadeAngle: fadeAngle, titleDark: titleDark, setFadeFile: setFadeFile, elementXml: elementXml, arrowFor: arrowFor, bullets: bullets, readTheme: readTheme, targetBox: targetBox, place: place, KINDS: KINDS };
 })();
