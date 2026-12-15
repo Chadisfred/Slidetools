@@ -307,6 +307,20 @@ Finds shapes like the one you've selected, on this slide or slide by slide. Its 
 4. Size allows half a point of difference. Pictures, tables and groups can only be matched by Type and Size.
 5. Masters and layouts are never searched.
 
+### Deck check
+
+Finds what breaks the grid and the theme across the deck, and fixes it.
+
+| Level | Shows |
+| --- | --- |
+| Basic | All slides or This slide, Find chips, Check deck, the list of findings with Fix and Fix all |
+
+1. Off the grid: a left or top edge more than 0.05 pt from a step of g, counted from the grid area in Grid. Fix moves it to the nearest step, like Snap with Steps, using the box you see for turned shapes and with Measure to the outline.
+2. Outlines: shapes, text boxes and placeholders with an outline on. Fix turns it off.
+3. Margins: text with a margin other than 0, g/4, g/2 or g. Fix sets each side to the nearest of those.
+4. Fonts: text in one font that isn't the theme's heading or body font. Fix sets the body font, or the heading font when the shape's name has Title in it.
+5. Click a row to go to its slide and select the shape. Shapes inside groups are checked where PowerPoint can read them. Masters and layouts are not.
+
 ### Styles
 
 Character styles in the spirit of InDesign: save the look of some text once, apply it anywhere, then change it everywhere at once. Styles are saved inside the presentation, so they travel with the file.
@@ -600,6 +614,7 @@ js/update.js             Versions and updates in the settings menu
 js/tools/corners.js      Corners tool
 js/tools/arrange.js      Position tool (id arrange: align, distribute, nudge, swap, copy and paste position)
 js/tools/match.js        Select similar tool (id match)
+js/tools/deckcheck.js    Deck check tool (id deckcheck)
 js/tools/styles.js       Styles tool (character styles)
 js/tools/shapestyles.js  Shape styles tool
 js/tools/tables.js       Tables tool (table styles, insert and format)
@@ -652,7 +667,7 @@ There is no build step. GitHub Pages serves the files as they are.
    | `data-min="3"` | Full only |
    | `data-max="1"` | Basic only |
 
-4. Useful helpers on `window.ST`: `state`, `changed()`, `on("change" | "selection" | "reset" | "layout", fn)`, `selection`, `withSelection(props, task)`, `run(task)`, `toast(message, isBad)`, `supports(version)`, `require(need, action, api)` (checks a PowerPoint feature and says why it is missing), `evaluate(text, vars)`, `fieldNumber(input, fallback, max)`, `ui.seg`, `ui.segHtml` and `ui.onSeg` (segmented buttons), `ui.linkButton(el, label, fn)`, `ui.rows(el, key, columns)` (a row editor for a list saved as text, one line per row with cells split by |), `splitRows(text, n)`, `readJson(text, fallback)`, `failText(action, error)`, `color` (hex, RGB, HSL and shades). Check these before writing a helper of your own: a function two tools need belongs in `js/core.js` or a shared module, and a check fails when the same function body is written twice. A tool that another tool calls gives that part a public name, such as `ST.position` or `ST.palette`. `ST._<tool>` handles are for tests only. A list saved in the presentation uses `ST.library({ key, noun, get, set, ..., share })`, which reads and saves it and adds it to Share settings.
+4. Useful helpers on `window.ST`: `state`, `changed()`, `on("change" | "selection" | "reset" | "layout", fn)`, `selection`, `withSelection(props, task)`, `run(task)`, `toast(message, isBad)`, `supports(version)`, `require(need, action, api)` (checks a PowerPoint feature and says why it is missing), `evaluate(text, vars)`, `fieldNumber(input, fallback, max)`, `ui.seg`, `ui.segHtml` and `ui.onSeg` (segmented buttons), `ui.linkButton(el, label, fn)`, `ui.chips(el, key, options)` (toggle chips saved as a list), `ui.rows(el, key, columns)` (a row editor for a list saved as text, one line per row with cells split by |), `splitRows(text, n)`, `readJson(text, fallback)`, `failText(action, error)`, `color` (hex, RGB, HSL and shades). Check these before writing a helper of your own: a function two tools need belongs in `js/core.js` or a shared module, and a check fails when the same function body is written twice. A tool that another tool calls gives that part a public name, such as `ST.position` or `ST.palette`. `ST._<tool>` handles are for tests only. A list saved in the presentation uses `ST.library({ key, noun, get, set, ..., share })`, which reads and saves it and adds it to Share settings.
 
 5. Add a manual page `manual/<id>.html` named after the tool's `id`, so How to use in the tool's menu opens it. Follow the other tool pages: overview, annotated panel with a reference row (`data-control`) for every control, how it works, recipes, limits, messages and related tools. Link it from `manual.html` and the sidebar on every page.
 

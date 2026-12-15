@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 
-const STATES = { layout: [[3, 'guides'], [3, 'cells']], resize: [[3]], copies: [[3]], animate: [[2, 'entr'], [2, 'emph']], elements: [[1]], images: [[2]], typography: [[2]], corners: [[3]], arrange: [[3]], match: [[2]], styles: [[2, 'list'], [2, 'editor']], shapestyles: [[2, 'list'], [2, 'editor']], colours: [[2, 'theme'], [2, 'mine']], tables: [[2, 'sel'], [2, 'editor']], charts: [[2, 'chart'], [2, 'editor']] };
+const STATES = { layout: [[3, 'guides'], [3, 'cells']], resize: [[3]], copies: [[3]], animate: [[2, 'entr'], [2, 'emph']], elements: [[1]], images: [[2]], typography: [[2]], corners: [[3]], arrange: [[3]], match: [[2]], deckcheck: [[1]], styles: [[2, 'list'], [2, 'editor']], shapestyles: [[2, 'list'], [2, 'editor']], colours: [[2, 'theme'], [2, 'mine']], tables: [[2, 'sel'], [2, 'editor']], charts: [[2, 'chart'], [2, 'editor']] };
 
 module.exports = [
   {

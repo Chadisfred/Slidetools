@@ -551,6 +551,33 @@
       list.appendChild(row);
       return row;
     },
+    // Toggle chips for a list of keys saved in ST.state[key] as "a,b,c", in the order of
+    // options ([[value, label]]). Fills el once and marks the chips that are on.
+    chips: function (el, key, options) {
+      var on = String(ST.state[key] || "").split(",").filter(Boolean);
+      if (!el.children.length) {
+        options.forEach(function (o) {
+          var b = document.createElement("button");
+          b.className = "mini-chip";
+          b.textContent = o[1];
+          b.setAttribute("data-v", o[0]);
+          b.addEventListener("click", function () {
+            var list = String(ST.state[key] || "").split(","), i = list.indexOf(o[0]);
+            if (i >= 0) list.splice(i, 1); else list.push(o[0]);
+            ST.state[key] = options.map(function (x) { return x[0]; }).filter(function (k) { return list.indexOf(k) >= 0; }).join(",");
+            ST.ui.chips(el, key, options);
+            ST.changed();
+          });
+          el.appendChild(b);
+        });
+      }
+      Array.prototype.forEach.call(el.children, function (b) {
+        var isOn = on.indexOf(b.getAttribute("data-v")) >= 0;
+        b.classList.toggle("on", isOn);
+        b.setAttribute("aria-pressed", String(isOn));
+      });
+      return el;
+    },
     // Marks the button whose data-v is value
     mark: function (el, value) {
       if (el) Array.prototype.forEach.call(el.children, function (b) { b.classList.toggle("on", b.getAttribute("data-v") === String(value)); });

@@ -5,7 +5,7 @@
   "use strict";
 
   var ST = window.ST, $ = ST.$;
-  var R = ST.rebuild, NS_A = R.NS_A, kid = R.kid;
+  var R = ST.rebuild, NS_A = R.NS_A;
   // Lucide icon "type" (ISC licence, see THIRD-PARTY-NOTICES.md)
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16" /><path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2" /><path d="M9 20h6" /></svg>';
   var TEXT_TYPES = ["GeometricShape", "TextBox", "Placeholder", "Callout", "Freeform"];
@@ -209,11 +209,8 @@
     function add(name, label) { if (!name || name.charAt(0) === "+" || seen[name]) return; seen[name] = true; out.push({ name: name, label: label }); }
     var theme = (files || []).filter(function (f) { return /^ppt\/theme\/theme\d+\.xml$/.test(f.name); })[0];
     if (theme) {
-      var t = new DOMParser().parseFromString(theme.text, "application/xml");
-      ["majorFont", "minorFont"].forEach(function (k, i) {
-        var el = t.getElementsByTagNameNS(NS_A, k)[0], latin = el && kid(el, NS_A, "latin");
-        if (latin) add(latin.getAttribute("typeface"), i ? "Body font (theme)" : "Heading font (theme)");
-      });
+      var f = ST.theme.fonts(theme.text);
+      add(f.heading, "Heading font (theme)"); add(f.body, "Body font (theme)");
     }
     Array.prototype.forEach.call(doc.getElementsByTagNameNS(NS_A, "latin"), function (el) { add(el.getAttribute("typeface"), "On this slide"); });
     return out;
