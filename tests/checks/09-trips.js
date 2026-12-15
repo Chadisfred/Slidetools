@@ -61,7 +61,7 @@ module.exports = [
     async run(t) {
       const p = await t.open({ panels: { v: 2, open: 'colours', noAutoOpen: true } });
       await p.evaluate(async () => {
-        const f = { name: 'Segoe UI', size: 14, color: '#1D1D1F', bold: false, italic: false, underline: 'None', allCaps: false, smallCaps: false, strikethrough: false, superscript: false, subscript: false };
+        const f = Object.assign({}, __fx.font);
         ST._styles.set([{ id: 1, name: 'Body', font: f, applied: f }]);
         await PowerPoint.run(ctx => { ['100', '102'].forEach(id => ST.textStyles.writeToShape(__m.byId(id), 1, '')); return ctx.sync(); });
         __m.selSlide = 's1'; __m.sel = { shapes: ['100', '101', '102', '103'], text: null }; ST.refreshSelection();
@@ -103,7 +103,7 @@ module.exports = [
     async run(t) {
       const p = await t.open({ panels: { v: 2, open: 'colours', noAutoOpen: true } });
       await p.evaluate(async () => {
-        const f = { name: 'Segoe UI', size: 14, color: '#1D1D1F', bold: false, italic: false, underline: 'None', allCaps: false, smallCaps: false, strikethrough: false, superscript: false, subscript: false };
+        const f = Object.assign({}, __fx.font);
         const g = Object.assign({}, f, { color: '#0071E3', bold: true });
         ST._styles.set([{ id: 1, name: 'Body', font: f, applied: f }, { id: 2, name: 'Lead', font: g, applied: g }]);
         await PowerPoint.run(ctx => {
@@ -131,7 +131,7 @@ module.exports = [
     async run(t) {
       const p = await t.open({ panels: { v: 2, open: 'colours', noAutoOpen: true } });
       const r = await p.evaluate(async () => {
-        const f = { name: 'Segoe UI', size: 14, color: '#1D1D1F', bold: false, italic: false, underline: 'None', allCaps: false, smallCaps: false, strikethrough: false, superscript: false, subscript: false };
+        const f = Object.assign({}, __fx.font);
         ST._styles.set([{ id: 1, name: 'Body', font: f, applied: f }]);
         const sh = __m.shape('TextBox', [['x'.repeat(900), {}]]);
         __m.slides[0].shapesArr.push(sh);

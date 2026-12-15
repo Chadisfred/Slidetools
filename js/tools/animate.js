@@ -485,7 +485,7 @@
   }
 
   // ---------- Panel ----------
-  function seg(id, opts) { return '<div class="seg seg' + opts.length + '" id="' + id + '">' + opts.map(function (o) { return '<button data-v="' + o[0] + '"' + (o[2] ? ' title="' + o[2] + '"' : '') + '>' + o[1] + '</button>'; }).join("") + '</div>'; }
+  var seg = ST.ui.segHtml;
   function toggle(id, label, field) { return '<div class="an-effect"><div class="toggle">' + label + '<label class="switch"><input type="checkbox" id="' + id + '"><span></span></label></div>' + (field || "") + '</div>'; }
   var ICONS = {
     copy: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M3.5 10.5h-.5A1.5 1.5 0 0 1 1.5 9V3A1.5 1.5 0 0 1 3 1.5h6A1.5 1.5 0 0 1 10.5 3v.5"/></svg>',
@@ -585,15 +585,13 @@
     $("anKeyedOff").addEventListener("click", function () { dropKeys(); ST.save(); renderSegs(); ST.changed(); play(); });
     ["anDist", "anScaleVal", "anRotVal", "anPulseVal", "anSpinVal", "anDimVal"].forEach(function (k) { $(k).addEventListener("input", function () { if (ST.state.anKeys) { dropKeys(); renderSegs(); } }); });
     [["anKind", "anKind"], ["anDir", "anDir"], ["anStart", "anStart"], ["anOrder", "anOrder"]].forEach(function (p) {
-      Array.prototype.forEach.call($(p[0]).children, function (b) {
-        b.addEventListener("click", function (e) { e.preventDefault(); if (p[0] === "anKind" || p[0] === "anDir") dropKeys(); if (p[0] === "anKind") pickedName = ""; ST.state[p[1]] = b.getAttribute("data-v"); ST.save(); renderSegs(); if (p[0] === "anKind") renderPresets(); ST.changed(); if (p[0] !== "anOrder" && p[0] !== "anStart") play(); });
-      });
+      ST.ui.onSeg($(p[0]), function (v) { if (p[0] === "anKind" || p[0] === "anDir") dropKeys(); if (p[0] === "anKind") pickedName = ""; ST.state[p[1]] = v; ST.save(); renderSegs(); if (p[0] === "anKind") renderPresets(); ST.changed(); if (p[0] !== "anOrder" && p[0] !== "anStart") play(); });
     });
     ["anFade", "anMove", "anScale", "anRotate", "anPulse", "anSpin", "anDim", "anReplace"].forEach(function (k) {
       $(k).addEventListener("change", function () { if (k !== "anReplace") { pickedName = ""; dropKeys(); } ST.state[k] = $(k).checked; ST.save(); renderSegs(); ST.changed(); if (k !== "anReplace") play(); });
     });
     $("anFamily").addEventListener("change", function () { setEaseFromControls(); });
-    Array.prototype.forEach.call($("anEaseDir").children, function (b) { b.addEventListener("click", function (e) { e.preventDefault(); setEaseFromControls(b.getAttribute("data-v")); }); });
+    ST.ui.onSeg($("anEaseDir"), function (v) { setEaseFromControls(v); });
     $("anPlay").addEventListener("click", play);
     Array.prototype.forEach.call(body.querySelectorAll(".an-sec-head"), function (h) {
       h.addEventListener("click", function () { var id = h.parentNode.getAttribute("data-sec"); setOpen(id, !openState()[id]); ST.save(); });
@@ -602,9 +600,7 @@
     ST.on("change", renderSections, "animate");
     ST.on("selection", renderSections, "animate");
     ST.bindField($("anRepeat"), "anRepeat", { onInput: function () { queuePlay(); } });
-    Array.prototype.forEach.call($("anRepeatMode").children, function (b) {
-      b.addEventListener("click", function (e) { e.preventDefault(); ST.state.anRepeatMode = b.getAttribute("data-v"); ST.save(); renderSegs(); ST.changed(); play(); });
-    });
+    ST.ui.onSeg($("anRepeatMode"), function (v) { ST.state.anRepeatMode = v; ST.save(); renderSegs(); ST.changed(); play(); });
     [["anRepeatLess", -1], ["anRepeatMore", 1]].forEach(function (x) {
       $(x[0]).addEventListener("click", function (e) { e.preventDefault(); var n = Math.round(plainNum(ST.state.anRepeat) || 1) + x[1]; ST.state.anRepeat = String(Math.max(1, Math.min(99, n))); $("anRepeat").value = ST.state.anRepeat; ST.save(); ST.changed(); queuePlay(); });
     });

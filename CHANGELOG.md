@@ -2,6 +2,13 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.12.2] 2026-12-14
+
+### Changed
+
+1. Segmented buttons are made one way: `ST.ui.seg` fills an empty row, `ST.ui.segHtml` gives the markup for a tool's panel, and `ST.ui.onSeg` wires the clicks. Animate and Elements no longer keep their own builder, and Animate, Elements, Colours, Copies and Typography no longer wire button rows by hand.
+2. Tests: the picture checks are now `15-pictures.js`, so every check file has its own number, and the sample text style font that several checks typed out is in `tests/fixtures/text-style-font.json`. New checks fail when a tool builds or wires segmented buttons by hand, or when two check files share a number.
+
 ## [4.12.1] 2026-12-14
 
 ### Changed

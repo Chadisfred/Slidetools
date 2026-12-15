@@ -379,9 +379,7 @@
   function build(body) {
     body.appendChild(ST.html(MARKUP));
     ST.ui.seg($("colTarget"), [["fill", "Fill"], ["line", "Outline"], ["text", "Text"]], function (v) { ST.state.colTarget = v; ST.save(); render(); });
-    Array.prototype.forEach.call($("colTabs").children, function (b) {
-      b.addEventListener("click", function () { ST.state.colTab = b.getAttribute("data-v"); ST.save(); render(); });
-    });
+    ST.ui.onSeg($("colTabs"), function (v) { ST.state.colTab = v; ST.save(); render(); });
     var pick = $("colPick"), hex = $("colHex");
     pick.addEventListener("input", function () { hex.value = pick.value.toUpperCase(); });
     hex.addEventListener("input", function () { var c = norm(hex.value); if (c) pick.value = c.toLowerCase(); });

@@ -47,6 +47,8 @@ module.exports = [
         if (!/^js\/(rebuild|chartcore)\.js$/.test(f) && /\b[A-Z_]+\s*=\s*"http:\/\/schemas\.openxmlformats\.org/.test(text)) found.push(f + ': defines an XML namespace (use ST.rebuild.NS_*)');
         if (f.startsWith('js/tools/') && /function \w+\(id\b[^)]*\)\s*\{[^}]*ST\.evaluate\(\$\(id\)/.test(text)) found.push(f + ': has its own number box reader (use ST.fieldNumber)');
         if (f !== 'js/core.js' && /toString\(16\)\)\.slice\(-2\)/.test(text)) found.push(f + ': builds hex colours by hand (use ST.color.fromRgb)');
+        if (f !== 'js/core.js' && /class="seg seg' \+/.test(text)) found.push(f + ': builds segmented buttons by hand (use ST.ui.segHtml)');
+        if (f !== 'js/core.js' && /addEventListener\("click"[^\n]*getAttribute\("data-v"\)/.test(text)) found.push(f + ': wires segmented buttons by hand (use ST.ui.onSeg)');
       }
       t.eq(found, [], 'copies of shared helpers');
     }
@@ -66,6 +68,13 @@ module.exports = [
       }
       t.eq(found, [], 'test handles used by other files');
       t.ok(await (async () => { const p = await t.open(); return p.evaluate(() => !!(ST.picture && ST.picture.capped && ST.position && ST.position.nudge && ST.snap && ST.snap.build && ST.palette && ST.palette.mine)); })(), 'public names are there');
+    }
+  },
+  {
+    name: 'every check file has its own number',
+    async run(t) {
+      const nums = fs.readdirSync(__dirname).filter(f => f.endsWith('.js')).map(f => f.split('-')[0]);
+      t.eq(nums.filter((n, i) => nums.indexOf(n) !== i), [], 'numbers used twice');
     }
   }
 ];

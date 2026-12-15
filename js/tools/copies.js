@@ -137,7 +137,7 @@
     var stepRows = function (d) { var n = (rowCount() || 1) + d; n = Math.max(1, Math.min(MAX_ROWS, n)); ST.state.cpRows = String(n); $("cpRows").value = ST.state.cpRows; ST.changed(); };
     $("cpRowsLess").addEventListener("click", function (e) { e.preventDefault(); stepRows(-1); });
     $("cpRowsMore").addEventListener("click", function (e) { e.preventDefault(); stepRows(1); });
-    Array.prototype.forEach.call($("cpMode").children, function (b) { b.addEventListener("click", function () { ST.state.cpMode = b.getAttribute("data-v"); renderMode(); ST.changed(); }); });
+    ST.ui.onSeg($("cpMode"), function (v) { ST.state.cpMode = v; renderMode(); ST.changed(); });
     var switches = ["cpUniform", "cpReflectX", "cpReflectY"];
     switches.forEach(function (k) { var el = $(k); el.checked = !!ST.state[k]; el.addEventListener("change", function () { ST.state[k] = el.checked; if (k === "cpUniform") syncUniform(); ST.changed(); }); });
     $("cpGo").addEventListener("click", function () { makeCopies(); });

@@ -275,20 +275,14 @@
     $("tyFontSize").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); setFont("size", ST.state.tyFontSize); } });
     $("tySizeLess").addEventListener("click", function (e) { e.preventDefault(); setFont("step", -1); });
     $("tySizeMore").addEventListener("click", function (e) { e.preventDefault(); setFont("step", 1); });
-    Array.prototype.forEach.call(document.querySelectorAll("#tyStyles [data-v], #tyCase [data-v]"), function (b) {
-      b.addEventListener("click", function () { setFont(b.getAttribute("data-v")); });
-    });
+    [$("tyStyles"), $("tyCase")].forEach(function (el) { ST.ui.onSeg(el, function (v) { setFont(v); }); });
     $("tyColour").addEventListener("click", openColours);
     ["tyMl", "tyMr", "tyMt", "tyMb"].forEach(function (k) {
       $(k).addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); applyMargins(); } });
     });
     var labels = { AutoSizeNone: "Turned autofit off", AutoSizeTextToFitShape: "Text now shrinks to fit", AutoSizeShapeToFitText: "Shapes now resize to fit the text" };
-    Array.prototype.forEach.call($("tyFit").children, function (b) {
-      b.addEventListener("click", function () { var v = b.getAttribute("data-v"); setFrame("autoSizeSetting", v, labels[v]); });
-    });
-    Array.prototype.forEach.call($("tyWrap").children, function (b) {
-      b.addEventListener("click", function () { var on = b.getAttribute("data-v") === "1"; setFrame("wordWrap", on, on ? "Turned wrapping on" : "Turned wrapping off"); });
-    });
+    ST.ui.onSeg($("tyFit"), function (v) { setFrame("autoSizeSetting", v, labels[v]); });
+    ST.ui.onSeg($("tyWrap"), function (v) { var on = v === "1"; setFrame("wordWrap", on, on ? "Turned wrapping on" : "Turned wrapping off"); });
     $("tyMargins").addEventListener("click", applyMargins);
     $("tyRead").addEventListener("click", readSelection);
     ST.on("reset", function () { PT_KEYS.forEach(markField); });

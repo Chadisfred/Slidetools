@@ -480,7 +480,7 @@
   }
 
   // ---------- Panel ----------
-  function seg(id, opts) { return '<div class="seg seg' + opts.length + '" id="' + id + '">' + opts.map(function (o) { return '<button data-v="' + o[0] + '"' + (o[2] ? ' title="' + o[2] + '"' : "") + ">" + o[1] + "</button>"; }).join("") + "</div>"; }
+  var seg = ST.ui.segHtml;
   function field(id, label, ph, area) {
     return '<label class="field">' + label + (area ? '<textarea id="' + id + '" rows="3" placeholder="' + ph + '"></textarea>' : '<input type="text" id="' + id + '" placeholder="' + ph + '">') + "</label>";
   }
@@ -627,23 +627,13 @@
       ST.bindField($(k), k, k === "elW" || k === "elH" ? { onInput: renderPlace } : null);
     });
     $("elStArrow").addEventListener("change", function () { ST.state.elStArrow = $("elStArrow").checked; ST.save(); });
-    Array.prototype.forEach.call($("elPlace").children, function (b) {
-      b.addEventListener("click", function (ev) { ev.preventDefault(); ST.state.elPlace = b.getAttribute("data-v"); ST.save(); renderPlace(); });
-    });
-    Array.prototype.forEach.call($("elColTabs").children, function (b) {
-      b.addEventListener("click", function (ev) { ev.preventDefault(); ST.state.elColTab = b.getAttribute("data-v"); ST.save(); renderColors(); });
-    });
+    ST.ui.onSeg($("elPlace"), function (v) { ST.state.elPlace = v; ST.save(); renderPlace(); });
+    ST.ui.onSeg($("elColTabs"), function (v) { ST.state.elColTab = v; ST.save(); renderColors(); });
     ["elGrStyle", "elRgThick"].forEach(function (id) {
-      Array.prototype.forEach.call($(id).children, function (b) {
-        b.addEventListener("click", function (ev) { ev.preventDefault(); ST.state[id] = b.getAttribute("data-v"); ST.save(); ST.ui.mark($(id), ST.state[id]); });
-      });
+      ST.ui.onSeg($(id), function (v) { ST.state[id] = v; ST.save(); ST.ui.mark($(id), ST.state[id]); });
     });
-    Array.prototype.forEach.call($("elFdText").children, function (b) {
-      b.addEventListener("click", function (ev) { ev.preventDefault(); ST.state.elFdText = b.getAttribute("data-v"); ST.save(); renderFade(); });
-    });
-    Array.prototype.forEach.call($("elFdDir").querySelectorAll("button"), function (b) {
-      b.addEventListener("click", function (ev) { ev.preventDefault(); var k = b.getAttribute("data-v"); ST.state.elFdDir = k; ST.state.elFdAng = String(COMPASS[k]); ST.save(); renderFade(); });
-    });
+    ST.ui.onSeg($("elFdText"), function (v) { ST.state.elFdText = v; ST.save(); renderFade(); });
+    ST.ui.onSeg($("elFdDir"), function (v) { ST.state.elFdDir = v; ST.state.elFdAng = String(COMPASS[v]); ST.save(); renderFade(); });
     $("elFdAng").addEventListener("input", function () { ST.state.elFdAng = $("elFdAng").value; ST.state.elFdDir = "angle"; ST.saveSoon(); renderFade(); });
     var drop = $("elDrop"), input = $("elFile");
     drop.addEventListener("paste", function (ev) {

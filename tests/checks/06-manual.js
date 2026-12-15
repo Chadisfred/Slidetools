@@ -57,7 +57,7 @@ module.exports = [
           const levels = {}; levels[id] = lv;
           const p = await t.open({ deck: id === 'charts' ? 'picture' : undefined, before: id === 'charts' ? 'window.__fixture = window.__fx.charts;' : '', height: 3000, settle: 500, storage: { slideToolsLineMode: 'normal' }, panels: { stacked: true, v: 2, order: t.IDS, levels, folded: {}, hidden } });
           await p.evaluate(id => {
-            if (id === 'styles') { var f = { name: 'Segoe UI', size: 14, color: '#1D1D1F', bold: false, italic: false, underline: 'None', allCaps: false, smallCaps: false, strikethrough: false, superscript: false, subscript: false }; ST._styles.set([{ id: 1, name: 'Body', font: f, applied: f }]); }
+            if (id === 'styles') { var f = Object.assign({}, __fx.font); ST._styles.set([{ id: 1, name: 'Body', font: f, applied: f }]); }
             if (id === 'shapestyles') { var a = { fillType: 'Solid', fillColor: '#0071E3', lineVisible: true, lineColor: '#000000', lineWeight: 1 }; ST._shapeStyles.set([{ id: 1, name: 'Card', props: a, applied: a }]); }
           }, id);
           if (id === 'animate') await p.evaluate(() => document.querySelectorAll('.an-sec:not(.open) .an-sec-head').forEach(h => h.click()));
