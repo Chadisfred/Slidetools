@@ -2,6 +2,14 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.15.0] 2026-12-15
+
+### Added
+
+1. Typography: margins come first, above Font. Quick picks (0, g/4, g/2 and g) set all four margins of the selected shapes in one click, and Repeat last action repeats them.
+2. Typography: Same on all sides. Typing in one margin box fills the other three.
+3. Typography: an empty margin box shows the selected shape's margin, such as 7.2 now, read in the same trip as its font.
+
 ## [4.14.1] 2026-12-15
 
 ### Fixed
