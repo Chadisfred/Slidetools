@@ -71,7 +71,6 @@
     if (!ST.require(R.supported(), "place or crop pictures", "1.8")) return false;
     return true;
   }
-  function failText(e) { return "Couldn't change the slide. " + (ST.errorText ? ST.errorText(e) : ""); }
   function selectNames(context, slideId, names) {
     if (!slideId || !names.length || !ST.supports("1.5")) return Promise.resolve();
     var slide = context.presentation.slides.getItem(slideId), shapes = slide.shapes;
@@ -128,7 +127,7 @@
           if (!r.placed) { ST.toast(R.missText(), true); return; }
           ST.toast("Placed the picture in " + ST.plural(r.placed, "shape") + ". Use PowerPoint's Crop button to pan or zoom it." + (r.text ? " Text in the shape was removed, since pictures can't hold text." : "") + shrunkText(image));
           ST.refreshSelection();
-        }, function (e) { ST.toast(failText(e), true); });
+        }, function (e) { ST.toast(ST.failText("change the slide", e), true); });
       });
     }, function () { ST.toast("Couldn't read that picture. Try saving it as PNG or JPEG.", true); });
   }
@@ -155,7 +154,7 @@
           if (n === null) { ST.toast("Nothing was changed."); return; }
           ST.toast(n ? done(n) : "Those pictures already look like that.");
           ST.refreshSelection();
-        }, function (e) { ST.toast(failText(e), true); });
+        }, function (e) { ST.toast(ST.failText("change the slide", e), true); });
       });
     });
   }

@@ -39,7 +39,7 @@
 
   function loadLayout() {
     var saved = null;
-    try { saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) || "null"); } catch (e) { saved = null; }
+    try { saved = ST.readJson(localStorage.getItem(LAYOUT_KEY)); } catch (e) { saved = null; }
     if (saved) Object.keys(layout).forEach(function (k) { if (saved[k] !== undefined) layout[k] = saved[k]; });
     var ids = ST.tools.map(function (t) { return t.id; });
     // Arrangements saved before the launcher get the new grouped order once.

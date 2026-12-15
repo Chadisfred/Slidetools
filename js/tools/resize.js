@@ -88,9 +88,6 @@
       (r.kept ? " " + ST.plural(r.kept, "picture") + " kept " + (r.kept === 1 ? "its" : "their") + " proportions." : "") +
       (r.missed.length ? " Couldn't find " + r.missed.join(", ") + " in the slide, so it wasn't cropped." : "") + r.note;
   }
-  function failText(e) {
-    return "Couldn't crop the pictures. " + (ST.errorText ? ST.errorText(e) : "");
-  }
 
   function updateCalc() {
     var parts = [], tips = [], bad = false, sel = ST.selection, gFirst = !!ST.lengthOpts();
@@ -224,7 +221,7 @@
         if (!updates.length && !pics.length) { ST.toast(skipped ? "Those lines have no length to scale." : "Select the shapes on your slide first.", true); return; }
         updates.forEach(function (u) { applySize(u[0], u[1], u[2]); });
         return context.sync().then(function () {
-          return finishPictures(context, pics).catch(function (e) { return { resized: 0, cropped: 0, kept: 0, missed: [], note: " " + failText(e), failed: true }; });
+          return finishPictures(context, pics).catch(function (e) { return { resized: 0, cropped: 0, kept: 0, missed: [], note: " " + ST.failText("crop the pictures", e), failed: true }; });
         }).then(function (r) {
           remember(doW ? wText : "", doH ? hText : "");
           if (doW && firstW !== null) { ST.state.resW = ST.lenValue(firstW); $("resW").value = ST.state.resW; }
@@ -268,7 +265,7 @@
           });
         }
         return context.sync().then(function () {
-          return finishPictures(context, pics).catch(function (e) { return { resized: 0, cropped: 0, kept: 0, missed: [], note: " " + failText(e), failed: true }; });
+          return finishPictures(context, pics).catch(function (e) { return { resized: 0, cropped: 0, kept: 0, missed: [], note: " " + ST.failText("crop the pictures", e), failed: true }; });
         }).then(function (r) {
           changed += r.resized + r.kept;
           if (others.length >= 2 && (changed || !pics.length)) parts.unshift("Matched " + ST.plural(changed, "shape") + " to " + ST.nice(tw / PT) + " x " + ST.nice(th / PT) + " in.");

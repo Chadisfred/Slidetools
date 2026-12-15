@@ -49,8 +49,57 @@ module.exports = [
         if (f !== 'js/core.js' && /toString\(16\)\)\.slice\(-2\)/.test(text)) found.push(f + ': builds hex colours by hand (use ST.color.fromRgb)');
         if (f !== 'js/core.js' && /class="seg seg' \+/.test(text)) found.push(f + ': builds segmented buttons by hand (use ST.ui.segHtml)');
         if (f !== 'js/core.js' && /addEventListener\("click"[^\n]*getAttribute\("data-v"\)/.test(text)) found.push(f + ': wires segmented buttons by hand (use ST.ui.onSeg)');
+        if (!/^js\/(core|share)\.js$/.test(f) && /JSON\.parse\(/.test(text)) found.push(f + ': parses JSON itself (use ST.readJson)');
+        if (/"Couldn't [^"]*\. " \+ \(?ST\.errorText/.test(text)) found.push(f + ': words a failed change itself (use ST.failText)');
+        if (f !== 'js/core.js' && /className = "link-btn"/.test(text)) found.push(f + ': makes link buttons by hand (use ST.ui.linkButton)');
       }
       t.eq(found, [], 'copies of shared helpers');
+    }
+  },
+  {
+    name: 'JSON, failure and link button helpers',
+    async run(t) {
+      const p = await t.open();
+      const r = await p.evaluate(() => {
+        const box = document.createElement('div');
+        let clicks = 0;
+        const b = ST.ui.linkButton(box, 'Unlink', () => clicks++);
+        b.click();
+        return {
+          json: [ST.readJson('{"a":1}'), ST.readJson(''), ST.readJson('{bad'), ST.readJson(null, {}), ST.readJson('5', {}), ST.readJson('[1]', [])],
+          fail: ST.failText('change the slide', { code: 'AccessDenied' }),
+          button: [box.children.length, b.className, b.textContent, clicks]
+        };
+      });
+      t.eq(r.json, [{ a: 1 }, null, null, {}, {}, [1]], 'readJson');
+      t.eq(r.fail, "Couldn't change the slide. The presentation is read only or locked, so it can't be changed.", 'failText');
+      t.eq(r.button, [1, 'link-btn', 'Unlink', 1], 'linkButton');
+    }
+  },
+  {
+    name: 'no function is written twice',
+    async run(t) {
+      // Every named function body (function f, var f = function, ST.f = function), with comments
+      // and spacing taken out. Two bodies that match are one helper kept twice: move it to core or
+      // a shared module and call it from both. Short bodies and option callbacks ({ key: function })
+      // are left out.
+      const MIN = 40;
+      const seen = new Map(), found = [];
+      for (const f of jsFiles()) {
+        const text = fs.readFileSync(path.join(ROOT, f), 'utf8');
+        const re = /(?:function\s+([A-Za-z_$][\w$]*)|([A-Za-z_$][\w$.]*)\s*=\s*function)\s*\([^)]*\)\s*\{/g;
+        let m;
+        while ((m = re.exec(text))) {
+          let i = re.lastIndex, depth = 1;
+          while (i < text.length && depth) { const c = text[i]; if (c === '{') depth++; else if (c === '}') depth--; i++; }
+          const body = text.slice(re.lastIndex, i - 1).replace(/\/\/[^\n]*/g, '').replace(/\s+/g, ' ').trim();
+          if (body.length < MIN) continue;
+          const where = f + ' ' + (m[1] || m[2]);
+          if (seen.has(body)) found.push(where + ' repeats ' + seen.get(body));
+          else seen.set(body, where);
+        }
+      }
+      t.eq(found, [], 'functions written twice');
     }
   },
   {

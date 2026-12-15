@@ -210,7 +210,7 @@
         if (res === null) { ST.toast("Nothing was changed."); return; }
         ST.toast(res.count ? "Animated " + ST.plural(res.count, "shape") + (res.count > 1 && secs(ST.state.anStagger) > 0 ? ", " + ST.nice(secs(ST.state.anStagger)) + " s apart" : "") + "." + kindsText(kindsNow, res.count) : R.missText(), !res.count);
         ST.refreshSelection();
-      }, function (e) { ST.toast("Couldn't change the slide. " + (ST.errorText ? ST.errorText(e) : ""), true); });
+      }, function (e) { ST.toast(ST.failText("change the slide", e), true); });
     });
   }
   function removeFromSelection() {
@@ -228,14 +228,14 @@
       }).then(function (n) {
         if (n === null) { ST.toast("Nothing was changed."); return; }
         ST.toast(n ? "Removed " + ST.plural(n, "animation") + "." : "The selected shapes have no animations of their own.", !n);
-      }, function (e) { ST.toast("Couldn't change the slide. " + (ST.errorText ? ST.errorText(e) : ""), true); });
+      }, function (e) { ST.toast(ST.failText("change the slide", e), true); });
     });
   }
 
   // ---------- Copy, paste and repeat sets ----------
   // The copied set lives in memory and in this session's storage, so it can be pasted on another slide.
   var COPY_KEY = "slideToolsAnimSet", copied = null;
-  try { copied = JSON.parse(sessionStorage.getItem(COPY_KEY) || "null"); } catch (e) { copied = null; }
+  try { copied = ST.readJson(sessionStorage.getItem(COPY_KEY)); } catch (e) { copied = null; }
   function renderCopied() {
     var el = $("anCopied"), b = $("anPaste");
     if (!el) return;
@@ -308,7 +308,7 @@
         var note = !same && use.shapes !== shapes ? " (the copied set had " + ST.plural(use.shapes, "shape") + ", so it " + (use.shapes > shapes ? "wraps round" : "repeats across them") + ")" : "";
         ST.toast((same ? "Repeated " : "Pasted ") + ST.plural(added, "animation") + (same ? "" : " onto " + ST.plural(shapes, "shape")) + note + ".");
         ST.refreshSelection();
-      }, function (e) { ST.toast("Couldn't change the slide. " + (ST.errorText ? ST.errorText(e) : ""), true); });
+      }, function (e) { ST.toast(ST.failText("change the slide", e), true); });
     }, same ? "Select the shapes whose animations you want to repeat." : "Select the shapes to paste onto.");
   }
   function repeatSet() { pasteSet(null, true); }

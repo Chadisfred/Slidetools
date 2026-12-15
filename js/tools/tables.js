@@ -282,8 +282,6 @@
   // ---------- Reading and writing tables ----------
   function canInsert() { return ST.supports("1.8"); }
   function canFormat() { return ST.supports("1.9"); }
-  function parseTag(v) { try { var o = JSON.parse(v || "null"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } }
-
   // Loads a table shape's text, size, merged areas and Slide Tools tag.
   function readTable(context, shape) {
     var finish = queueRead(shape);
@@ -304,7 +302,7 @@
         for (var r = a.rowIndex; r < a.rowIndex + a.rowCount; r++)
           for (var c = a.columnIndex; c < a.columnIndex + a.columnCount; c++) merged[r + "," + c] = true;
       });
-      var t = tag.isNullObject ? {} : parseTag(tag.value);
+      var t = tag.isNullObject ? {} : ST.readJson(tag.value, {});
       return { table: table, shape: shape, rows: table.rowCount, cols: table.columnCount, values: table.values, merged: merged, anchors: anchors, tag: t };
     };
   }
@@ -1135,10 +1133,7 @@
     status.innerHTML = st ? "Table uses <b></b>" : "Table isn't linked to a table style.";
     if (st) {
       status.querySelector("b").textContent = st.name;
-      var u = document.createElement("button");
-      u.className = "link-btn"; u.textContent = "Unlink";
-      u.addEventListener("click", unlink);
-      status.appendChild(u);
+      ST.ui.linkButton(status, "Unlink", unlink);
     }
   }
 

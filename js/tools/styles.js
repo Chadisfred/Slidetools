@@ -75,7 +75,7 @@
     try {
       var s = sessionStorage.getItem(FONT_CHECK_KEY);
       if (s) return s;
-      var saved = JSON.parse(localStorage.getItem(FONT_CHECK_KEY) || "null");
+      var saved = ST.readJson(localStorage.getItem(FONT_CHECK_KEY));
       if (saved && Date.now() - saved.at < FONT_CHECK_HOURS * 3600 * 1000) return saved.result;
     } catch (e) { /* storage unavailable */ }
     return null;
@@ -198,6 +198,12 @@
       bits.slice(1).forEach(function (b) { if (/^[0-9A-F]{6}$/i.test(b)) map[id].push("#" + b.toUpperCase()); });
     });
     return map;
+  }
+  // The style a character's colour links to, given its shape's tag map, or 0
+  function linkedId(col, tags) {
+    if (!col) return 0;
+    var id = decodeId(col), st = byId(id), b = base(col);
+    return st && tags[id] && (b === base(st.font.color) || b === base(st.applied.color) || tags[id].indexOf(b) >= 0) ? id : 0;
   }
   function tagValue(map) {
     return Object.keys(map).map(Number).sort(function (a, b) { return a - b; }).map(function (id) {
@@ -370,24 +376,17 @@
         base(info.font.color) !== base(encode(c.style.font.color, c.style.id));
       text.innerHTML = "Uses <b></b>" + (changed ? " <span class=\"plus\" title=\"Has local changes\">+</span>" : "");
       text.querySelector("b").textContent = c.style.name;
-      if (changed) addStatusButton(el, "Reset to style", function () { apply(c.style, { message: "Reset to " + c.style.name + "." }); });
-      addStatusButton(el, "Unlink", unlink);
+      if (changed) ST.ui.linkButton(el, "Reset to style", function () { apply(c.style, { message: "Reset to " + c.style.name + "." }); });
+      ST.ui.linkButton(el, "Unlink", unlink);
     } else if (c.kind === "lookalike") {
       text.innerHTML = "Looks like <b></b> (" + (c.coded ? "copied" : "colour changed") + ")";
       text.querySelector("b").textContent = c.style.name;
-      addStatusButton(el, "Relink, keep colour", function () { apply(c.style, { keepColor: true, message: "Relinked to " + c.style.name + ", keeping its colour." }); });
+      ST.ui.linkButton(el, "Relink, keep colour", function () { apply(c.style, { keepColor: true, message: "Relinked to " + c.style.name + ", keeping its colour." }); });
     } else if (!info.font.color || props().some(function (p) { return info.font[p] === null; })) {
       text.textContent = "Mixed formatting selected.";
     } else {
       text.textContent = "No style";
     }
-  }
-  function addStatusButton(el, label, fn) {
-    var b = document.createElement("button");
-    b.className = "link-btn";
-    b.textContent = label;
-    b.addEventListener("click", fn);
-    el.appendChild(b);
   }
 
   // ---------- Classifying text ----------
@@ -820,14 +819,9 @@
         if (step) for (var i = 0; i < n; i++) { var c = range.getSubstring(i, 1); c.font.load("color"); chars.push(c); }
         else { range.font.load("color"); }
         return context.sync().then(function () {
-          function linkedId(col) {
-            if (!col) return 0;
-            var id = decodeId(col), st = byId(id), b = base(col);
-            return st && tags[id] && (b === base(st.font.color) || b === base(st.applied.color) || tags[id].indexOf(b) >= 0) ? id : 0;
-          }
           var runs = [];
           if (step) chars.forEach(function (c, i) {
-            var id = linkedId(c.font.color), last = runs[runs.length - 1];
+            var id = linkedId(c.font.color, tags), last = runs[runs.length - 1];
             if (last && last.id === id) last.len++; else runs.push({ start: i, len: 1, id: id });
           });
           else runs.push({ start: 0, len: n, id: linkedId(range.font.color) });
@@ -887,13 +881,8 @@
         return items.map(function (it) {
           if (!it.n) return 0;
           var tags = parseTag(it.tagValue), runs = [];
-          function linkedId(col) {
-            if (!col) return 0;
-            var id = decodeId(col), st = byId(id), b = base(col);
-            return st && tags[id] && (b === base(st.font.color) || b === base(st.applied.color) || tags[id].indexOf(b) >= 0) ? id : 0;
-          }
           it.pieces.sort(function (a, b) { return a.start - b.start; }).forEach(function (pc) {
-            var id = linkedId(pc.color), last = runs[runs.length - 1];
+            var id = linkedId(pc.color, tags), last = runs[runs.length - 1];
             if (last && last.id === id) last.len += pc.len; else runs.push({ start: pc.start, len: pc.len, id: id });
           });
           var value = it.tagValue, kept = false;
