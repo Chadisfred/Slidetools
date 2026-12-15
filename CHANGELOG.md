@@ -2,6 +2,13 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.12.3] 2026-12-14
+
+### Changed
+
+1. Three more shared helpers in `js/core.js`: `ST.readJson` reads saved settings and shape tags, `ST.failText` words a failed change ("Couldn't change the slide." plus the reason), and `ST.ui.linkButton` adds small text buttons such as Unlink. Charts and Tables no longer keep their own tag reader, Images and Resize their own failure message, and Text styles and Shape styles their own button maker. Text styles keeps one copy of its style link lookup instead of two.
+2. A new check fails when the same function body is written in two places, in one file or across files. Other new checks fail when a tool parses JSON, words a failed change or makes link buttons by hand.
+
 ## [4.12.2] 2026-12-14
 
 ### Changed

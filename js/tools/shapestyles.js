@@ -292,21 +292,15 @@
       var changed = differs(info, c.style);
       text.innerHTML = "Uses <b></b>" + (changed ? ' <span class="plus" title="Has local changes">+</span>' : "");
       text.querySelector("b").textContent = c.style.name;
-      if (changed) addButton(el, "Reset to style", function () { apply(c.style, { message: "Reset to " + c.style.name + "." }); });
-      addButton(el, "Unlink", unlink);
+      if (changed) ST.ui.linkButton(el, "Reset to style", function () { apply(c.style, { message: "Reset to " + c.style.name + "." }); });
+      ST.ui.linkButton(el, "Unlink", unlink);
     } else if (c.kind === "lookalike") {
       text.innerHTML = "Looks like <b></b>";
       text.querySelector("b").textContent = c.style.name;
-      addButton(el, "Link, keep colours", function () { apply(c.style, { keepColors: true, message: "Linked to " + c.style.name + ", keeping its colours." }); });
+      ST.ui.linkButton(el, "Link, keep colours", function () { apply(c.style, { keepColors: true, message: "Linked to " + c.style.name + ", keeping its colours." }); });
     } else {
       text.textContent = "No shape style";
     }
-  }
-  function addButton(el, label, fn) {
-    var b = document.createElement("button");
-    b.className = "link-btn"; b.textContent = label;
-    b.addEventListener("click", fn);
-    el.appendChild(b);
   }
 
   // ---------- Scanning (normal slides only) ----------

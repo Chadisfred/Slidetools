@@ -38,7 +38,6 @@
   var byId = lib.byId, ensureStyles = lib.ensure, saveStyles = lib.save;
 
   // ---------- Reading the selected chart ----------
-  function parseTag(v) { try { var o = JSON.parse(v || "null"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } }
   function keyOf(item) { return item ? [item.name, item.left, item.top, item.w, item.h].map(function (x) { return typeof x === "number" ? Math.round(x * 100) : x; }).join("|") : ""; }
   function boxOf(shape) { return { left: shape.left, top: shape.top, width: shape.width, height: shape.height, name: shape.name, id: shape.id }; }
   // The selected chart's frame and part on an exported slide
@@ -77,7 +76,7 @@
         extra = slideExtra(extra.files);
         var found = doc && findChart(doc, extra, shape), text = found && found.part && extra.files.filter(function (f) { return f.name === found.part; })[0];
         if (!text) { current = { key: key, name: shape.name, info: null }; return; }
-        var info = C.info(new DOMParser().parseFromString(text.text, "application/xml")), saved = parseTag(tag.isNullObject ? null : tag.value);
+        var info = C.info(new DOMParser().parseFromString(text.text, "application/xml")), saved = ST.readJson(tag.isNullObject ? null : tag.value, {});
         current = { key: key, name: shape.name, info: info, roles: rolesFor(info, saved), highlight: saved.h || { mode: "last" }, styleId: saved.s || 0,
                     title: typeof saved.t === "string" ? saved.t : info.title, unit: typeof saved.u === "string" ? saved.u : "" };
       });

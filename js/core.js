@@ -192,7 +192,7 @@
   };
   ST.loadState = function () {
     var saved = null;
-    try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null"); } catch (e) { saved = null; }
+    try { saved = ST.readJson(localStorage.getItem(SETTINGS_KEY)); } catch (e) { saved = null; }
     var merged = {};
     Object.keys(ST.defaults).forEach(function (k) { merged[k] = ST.deepCopy(ST.defaults[k]); });
     if (saved) Object.keys(saved).forEach(function (k) { merged[k] = saved[k]; });
@@ -356,6 +356,15 @@
   };
   // ["a", "b", "c"] gives "a, b and c"
   ST.joinWords = function (list) { return list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + " and " + list[list.length - 1]; };
+  // Parsed JSON text, or fallback when the text is empty or broken. An object fallback
+  // also stands in for a value that isn't an object.
+  ST.readJson = function (text, fallback) {
+    if (fallback === undefined) fallback = null;
+    var v = null;
+    try { v = JSON.parse(text || "null"); } catch (e) { v = null; }
+    if (v === null || (fallback && typeof fallback === "object" && typeof v !== "object")) return fallback;
+    return v;
+  };
   ST.deepCopy = function (v) { return v && typeof v === "object" ? JSON.parse(JSON.stringify(v)) : v; };
   // The number after the highest id in a list of { id }
   ST.nextId = function (list) { var id = 1; while (list.some(function (s) { return s.id === id; })) id++; return id; };
@@ -457,6 +466,15 @@
   function swatch(v) { return v ? ST.color.norm(v) || (ST.theme && ST.theme.preview(v)) : null; }
   var EDIT_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 2.5l3 3L6 13H3v-3l7.5-7.5z"/></svg>';
   ST.ui = {
+    // A small text button added to el, such as Unlink beside a style status
+    linkButton: function (el, label, onClick) {
+      var b = document.createElement("button");
+      b.className = "link-btn";
+      b.textContent = label;
+      b.addEventListener("click", onClick);
+      el.appendChild(b);
+      return b;
+    },
     // Segmented buttons, the one way to make them. options are [[value, label, title?]].
     // seg fills an empty element and wires it. segHtml gives the markup for a tool's MARKUP
     // string (labels may hold HTML, such as &uarr;), and onSeg wires it once it's on the page.
@@ -664,6 +682,8 @@
     if (code && ERRORS[code]) return ERRORS[code];
     return "PowerPoint said: " + ST.reason(e) + ".";
   };
+  // "Couldn't <what>. <reason>" for a failed PowerPoint change
+  ST.failText = function (what, e) { return "Couldn't " + what + ". " + ST.errorText(e); };
   ST.run = function (task) {
     return PowerPoint.run(task).catch(function (e) {
       if (window.console) console.error(e);

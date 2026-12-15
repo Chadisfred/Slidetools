@@ -466,7 +466,7 @@
         ST.toast(S.elKind === "fade" ? (S._img ? "Placed an image fade. Use PowerPoint's Crop to adjust the picture." + ST.picture.shrunkText(useImg) : "Added a fade and headline over the picture. Use PowerPoint's Crop to adjust it.")
           : (replaced ? "Replaced the shape with the " : "Placed the ") + kindName.toLowerCase() + ". Edit its text on the slide.");
         ST.refreshSelection();
-      }, function (err) { ST.toast("Couldn't change the slide. " + (ST.errorText ? ST.errorText(err) : ""), true); });
+      }, function (err) { ST.toast(ST.failText("change the slide", err), true); });
     }
   }
   // Reads the theme colours once, from the theme shared with Colours and Typography

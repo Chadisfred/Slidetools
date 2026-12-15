@@ -124,7 +124,7 @@
         if (r.fixed) msg += " Tables, charts and other frames can't turn or flip, and tables keep their size, so those settings were skipped for them.";
         ST.toast(msg, !r.made);
         ST.refreshSelection();
-      }, function (e) { ST.toast("Couldn't make the copies. " + (ST.errorText ? ST.errorText(e) : ""), true); });
+      }, function (e) { ST.toast(ST.failText("make the copies", e), true); });
     });
   }
 
