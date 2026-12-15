@@ -268,17 +268,18 @@ Font, size, style and case, plus text box margins, autofit and wrap, for the hig
 
 | Level | Shows |
 | --- | --- |
-| Basic | Font, Size with minus and plus, Bold, Italic, Underline, text colour, margins, autofit, wrap |
+| Basic | Margins first (0, g/4, g/2 and g picks, Same on all sides), then Font, Size with minus and plus, Bold, Italic, Underline, text colour, autofit, wrap |
 | More | Case (All caps, Small caps, Strike), Read from selection |
 
 Tips:
 
-1. Font, size, style and case apply straight away, to the highlighted text when there is some, otherwise to all the text in the selected shapes. The buttons light up for styles that are on, and half light when the text is mixed.
-2. The font list starts with the theme's heading and body fonts, then fonts used on the slide. Type a name and press Enter, or pick one.
-3. Size and the margin boxes take formulas with the grid names in points: `2g` in Size makes text two grid steps tall, and `g/2` in a margin gives half a step. Size also takes `+2` or `*1.5`, worked out from each text's own size. A box that can't be read turns red and says why.
-4. The colour button shows the text colour and opens Colours with the target set to Text, keeping Typography pinned beside it.
-5. Read from selection copies a shape's margins into the boxes, ready to apply to others.
-6. Add-ins can't set line spacing, character spacing or space before and after directly, so Typography leaves them to PowerPoint's Paragraph and Font settings on the Home tab.
+1. Margins sit at the top. A pick sets all four sides of the selected shapes in one click. An empty margin box shows the selected shape's margin, such as 7.2 now.
+2. Font, size, style and case apply straight away, to the highlighted text when there is some, otherwise to all the text in the selected shapes. The buttons light up for styles that are on, and half light when the text is mixed.
+3. The font list starts with the theme's heading and body fonts, then fonts used on the slide. Type a name and press Enter, or pick one.
+4. Size and the margin boxes take formulas with the grid names in points: `2g` in Size makes text two grid steps tall, and `g/2` in a margin gives half a step. Size also takes `+2` or `*1.5`, worked out from each text's own size. A box that can't be read turns red and says why.
+5. The colour button shows the text colour and opens Colours with the target set to Text, keeping Typography pinned beside it.
+6. Read from selection copies a shape's margins into the boxes, ready to apply to others.
+7. Add-ins can't set line spacing, character spacing or space before and after directly, so Typography leaves them to PowerPoint's Paragraph and Font settings on the Home tab.
 
 ### Corners
 
