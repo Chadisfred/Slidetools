@@ -2,6 +2,14 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.12.4] 2026-12-14
+
+### Added
+
+1. GitHub runs the lint and the tests on every pull request and every push to main (`.github/workflows/tests.yml`). `package.json` pins the versions of Playwright and ESLint the run uses. The add-in still has no build step.
+2. A lint pass (`npm run lint`, `eslint.config.js`) fails on a name used without being defined, a variable declared twice, a repeated object key or unreachable code, and on syntax newer than ES5.
+3. A release check (`tests/checks/16-release.js`) fails when a file in `taskpane.html` lacks the version in `version.json`, when a script in `js/` is never loaded, or when the newest changelog entry is another version.
+
 ## [4.12.3] 2026-12-14
 
 ### Changed

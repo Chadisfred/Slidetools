@@ -4,11 +4,14 @@ These checks load the panel in a headless browser with a simulated PowerPoint, s
 
 ## Running
 
-You need Node.js and Playwright with Chromium.
+You need Node.js. `npm ci` installs Playwright and ESLint at the versions in `package.json`, and `npx playwright install chromium` adds the browser.
 
 ```bash
-node tests/run.js
+npm run lint   # names used without being defined, in js/
+npm test       # the checks (same as node tests/run.js)
 ```
+
+GitHub runs both on every pull request and on every push to main (`.github/workflows/tests.yml`). Main only takes a merge once that run passes.
 
 Add part of a check's name to run only matching checks, for example `node tests/run.js Colours`.
 
@@ -18,6 +21,7 @@ Add part of a check's name to run only matching checks, for example `node tests/
 - `mock-office.js` stands in for PowerPoint. It has two decks: text boxes, shapes and tables (the default), and a picture deck for the tools that rebuild a slide. It counts PowerPoint runs, syncs, slide exports, inserts and deletes.
 - `fixtures/` holds the small decks the simulated PowerPoint exports, as base64. `text-style-font.json` is a plain text style font that checks share (`t.FX.font` in a check, `__fx.font` in the page).
 - `checks/` holds the checks, one file per area.
+- `checks/16-release.js` fails when a file in `taskpane.html` lacks the `?v=` of `version.json`, when a script in `js/` is never loaded, or when the newest changelog entry is another version.
 
 ## Budgets
 

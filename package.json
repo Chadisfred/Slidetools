@@ -1,0 +1,14 @@
+{
+  "name": "slidetools",
+  "private": true,
+  "description": "Development tools for the Slide Tools add-in. The add-in itself has no build step.",
+  "scripts": {
+    "lint": "eslint js",
+    "test": "node tests/run.js"
+  },
+  "devDependencies": {
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
+    "playwright": "1.63.0"
+  }
+}
