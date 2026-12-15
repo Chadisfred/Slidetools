@@ -706,6 +706,41 @@
     });
   };
 
+  // ---------- Visible edges ----------
+  // PowerPoint draws an outline centred on a shape's edge, so half its weight shows outside the
+  // size it reports. With Measure to the outline on, Size, Snap and Grid Fit work with the box
+  // you see: a wrapped shape reads and writes left, top, width and height of that box.
+  ST.addDefaults({ edgeOutline: false });
+  var OUTLINED = ["GeometricShape", "TextBox", "Placeholder", "Callout", "Freeform"];
+  function edgeBox(s, i) {
+    return {
+      shape: s, id: s.id, name: s.name, type: s.type, inset: i,
+      get left() { return s.left - i; }, set left(v) { s.left = v + i; },
+      get top() { return s.top - i; }, set top(v) { s.top = v + i; },
+      get width() { return s.width + 2 * i; }, set width(v) { s.width = Math.max(1, v - 2 * i); },
+      get height() { return s.height + 2 * i; }, set height(v) { s.height = Math.max(1, v - 2 * i); }
+    };
+  }
+  ST.edges = {
+    on: function () { return !!ST.state.edgeOutline; },
+    // The items, each with a visible outline wrapped in its visible box. Items need type, width
+    // and height loaded.
+    // skip[i] true leaves that item as it is. Off, or with nothing outlined, it costs no sync.
+    wrap: function (context, items, skip) {
+      if (!ST.edges.on()) return Promise.resolve(items);
+      var lines = items.map(function (s, k) {
+        // A line's outline is the line itself, so lines keep their own size
+        if ((skip && skip[k]) || OUTLINED.indexOf(s.type) < 0 || s.width === 0 || s.height === 0) return null;
+        s.lineFormat.load("visible,weight");
+        return s.lineFormat;
+      });
+      if (!lines.some(Boolean)) return Promise.resolve(items);
+      return context.sync().then(function () {
+        return items.map(function (s, k) { var l = lines[k]; return l && l.visible && l.weight > 0 ? edgeBox(s, l.weight / 2) : s; });
+      });
+    }
+  };
+
   // Reads the selection's sizes, and what kind of thing is selected:
   // picture, table, text (the cursor is in a text box), shape, or none.
   // Quick clicks and nudges arrive in bursts, so reading waits for a short pause, and a read
