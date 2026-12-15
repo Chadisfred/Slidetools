@@ -370,6 +370,10 @@
       ST.state.unitG = !ST.state.unitG; ST.save(); ST.changed();
       ST.toast(ST.state.unitG ? "Plain numbers now mean steps of g in Size, Position and Copies. Type in for inches." : "Plain numbers now mean inches.");
     } });
+    items.push({ label: "Measure to the outline", checked: !!ST.state.edgeOutline, action: function () {
+      ST.state.edgeOutline = !ST.state.edgeOutline; ST.save();
+      ST.toast(ST.state.edgeOutline ? "Size, Snap and Grid Fit now place the outside of each outline on the line." : "Size, Snap and Grid Fit now place each shape's own edge on the line.");
+    } });
     if (layout.stacked) {
       items.push({ label: "Unfold all", action: function () { layout.folded = {}; saveLayout(); applyAll(); } });
       items.push({ label: "Fold all", action: function () { layout.order.forEach(function (id) { layout.folded[id] = true; }); saveLayout(); applyAll(); } });

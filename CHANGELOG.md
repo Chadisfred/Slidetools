@@ -2,6 +2,13 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.14.0] 2026-12-15
+
+### Added
+
+1. Measure to the outline, in the settings menu. PowerPoint centres an outline on a shape's edge, so a 1 pt outline shows 0.5 pt outside each side and a 2 x 1 in rectangle looks 2.014 x 1.014 in. With this on, Size, Snap (Guides, Columns and Steps) and Grid Fit work with the box you see, so the outside of the outline lands on the line. Off by default. Lines, pictures and shapes without an outline are measured as before.
+2. Grid: Draw without outlines, on by default. Draw on slide makes cells with no outline, so the shape you see is exactly the cell. Turn it off to keep PowerPoint's default outline.
+
 ## [4.13.0] 2026-12-15
 
 ### Added

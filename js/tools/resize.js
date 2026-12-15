@@ -193,6 +193,8 @@
     ST.setRepeat("Resize" + (rw ? " W " + rw : "") + (rh ? " H " + rh : ""), function () { resizeSelection(!!rw, !!rh, { w: rw, h: rh }); });
     ST.withSelection(["id", "name", "type", "left", "top", "width", "height"], function (context, items) {
       return ST.crop.pictureFlags(context, items).then(function (isPic) {
+        return ST.edges.wrap(context, items, isPic).then(function (boxes) { items = boxes; return isPic; });
+      }).then(function (isPic) {
         var updates = [], pics = [], lines = 0, skipped = 0, firstW = null, firstH = null;
         for (var i = 0; i < items.length; i++) {
           var s = items[i];
@@ -242,6 +244,8 @@
     ST.withSelection(["id", "name", "type", "left", "top", "width", "height"], function (context, items) {
       if (items.length < 2) { ST.toast("Select at least two shapes to match.", true); return; }
       return ST.crop.pictureFlags(context, items).then(function (isPic) {
+        return ST.edges.wrap(context, items, isPic).then(function (boxes) { items = boxes; return isPic; });
+      }).then(function (isPic) {
         var lineItems = [], others = [];
         items.forEach(function (s, i) { if (isLine(s) && !isPic[i]) { if (lengthOf(s) > 0) lineItems.push(s); } else others.push({ s: s, pic: isPic[i] }); });
         if (lineItems.length < 2 && others.length < 2) { ST.toast("Select at least two shapes, or two lines, to match.", true); return; }

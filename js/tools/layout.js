@@ -20,7 +20,7 @@
   var defaults = {
     spacing: "0.42", maxW: "12.5", maxH: "5", cols: "5", rows: "1",
     left: "0.42", top: "1.25", hIdx: 2, vIdx: 2, preset: "custom", colRatio: "", rowRatio: "",
-    drawRounded: false, groupDrawn: false
+    drawRounded: false, groupDrawn: false, drawNoOutline: true
   };
   ST.addDefaults(defaults);
   // Saved presets are kept out of the tool defaults so Reset doesn't delete them.
@@ -62,6 +62,7 @@
       '<label class="field">Row ratio<input type="text" id="rowRatio" placeholder="e.g. 1:3"></label>' +
     '</div>' +
     '<div class="toggle" data-min="3">Draw with rounded corners<label class="switch"><input type="checkbox" id="drawRounded"><span></span></label></div>' +
+    '<div class="toggle" data-min="3">Draw without outlines<label class="switch"><input type="checkbox" id="drawNoOutline"><span></span></label></div>' +
     '<div class="toggle" data-min="3">Group shapes after drawing<label class="switch"><input type="checkbox" id="groupDrawn"><span></span></label></div>' +
     '<div class="inline" data-min="3">' +
       '<label class="field">Save this grid as a preset<input type="text" id="presetName" placeholder="Preset name" maxlength="24"></label>' +
@@ -294,7 +295,7 @@
     if (!ST.needOffice()) return;
     var grid = ST.calculate();
     if (!grid.valid) { ST.toast("The grid doesn't fit its area. Check the spacing, size and number of columns and rows.", true); return; }
-    var rounded = ST.state.drawRounded, group = ST.state.groupDrawn;
+    var rounded = ST.state.drawRounded, group = ST.state.groupDrawn, bare = ST.state.drawNoOutline;
     ST.run(function (context) {
       var slides = context.presentation.getSelectedSlides();
       slides.load("items/id");
@@ -309,6 +310,8 @@
               rounded ? PowerPoint.GeometricShapeType.roundRectangle : PowerPoint.GeometricShapeType.rectangle,
               { left: x * PT, top: y * PT, width: grid.widths[c] * PT, height: grid.heights[r] * PT });
             shape.name = "Grid R" + (r + 1) + " C" + (c + 1);
+            // An outline would show half its weight outside the cell
+            if (bare) shape.lineFormat.visible = false;
             shape.load("id");
             made.push({ shape: shape, w: grid.widths[c] * PT, h: grid.heights[r] * PT });
             x += grid.widths[c] + grid.gapH;
@@ -355,32 +358,35 @@
   function fitSelection() {
     var grid = ST.calculate();
     if (!grid.valid) { ST.toast("The grid doesn't fit its area. Check the spacing, size and number of columns and rows.", true); return; }
-    ST.withSelection(["left", "top"], function (context, items) {
-      var cells = grid.cols * grid.rows;
-      if (items.length > cells) {
-        ST.toast(items.length + " shapes are selected, but the grid has " + cells + " cells.", true);
-        return;
-      }
-      // Read order: top to bottom, then left to right within each row
-      items.sort(function (a, b) { return a.top - b.top; });
-      var ordered = [];
-      for (var i = 0; i < items.length; i += grid.cols) {
-        ordered = ordered.concat(items.slice(i, i + grid.cols).sort(function (a, b) { return a.left - b.left; }));
-      }
-      ordered.forEach(function (s, i) {
-        var r = Math.floor(i / grid.cols), c = i % grid.cols;
-        var x = grid.left;
-        for (var k = 0; k < c; k++) x += grid.widths[k] + grid.gapH;
-        s.left = x * PT;
-        var yy = grid.top; for (var q = 0; q < r; q++) yy += grid.heights[q] + grid.gapV;
-        s.top = yy * PT;
-        s.width = grid.widths[c] * PT;
-        s.height = grid.heights[r] * PT;
-      });
-      return context.sync().then(function () {
-        ST.toast("Fitted " + ST.plural(ordered.length, "shape") + ".");
-        ST.refreshSelection();
-      });
+    ST.withSelection(["type", "left", "top", "width", "height"], function (context, all) {
+      return ST.edges.wrap(context, all).then(function (items) { return fitInto(context, items, grid); });
+    });
+  }
+  function fitInto(context, items, grid) {
+    var cells = grid.cols * grid.rows;
+    if (items.length > cells) {
+      ST.toast(items.length + " shapes are selected, but the grid has " + cells + " cells.", true);
+      return;
+    }
+    // Read order: top to bottom, then left to right within each row
+    items.sort(function (a, b) { return a.top - b.top; });
+    var ordered = [];
+    for (var i = 0; i < items.length; i += grid.cols) {
+      ordered = ordered.concat(items.slice(i, i + grid.cols).sort(function (a, b) { return a.left - b.left; }));
+    }
+    ordered.forEach(function (s, i) {
+      var r = Math.floor(i / grid.cols), c = i % grid.cols;
+      var x = grid.left;
+      for (var k = 0; k < c; k++) x += grid.widths[k] + grid.gapH;
+      s.left = x * PT;
+      var yy = grid.top; for (var q = 0; q < r; q++) yy += grid.heights[q] + grid.gapV;
+      s.top = yy * PT;
+      s.width = grid.widths[c] * PT;
+      s.height = grid.heights[r] * PT;
+    });
+    return context.sync().then(function () {
+      ST.toast("Fitted " + ST.plural(ordered.length, "shape") + ".");
+      ST.refreshSelection();
     });
   }
 
@@ -424,7 +430,7 @@
       if (parts && parts.length === Math.floor(ST.num(ST.state[id]))) return;
       ST.state[key] = ""; $(key).value = "";
     };
-    ["drawRounded", "groupDrawn"].forEach(function (id) {
+    ["drawRounded", "groupDrawn", "drawNoOutline"].forEach(function (id) {
       var box = $(id);
       box.checked = !!ST.state[id];
       box.addEventListener("change", function () { ST.state[id] = box.checked; ST.save(); });
