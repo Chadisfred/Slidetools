@@ -509,6 +509,17 @@ select:focus { border-color: var(--accent); }
 .col-row .icon-btn { width: 22px; height: 22px; font-size: 13px; }
 .col-row .icon-btn:disabled { opacity: 0.3; cursor: default; }
 
+/* Row editor (ST.ui.rows): one row of boxes per entry, with move and remove buttons */
+div.rows-field { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.rows-edit { display: grid; gap: 4px; }
+.rows-head, .rows-row { display: grid; grid-template-columns: var(--rows-grid, 1fr 1fr) 22px 22px 22px; gap: 4px; align-items: center; }
+.rows-head span { font-size: 11px; color: var(--muted); }
+.rows-head::after { content: ""; grid-column: span 3; }
+.rows-row input[type=text] { height: 28px; font-size: 12px; min-width: 0; padding: 0 6px; }
+.rows-row .icon-btn { width: 22px; height: 22px; font-size: 13px; }
+.rows-row .icon-btn:disabled { opacity: 0.3; cursor: default; }
+.rows-add { justify-self: start; }
+
 /* Info icons sit in the tool header */
 .tool-head .res-info { position: static; flex: none; margin: 0 4px 0 2px; }
 .style-status { margin-right: 0; }

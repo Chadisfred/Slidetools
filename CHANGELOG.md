@@ -2,6 +2,12 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.16.0] 2026-12-15
+
+### Changed
+
+1. Elements: Stat tiles and Number stack are typed in rows of boxes, one box per part, instead of lines with | between the parts. Enter adds a row, the arrows move a row and the cross removes it. Pasting several lines, or cells copied from a spreadsheet, fills a row for each. Lists saved by earlier versions load as rows unchanged.
+
 ## [4.15.0] 2026-12-15
 
 ### Added
