@@ -149,7 +149,7 @@ module.exports = [
     async run(t) {
       const p = await t.open({ width: 1175, height: 676 });
       await p.goto(t.base + 'assembly.html');
-      await p.waitForFunction(() => window.ST && ST._assemblyDialog);
+      await p.waitForSelector('#asShelf details', { state: 'attached' });
       await p.click('#asMode [data-v="edit"]');
       await p.click('.as-row[data-i="1"] [data-f="text"]');
       await p.keyboard.press('Alt+ArrowUp');
