@@ -2,6 +2,18 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.23.0] 2026-12-17
+
+### Changed
+
+1. Assembly builder: a resilient channel now shows how it carries the board. In section each channel shows its profile against the face of the studs or joists, with the board screwed to it. In plan the channel is screwed to each stud and the board is screwed to the channel between the studs, never to the studs.
+2. Assembly builder: a wall can be set as an exterior or an interior wall in the editor, and the side headings follow (Exterior and Interior, or Side 1 and Side 2). A new wall with nothing added yet takes the framing that suits the type.
+
+### Added
+
+1. Assembly builder: with the stud or joist cavity selected, insulation picked from the shelf goes between the framing, at the largest size that fits, with an air space for the rest.
+2. Assembly builder: clicking a side heading marks where the next layer from the shelf goes, so layers can be added on either side of the framing in a new assembly. Empty sides say so.
+
 ## [4.22.0] 2026-12-17
 
 ### Changed

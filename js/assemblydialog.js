@@ -14,7 +14,8 @@
   // A starter by its index, or -1 for New: the framing alone, ready for layers from the shelf
   function fresh(type, i) {
     var s = L.STARTS[type][i];
-    return { type: type, start: i, layers: s ? s.L() : L.blank(type, false), interior: !!(s && s.int), labels: "text", units: "both", sel: -1 };
+    var int = s ? !!s.int : !!(S && S.type === "wall" && type === "wall" && S.interior);
+    return { type: type, start: i, layers: s ? s.L() : L.blank(type, int), interior: int, labels: "text", units: "both", sel: s ? -1 : 0 };
   }
   // Settings that stay when the type or the starter changes
   function keep(o) { return Object.assign(o, { labels: S.labels, units: S.units, view: S.view, side: S.side, out: S.out, pt: S.pt, brk: S.brk, font: S.font, studs: S.studs, mode: "edit", A: S.A, step: S.step }); }
@@ -81,11 +82,16 @@
 
   // ---------- The editor ----------
   function markSeg(id, v) { Array.prototype.forEach.call($(id).querySelectorAll("button"), function (b) { b.classList.toggle("on", b.getAttribute("data-v") === String(v)); }); }
-  function sec(t, h) { return '<div class="as-sec">' + esc(t) + "<small>" + esc(h) + "</small></div>"; }
+  // A section heading. Clicking it picks where the next shelf layer goes: at = the index it is inserted at
+  function sec(t, h, at) {
+    var on = S.sel < 0 && S.ins === at ? " on" : "";
+    return '<div class="as-sec' + on + '" data-ins="' + at + '" role="button" tabindex="0" title="Add the next layer from the shelf here">' + esc(t) + "<small>" + esc(h) + "</small></div>";
+  }
+  function empty() { return '<div class="as-empty">Nothing here yet. Click the heading, then pick a layer from the shelf.</div>'; }
   function render() {
     markSeg("asMode", S.mode);
     $("asHint").textContent = S.mode === "guide" ? "Pick an answer, or press 1 to 9. Enter goes to the next question and Backspace goes back. Starter assemblies follow the ROCKWOOL detail drawings and must be checked for each project." :
-      "Click a layer in the drawing or the list to select it. Drag rows, use the arrows, or press Alt+Up or Alt+Down to reorder. Ctrl+Z undoes. Starter assemblies follow the ROCKWOOL detail drawings and must be checked for each project.";
+      "Click a layer in the drawing or the list to select it. Drag rows, use the arrows, or press Alt+Up or Alt+Down to reorder. With the cavity selected, insulation from the shelf fills it. Ctrl+Z undoes. Starter assemblies follow the ROCKWOOL detail drawings and must be checked for each project.";
     $("asGuide").hidden = S.mode !== "guide"; $("asEd").hidden = S.mode === "guide"; $("asType").hidden = S.mode === "guide";
     if (S.mode === "guide") $("asGuide").innerHTML = guideHtml();
     S.view = S.view || "section"; S.out = S.out || "slide"; S.pt = S.pt || "14"; S.side = S.side || "right";
@@ -95,6 +101,7 @@
     $("asBrk").classList.toggle("on", !!S.brk); $("asBrk").setAttribute("aria-pressed", S.brk ? "true" : "false");
     $("asPt").hidden = S.out !== "slide";
     $("asView").hidden = S.type === "roof"; $("asView").querySelector('[data-v="plan"]').textContent = S.type === "floor" ? "Across joists" : "Plan";
+    $("asWall").hidden = S.type !== "wall"; markSeg("asWall", S.interior ? "int" : "ext");
     $("asSide").hidden = S.type !== "wall"; $("asSideLabel").textContent = S.interior ? "Side 1" : "Exterior";
     $("asStarts").innerHTML = '<button data-s="-1" class="as-new' + (S.start === -1 && !S.layers.some(function (l) { return l.m !== "gap"; }) ? " on" : "") + '" title="Start a new assembly from the framing alone">New</button>' +
       L.STARTS[S.type].map(function (s, i) { return '<button data-s="' + i + '" class="' + (i === S.start ? "on" : "") + '">' + esc(s.n) + "</button>"; }).join("");
@@ -108,7 +115,7 @@
     var ae = document.activeElement, focus = ae && ae.getAttribute && ae.getAttribute("data-f") && ae.closest(".as-row") ? [ae.closest(".as-row").getAttribute("data-i"), ae.getAttribute("data-f"), ae.selectionStart] : null;
     $("asRows").innerHTML = S.layers.map(function (l, i) {
       var m = L.M[l.m], thin = A.soft(m.k) && m.k !== "gap";
-      var head = c0 < 0 ? "" : (i === 0 && c0 > 0 ? sec(nm[0], hint[0]) : "") + (i === c0 ? sec(cav, S.type === "wall" ? "studs, size and spacing, insulation" : "framing and insulation") : "") + (i === c1 + 1 ? sec(nm[1], hint[1]) : "");
+      var head = c0 < 0 ? "" : (i === 0 ? sec(nm[0], hint[0], 0) + (c0 === 0 ? empty() : "") : "") + (i === c0 ? sec(cav, S.type === "wall" ? "studs, size and spacing, insulation" : "framing and insulation", "c") : "") + (i === c1 + 1 ? sec(nm[1], hint[1], c1 + 1) : "");
       var on = i === S.sel ? " on" : "";
       var row = '<div class="as-row' + on + '" data-i="' + i + '" draggable="true"><span class="as-grip" title="Drag to reorder">⋮⋮</span>' + A.swatch(l.m) +
         '<input data-f="text" value="' + esc(l.text) + '" title="' + esc(l.text) + '" placeholder="' + (i > 0 ? "Shares the callout above" : "Label") + '" aria-label="Label for layer ' + (i + 1) + '">' +
@@ -119,7 +126,7 @@
       var frame = l.frame !== undefined || (i === cf && m.k !== "joist") ? '<div class="as-row as-sub' + on + '" data-i="' + i + '"><span></span><span></span><input data-f="frame" value="' + esc(l.frame || "") + '" aria-label="Framing for layer ' + (i + 1) + '" placeholder="' +
         (S.type === "wall" ? "Studs, size and spacing, e.g. 2x6 wood studs @ 16&quot; o.c." : "Framing, e.g. 2x10 joists @ 16&quot; o.c.") + '"><span></span><span></span><span></span></div>' + picksHtml(l, i) : "";
       return head + row + frame;
-    }).join("") + (c0 >= 0 && c1 === S.layers.length - 1 ? sec(nm[1], hint[1]) : "");
+    }).join("") + (c0 >= 0 && c1 === S.layers.length - 1 ? sec(nm[1], hint[1], c1 + 1) + empty() : "");
     if (focus && focus[0] !== null) {
       var el = $("asRows").querySelector('.as-row[data-i="' + focus[0] + '"] [data-f="' + focus[1] + '"]');
       if (el) { el.focus(); try { el.setSelectionRange(focus[2], focus[2]); } catch (e) { /* not a text field */ } }
@@ -144,6 +151,13 @@
     if (el && el.disabled) el = $("asRows").querySelector('.as-row[data-i="' + to + '"] [data-mv]:not([disabled])');
     if (el) el.focus();
   }
+  // A heading click: the cavity heading selects the framed layer, the others mark where the next layer goes
+  function pickHead(hd) {
+    var at = hd.getAttribute("data-ins");
+    if (at === "c") { S.sel = A.coreRange(S.layers)[2]; S.ins = null; } else { S.sel = -1; S.ins = +at; }
+    render();
+    var el = $("asRows").querySelector('[data-ins="' + at + '"]'); if (el) el.focus();
+  }
   function edit(fn) { save(true); fn(); S.start = -1; render(); }
   function picked(e, attr) { var b = e.target.closest("[" + attr + "]"); return b ? b.getAttribute(attr) : null; }
 
@@ -159,7 +173,7 @@
     L.LIB.forEach(function (m) { if (groups.indexOf(m.g) < 0) groups.push(m.g); });
     // Each material group folds away, and stays folded the next time the builder opens
     var shut = ST.readJson(localStorage.getItem(SHUT), []);
-    $("asShelf").innerHTML = '<div class="as-grp"><h2>Add a layer below the selected one</h2></div>' + groups.map(function (g) {
+    $("asShelf").innerHTML = '<div class="as-grp"><h2>Add below the selected layer or the clicked heading</h2></div>' + groups.map(function (g) {
       var n = L.LIB.filter(function (m) { return m.g === g; });
       return '<details class="as-grp" data-g="' + esc(g) + '"' + (shut.indexOf(g) < 0 ? " open" : "") + '><summary>' + esc(g) + ' <small>' + n.length + '</small></summary><div class="as-shelf">' + n.map(function (m) {
         return '<button class="as-mat" data-add="' + m.id + '" title="Add ' + esc(m.n) + '">' + A.swatch(m.id) + "<span>" + esc(m.n) + "</span></button>";
@@ -175,16 +189,34 @@
     SEGS.forEach(function (id) { $(id).addEventListener("click", function (e) { var v = picked(e, "data-v"); if (!v) return; save(true); S[KEYS[id]] = v; render(); }); });
     $("asBrk").addEventListener("click", function () { save(true); S.brk = !S.brk; render(); });
     $("asStarts").addEventListener("click", function (e) { var i = picked(e, "data-s"); if (i === null) return; save(true); S = keep(fresh(S.type, +i)); render(); });
-    $("asShelf").addEventListener("click", function (e) { var id = picked(e, "data-add"); if (!id) return; edit(function () { var at = S.sel >= 0 ? S.sel + 1 : S.layers.length; S.layers.splice(at, 0, L.Ly(id)); S.sel = at; }); });
+    // A layer goes below the selected one, or where a heading was clicked. Insulation picked with the framed cavity
+    // selected goes between the studs or joists instead
+    $("asShelf").addEventListener("click", function (e) {
+      var id = picked(e, "data-add"); if (!id) return;
+      edit(function () {
+        var l = S.layers[S.sel];
+        if (l && (l.fx || String(l.frame || "").trim()) && L.M[id].k === "batt") { S.sel = L.fillCavity(S.layers, S.sel, id, S.type); return; }
+        var at = S.sel >= 0 ? S.sel + 1 : typeof S.ins === "number" ? S.ins : S.layers.length;
+        S.layers.splice(at, 0, L.Ly(id)); S.sel = at; S.ins = null;
+      });
+    });
+    $("asWall").addEventListener("click", function (e) { var v = picked(e, "data-v"); if (!v || (v === "int") === !!S.interior) return; save(true); S.interior = v === "int";
+      // A new assembly with nothing added yet takes the framing that suits the wall type
+      if (!S.layers.some(function (l) { return l.m !== "gap" || !l.fx; })) { S.layers = L.blank("wall", S.interior); S.sel = 0; }
+      S.start = -1; render(); });
     var rows = $("asRows");
     rows.addEventListener("click", function (e) {
+      var hd = e.target.closest("[data-ins]");
+      if (hd) { pickHead(hd); return; }
       var row = e.target.closest(".as-row"); if (!row) return;
       var i = +row.getAttribute("data-i");
+      S.ins = null;
       var mv = e.target.closest("[data-mv]");
       if (mv) { move(i, i + +mv.getAttribute("data-mv"), "[data-mv=\"" + mv.getAttribute("data-mv") + "\"]"); return; }
       if (e.target.closest("[data-del]")) { edit(function () { S.layers.splice(i, 1); S.sel = Math.min(S.sel, S.layers.length - 1); }); return; }
       if (S.sel !== i) { S.sel = i; render(); }
     });
+    rows.addEventListener("keydown", function (e) { var hd = e.target.closest && e.target.closest("[data-ins]"); if (hd && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pickHead(hd); } });
     rows.addEventListener("change", function (e) {
       var k = e.target.getAttribute("data-pick");
       if (!k) return;

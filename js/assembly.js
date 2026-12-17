@@ -254,16 +254,25 @@
       };
       if (ctx.plan) {
         o.push(line(uf, 0, uf, Lv, bold) + line(us + dir * 0.06 * rq, 0, us + dir * 0.06 * rq, Lv, W.sym));
-        (ctx.studs || []).forEach(function (c) {
+        // The channel is screwed to each stud through its flange, and the board is screwed to the channel between
+        // the studs, never to the studs themselves
+        var cs = ctx.studs || [];
+        cs.forEach(function (c, j) {
           o.push(screw(at(0.12 * rq, c), at(-1 * rq, c)));
+          if (ctx.board && j + 1 < cs.length) o.push(screw(at(w + ctx.board, (c + cs[j + 1]) / 2), at(w * 0.35, (c + cs[j + 1]) / 2)));
         });
       } else {
+        // As many channels as fit at their spacing, at least 4" in from the cut ends. Each shows its profile: the
+        // flange on the framing, the web standing off, the face that carries the board, and the board screw into it
         var rsp = (l.sp || m.sp || 24) * rq,
-          rn = Math.max(1, Math.floor(Lv / rsp)),
+          rn = Math.max(1, Math.floor((Lv - 8 * rq) / rsp) + 1),
           s0 = (Lv - (rn - 1) * rsp) / 2 - 1.1 * rq;
+        // The face of the studs or joists beyond the cut, which the channels are fixed to
+        o.push(line(us, 0, us, Lv, W.sym));
         for (var ri = 0; ri < rn; ri++) {
           var v0 = s0 + ri * rsp;
-          o.push(path([at(0.04 * rq, v0), at(0.04 * rq, v0 + 0.625 * rq), at(w, v0 + 0.9 * rq), at(w, v0 + 2.15 * rq), at(w - 0.15 * rq, v0 + 2.25 * rq)], 'fill="none" stroke="#000" stroke-width="' + bold + '" stroke-linejoin="miter"'));
+          o.push(path([at(0, v0), at(0, v0 + 0.625 * rq), at(w, v0 + 0.9 * rq), at(w, v0 + 2.15 * rq), at(w - 0.15 * rq, v0 + 2.25 * rq)], 'fill="none" stroke="#000" stroke-width="' + bold + '" stroke-linejoin="miter"'));
+          if (ctx.board) o.push(screw(at(w + ctx.board, v0 + 1.6 * rq), at(w * 0.35, v0 + 1.6 * rq)));
         }
       }
     }
@@ -635,10 +644,13 @@
     var core = bands.findIndex(function (b) {
       return /^(batt|joist)$/.test(b.m.k) || String(b.l.frame || "").trim() || b.l.fx;
     });
-    bands.forEach(function (b) {
+    bands.forEach(function (b, bi) {
       ctx.id = "L" + b.i;
       // A layer past the wall's structure faces the other side
       ctx.flip = b.i > (core >= 0 ? core : (bands.length - 1) / 2);
+      // The solid layer on the far side of this one, away from the framing (the board a resilient channel carries)
+      var nb = bands[ctx.flip ? bi + 1 : bi - 1];
+      ctx.board = nb && !soft(nb.m.k) && nb.m.k !== "rc" ? nb.w : 0;
       ctx.studs = mem ? mem.c : null;
       ctx.bays = mem && mem.full && b.m.k === "batt" && b.u0 >= fr.u0 - 0.5 && b.u0 + b.w <= fr.u0 + fr.w + 0.5 ? mem.bays(Lv) : null;
       body.push(layerSvg(b.l, b.u0, b.w, Lv, P, ctx));

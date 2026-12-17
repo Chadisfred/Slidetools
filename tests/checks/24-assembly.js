@@ -142,6 +142,39 @@ module.exports = [
         };
       });
       t.eq(r, { profile: 1, screws: true, label: true }, 'one channel in a 24 inch section, a screw at each stud in plan, and its callout');
+      const b = await p.evaluate(() => {
+        var L = ST.assemblyLib, ls = L.build(L.settle({ kind: 'int' }));
+        ls.splice(ls.length - 1, 0, L.Ly('rc'));
+        var st = { type: 'wall', labels: 'text', units: 'both', sel: -1, side: 'right', interior: true, layers: ls, studs: 3 };
+        var shanks = function (svg) { return (svg.match(/M[^"]*M[^"]*" fill="none" stroke="#000" stroke-width="0.84"\/>/g) || []).length; };
+        var noRc = ls.filter(l => l.m !== 'rc');
+        return {
+          sectionScrew: shanks(ST.assembly.draw(Object.assign({}, st, { view: 'section' }), false)) - shanks(ST.assembly.draw(Object.assign({}, st, { view: 'section', layers: noRc }), false)),
+          planScrews: shanks(ST.assembly.draw(Object.assign({}, st, { view: 'plan' }), false)) - shanks(ST.assembly.draw(Object.assign({}, st, { view: 'plan', layers: noRc }), false))
+        };
+      });
+      t.eq(b, { sectionScrew: 1, planScrews: 5 }, 'the board is screwed to the channel: one screw in section, between the studs in plan (3 studs, 2 bays)');
+    }
+  },
+  {
+    name: 'Assembly New: wall type, headings as insert points, insulation fills the cavity',
+    async run(t) {
+      const p = await t.open({ width: 1175, height: 676 });
+      await p.goto(t.base + 'assembly.html');
+      await p.waitForSelector('#asShelf details', { state: 'attached' });
+      await p.click('#asMode [data-v="edit"]');
+      await p.click('#asStarts [data-s="-1"]');
+      const heads = await p.evaluate(() => Array.prototype.map.call(document.querySelectorAll('#asRows .as-sec'), h => h.firstChild.textContent));
+      t.eq(heads, ['Exterior', 'Stud cavity', 'Interior'], 'a new wall shows both sides and the cavity');
+      await p.click('#asWall [data-v="int"]');
+      await p.click('#asShelf [data-add="sns"]');
+      await p.click('#asRows [data-ins="0"]');
+      await p.click('#asShelf [data-add="gyp"]');
+      const r = await p.evaluate(() => {
+        var S = ST._assemblyDialog.state();
+        return { interior: S.interior, layers: S.layers.map(l => l.m + ' ' + l.t), framed: !!S.layers[1].fx, heads: Array.prototype.map.call(document.querySelectorAll('#asRows .as-sec'), h => h.firstChild.textContent) };
+      });
+      t.eq(r, { interior: true, layers: ['gyp 0.5', 'sns 3', 'gap 0.5'], framed: true, heads: ['Side 1', 'Stud cavity', 'Side 2'] }, 'Interior wall: 3 inch Safe\'n\'Sound fills 2x4 studs with the air beside it, gypsum goes on side 1');
     }
   },
   {
