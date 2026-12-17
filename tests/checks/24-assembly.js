@@ -143,5 +143,40 @@ module.exports = [
       });
       t.eq(r, { profile: 1, screws: true, label: true }, 'one channel in a 24 inch section, a screw at each stud in plan, and its callout');
     }
+  },
+  {
+    name: 'Assembly builder dialog: grouped toolbar, labelled groups, keyboard reorder',
+    async run(t) {
+      const p = await t.open({ width: 1175, height: 676 });
+      await p.goto(t.base + 'assembly.html');
+      await p.waitForSelector('#asShelf details', { state: 'attached' });
+      await p.click('#asMode [data-v="edit"]');
+      await p.click('.as-row[data-i="1"] [data-f="text"]');
+      await p.keyboard.press('Alt+ArrowUp');
+      const r = await p.evaluate(() => {
+        var S = ST._assemblyDialog.state(), bars = document.querySelectorAll('.as-head .as-bar');
+        return {
+          moved: S.layers[0].m === 'strap' && S.sel === 0,
+          bars: bars.length,
+          place: bars[0].contains(document.getElementById('asPlace')),
+          labelled: Array.prototype.every.call(document.querySelectorAll('.as-seg[id]'), g => g.getAttribute('role') === 'group' && !!g.getAttribute('aria-label')),
+          hint: /Alt\+Up/.test(document.getElementById('asHint').textContent)
+        };
+      });
+      t.eq(r, { moved: true, bars: 2, place: true, labelled: true, hint: true }, 'Alt+Up moves the selected layer, actions stay in the top bar');
+      await p.click('.as-row[data-i="0"] [data-mv="1"]');
+      const b = await p.evaluate(() => {
+        var S = ST._assemblyDialog.state(), first = document.querySelector('.as-row[data-i="0"] [data-mv="-1"]');
+        return { down: S.layers[1].m === 'strap' && S.sel === 1, topOff: first.disabled, focus: document.activeElement.getAttribute('data-mv') };
+      });
+      t.eq(b, { down: true, topOff: true, focus: '1' }, 'Move down button moves the layer and keeps focus on the moved row');
+      await p.click('#asShelf details[data-g="Framing"] > summary');
+      await p.waitForFunction(() => /Framing/.test(localStorage.getItem('slideToolsAssemblyShelf') || ''), null, { timeout: 2000 }).catch(() => {});
+      const sh = await p.evaluate(() => ({ open: document.querySelector('#asShelf details[data-g="Framing"]').open, saved: JSON.parse(localStorage.getItem('slideToolsAssemblyShelf') || '[]') }));
+      t.eq(sh, { open: false, saved: ['Framing'] }, 'a shelf group folds and is remembered');
+      await p.reload();
+      await p.waitForSelector('#asShelf details[data-g="Framing"]', { state: 'attached' });
+      t.eq(await p.evaluate(() => document.querySelector('#asShelf details[data-g="Framing"]').open), false, 'a folded shelf group stays folded after reopening');
+    }
   }
 ];
