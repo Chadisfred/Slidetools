@@ -1,0 +1,204 @@
+/* The assembly builder, run in its own Office dialog (assembly.html) so the editor and the drawing have room.
+   Guided questions or the layer editor on the left, the drawing on the right. Place on slide sends the assembly
+   to the panel, which draws it on the slide (js/tools/assembly.js). Opened outside Office, it still works as a
+   builder, and Place on slide says it needs PowerPoint. */
+(function () {
+  "use strict";
+
+  var ST = window.ST, A = ST.assembly, L = ST.assemblyLib, $ = ST.$, esc = ST.esc;
+  var STORE = "slideToolsAssembly";
+  var SLIDE = { w: 960, h: 540, m: 36 };
+  var SEGS = ["asLabels", "asUnits", "asView", "asSide", "asOut", "asPt"];
+  var KEYS = { asLabels: "labels", asUnits: "units", asView: "view", asSide: "side", asOut: "out", asPt: "pt" };
+
+  function fresh(type, i) { return { type: type, start: i, layers: L.STARTS[type][i].L(), labels: "text", units: "both", sel: -1 }; }
+  // Settings that stay when the type or the starter changes
+  function keep(o) { return Object.assign(o, { labels: S.labels, units: S.units, view: S.view, side: S.side, out: S.out, pt: S.pt, brk: S.brk, mode: "edit", A: S.A, step: S.step }); }
+
+  var opened = ST.readJson(localStorage.getItem(STORE), {});
+  var S = opened.st && opened.st.layers ? Object.assign({ mode: "edit", A: {}, step: 0 }, opened.st) : Object.assign(fresh("wall", 0), { mode: "guide", A: {}, step: 0 });
+  if (opened.pt) S.pt = String(opened.pt);
+
+  // ---------- Undo ----------
+  var past = [], future = [], lastPush = 0;
+  function save(force) { var n = Date.now(); if (force || n - lastPush > 900) { past.push(JSON.stringify(S)); if (past.length > 80) past.shift(); future.length = 0; } lastPush = n; }
+  function undo() { if (!past.length) return; future.push(JSON.stringify(S)); S = ST.readJson(past.pop(), S); render(); }
+  function redo() { if (!future.length) return; past.push(JSON.stringify(S)); S = ST.readJson(future.pop(), S); render(); }
+
+  // ---------- Guided mode ----------
+  function applyGuide() { S.type = L.typeOf(S.A); S.layers = L.build(S.A); S.interior = S.A.kind === "int"; S.sel = -1; S.start = -1; }
+  function pickName(q, a) { return (q.o(a).filter(function (o) { return o.v === a[q.k]; })[0] || {}).n || ""; }
+  function guideHtml() {
+    var qs = L.active(S.A), n = qs.length, st = Math.min(S.step, n);
+    var chips = qs.slice(0, st).map(function (q, i) { return '<button data-jump="' + i + '" title="Change this answer">' + esc(pickName(q, S.A)) + "</button>"; }).join("");
+    var body;
+    if (st >= n) {
+      body = '<div class="as-done"><div class="as-q">Your assembly is ready</div><div class="as-step">Fine tune layers, thicknesses and labels in the editor, or place it now.</div>' +
+        '<div class="as-nav"><button class="btn primary" data-nav="edit">Fine tune in the editor</button><button class="btn" data-nav="back">Back</button><button class="btn" data-nav="restart">Start over</button></div></div>';
+    } else {
+      var q = qs[st], qt = typeof q.q === "function" ? q.q(S.A) : q.q;
+      body = '<div class="as-step">Question ' + (st + 1) + " of " + n + '</div><div class="as-q">' + esc(qt) + '</div><div class="as-opts">' +
+        q.o(S.A).map(function (o, i) {
+          return '<button class="as-opt' + (S.A[q.k] === o.v ? " on" : "") + '" data-pick="' + esc(o.v) + '">' + (o.m ? A.swatch(o.m) : "<span></span>") + "<span><b>" + esc(o.n) + "</b>" + (o.d ? "<small>" + esc(o.d) + "</small>" : "") + "</span><kbd>" + (i + 1) + "</kbd></button>";
+        }).join("") + "</div>" +
+        '<div class="as-nav">' + (st ? '<button class="btn" data-nav="back">Back</button>' : "") + '<button class="btn" data-nav="next" title="Keep the highlighted answer">Next</button><span class="as-fill"></span><button class="btn" data-nav="edit">Skip to the editor</button></div>';
+    }
+    return '<div class="as-sum">' + chips + "</div>" + body;
+  }
+  function guideGo(act) {
+    var qs = L.active(S.A), st = Math.min(S.step, qs.length);
+    if (act === "back") S.step = Math.max(0, st - 1);
+    else if (act === "next") S.step = st + 1;
+    else if (act === "edit") { S.mode = "edit"; S.step = qs.length; }
+    else if (act === "restart") { S.A = L.settle({}); S.step = 0; applyGuide(); }
+    render();
+  }
+  function guidePick(v) {
+    var qs = L.active(S.A), st = Math.min(S.step, qs.length), q = qs[st];
+    if (!q) return;
+    save(true);
+    // A changed answer resets the questions after it, so their defaults fit the new answer (an interior wall gets
+    // interior studs and batts, not the sizes left over from an exterior wall)
+    if (S.A[q.k] !== v) L.QS.slice(L.QS.indexOf(q) + 1).forEach(function (x) { delete S.A[x.k]; });
+    S.A[q.k] = v; S.A = L.settle(S.A); applyGuide(); S.step = st + 1; render();
+  }
+
+  // ---------- Drawing ----------
+  // The drawing at detail scale, or laid out on a 16:9 slide with the callouts at the chosen size
+  function sheetHtml() {
+    if (S.out !== "slide") return A.draw(S, true);
+    var t = A.fit(S, SLIDE.w - 2 * SLIDE.m, SLIDE.h - 2 * SLIDE.m, +S.pt || 14);
+    var svg = A.draw(Object.assign({}, S, { ks: t.ks }), true), ox = (SLIDE.w - t.w) / 2, oy = (SLIDE.h - t.h) / 2;
+    var inner = svg.replace(/^<svg /, '<svg x="' + ox.toFixed(2) + '" y="' + oy.toFixed(2) + '" ').replace(/ width="[\d.]+" height="[\d.]+"/, ' width="' + t.w.toFixed(2) + '" height="' + t.h.toFixed(2) + '"');
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + SLIDE.w + " " + SLIDE.h + '"><rect width="' + SLIDE.w + '" height="' + SLIDE.h + '" fill="#fff"/>' + inner +
+      '<rect x="' + SLIDE.m + '" y="' + SLIDE.m + '" width="' + (SLIDE.w - 2 * SLIDE.m) + '" height="' + (SLIDE.h - 2 * SLIDE.m) + '" fill="none" stroke="#C9CDD6" stroke-dasharray="4 4" stroke-width="0.6"/></svg>';
+  }
+
+  // ---------- The editor ----------
+  function markSeg(id, v) { Array.prototype.forEach.call($(id).querySelectorAll("button"), function (b) { b.classList.toggle("on", b.getAttribute("data-v") === String(v)); }); }
+  function sec(t, h) { return '<div class="as-sec">' + esc(t) + "<small>" + esc(h) + "</small></div>"; }
+  function render() {
+    markSeg("asMode", S.mode);
+    $("asGuide").hidden = S.mode !== "guide"; $("asEd").hidden = S.mode === "guide"; $("asType").hidden = S.mode === "guide";
+    if (S.mode === "guide") $("asGuide").innerHTML = guideHtml();
+    S.view = S.view || "section"; S.out = S.out || "drawing"; S.pt = S.pt || "14"; S.side = S.side || "right";
+    markSeg("asType", S.type);
+    SEGS.forEach(function (id) { markSeg(id, S[KEYS[id]]); });
+    $("asBrk").classList.toggle("on", !!S.brk);
+    $("asPt").hidden = S.out !== "slide";
+    $("asView").hidden = S.type === "roof"; $("asView").querySelector('[data-v="plan"]').textContent = S.type === "floor" ? "Across joists" : "Plan";
+    $("asSide").hidden = S.type !== "wall"; $("asSideLabel").textContent = S.interior ? "Side 1" : "Exterior";
+    $("asStarts").innerHTML = L.STARTS[S.type].map(function (s, i) { return '<button data-s="' + i + '" class="' + (i === S.start ? "on" : "") + '">' + esc(s.n) + "</button>"; }).join("");
+    // The list reads in three parts: one side back to the framing, the framed cavity, the other side
+    var cr = A.coreRange(S.layers), c0 = cr[0], c1 = cr[1], cf = cr[2];
+    var nm = S.type === "wall" ? (S.interior ? ["Side 1", "Side 2"] : ["Exterior", "Interior"]) : S.type === "floor" ? ["Top", "Bottom"] : ["Exterior", "Interior"];
+    var hint = S.type === "wall" ? (S.interior ? ["back to the studs", "from the studs into the room"] : ["everything back to the studs", "from the studs into the room"]) : S.type === "floor" ? ["down to the joists", "from the joists to the ceiling"] : ["down to the rafters", "from the rafters into the room"];
+    var cav = S.type === "wall" ? "Stud cavity" : S.type === "floor" ? "Joist cavity" : "Rafter cavity";
+    $("asEndA").hidden = $("asEndB").hidden = c0 >= 0;
+    $("asEndA").textContent = nm[0]; $("asEndB").textContent = nm[1];
+    var ae = document.activeElement, focus = ae && ae.getAttribute && ae.getAttribute("data-f") && ae.closest(".as-row") ? [ae.closest(".as-row").getAttribute("data-i"), ae.getAttribute("data-f"), ae.selectionStart] : null;
+    $("asRows").innerHTML = S.layers.map(function (l, i) {
+      var m = L.M[l.m], thin = A.soft(m.k) && m.k !== "gap";
+      var head = c0 < 0 ? "" : (i === 0 && c0 > 0 ? sec(nm[0], hint[0]) : "") + (i === c0 ? sec(cav, S.type === "wall" ? "studs, size and spacing, insulation" : "framing and insulation") : "") + (i === c1 + 1 ? sec(nm[1], hint[1]) : "");
+      var on = i === S.sel ? " on" : "";
+      var row = '<div class="as-row' + on + '" data-i="' + i + '" draggable="true"><span class="as-grip" title="Drag to reorder">⋮⋮</span>' + A.swatch(l.m) +
+        '<input data-f="text" value="' + esc(l.text) + '" placeholder="' + (i > 0 ? "Shares the callout above" : "Label") + '" aria-label="Label for layer ' + (i + 1) + '">' +
+        '<input class="as-th" data-f="t" value="' + (thin ? "" : esc(A.inch(l.t).replace('"', ""))) + '" ' + (thin ? 'disabled placeholder="line"' : "") + ' aria-label="Thickness in inches or mm">' +
+        '<button class="as-x" data-del title="Remove this layer">×</button></div>';
+      var frame = l.frame !== undefined || (i === cf && m.k !== "joist") ? '<div class="as-row as-sub' + on + '" data-i="' + i + '"><span></span><span></span><input data-f="frame" value="' + esc(l.frame || "") + '" aria-label="Framing for layer ' + (i + 1) + '" placeholder="' +
+        (S.type === "wall" ? "Studs, size and spacing, e.g. 2x6 wood studs @ 16&quot; o.c." : "Framing, e.g. 2x10 joists @ 16&quot; o.c.") + '"><span></span><span></span></div>' : "";
+      return head + row + frame;
+    }).join("") + (c0 >= 0 && c1 === S.layers.length - 1 ? sec(nm[1], hint[1]) : "");
+    if (focus && focus[0] !== null) {
+      var el = $("asRows").querySelector('.as-row[data-i="' + focus[0] + '"] [data-f="' + focus[1] + '"]');
+      if (el) { el.focus(); try { el.setSelectionRange(focus[2], focus[2]); } catch (e) { /* not a text field */ } }
+    }
+    $("asSheet").classList.toggle("full", S.out === "slide");
+    $("asSheet").innerHTML = sheetHtml();
+  }
+  function edit(fn) { save(true); fn(); S.start = -1; render(); }
+  function picked(e, attr) { var b = e.target.closest("[" + attr + "]"); return b ? b.getAttribute(attr) : null; }
+
+  function say(t) { $("asMsg").textContent = t; setTimeout(function () { if ($("asMsg").textContent === t) $("asMsg").textContent = ""; }, 3500); }
+  function placeOnSlide() {
+    var st = Object.assign({}, S, { sel: -1 });
+    if (!(window.Office && Office.context && Office.context.ui && Office.context.ui.messageParent)) { say("Open the builder from the Assembly tool in PowerPoint to place it."); return; }
+    Office.context.ui.messageParent(JSON.stringify({ type: "place", st: st, pt: S.pt }));
+  }
+
+  function wire() {
+    var groups = [];
+    L.LIB.forEach(function (m) { if (groups.indexOf(m.g) < 0) groups.push(m.g); });
+    $("asShelf").innerHTML = '<div class="as-grp"><h2>Add a layer below the selected one</h2></div>' + groups.map(function (g) {
+      return '<div class="as-grp"><h2>' + esc(g) + '</h2><div class="as-shelf">' + L.LIB.filter(function (m) { return m.g === g; }).map(function (m) {
+        return '<button class="as-mat" data-add="' + m.id + '" title="Add ' + esc(m.n) + '">' + A.swatch(m.id) + "<span>" + esc(m.n) + "</span></button>";
+      }).join("") + "</div></div>";
+    }).join("");
+    document.body.insertAdjacentHTML("afterbegin", '<svg width="0" height="0" style="position:absolute"><defs>' + A.defs(0) + "</defs></svg>");
+
+    $("asType").addEventListener("click", function (e) { var v = picked(e, "data-v"); if (!v || v === S.type) return; save(true); S = keep(fresh(v, 0)); render(); });
+    SEGS.forEach(function (id) { $(id).addEventListener("click", function (e) { var v = picked(e, "data-v"); if (!v) return; save(true); S[KEYS[id]] = v; render(); }); });
+    $("asBrk").addEventListener("click", function () { save(true); S.brk = !S.brk; render(); });
+    $("asStarts").addEventListener("click", function (e) { var i = picked(e, "data-s"); if (i === null) return; save(true); S = keep(fresh(S.type, +i)); render(); });
+    $("asShelf").addEventListener("click", function (e) { var id = picked(e, "data-add"); if (!id) return; edit(function () { var at = S.sel >= 0 ? S.sel + 1 : S.layers.length; S.layers.splice(at, 0, L.Ly(id)); S.sel = at; }); });
+    var rows = $("asRows");
+    rows.addEventListener("click", function (e) {
+      var row = e.target.closest(".as-row"); if (!row) return;
+      var i = +row.getAttribute("data-i");
+      if (e.target.closest("[data-del]")) { edit(function () { S.layers.splice(i, 1); S.sel = Math.min(S.sel, S.layers.length - 1); }); return; }
+      if (S.sel !== i) { S.sel = i; render(); }
+    });
+    rows.addEventListener("input", function (e) {
+      var row = e.target.closest(".as-row"), i = +row.getAttribute("data-i"), fld = e.target.getAttribute("data-f");
+      if (!fld) return;
+      if (fld === "t") { var v = A.parseLen(e.target.value); if (v === null || v <= 0) return; save(); S.layers[i].t = Math.min(v, 24); }
+      else if (fld === "frame") { save(); var l = S.layers[i]; l.frame = e.target.value; if (l.fx) l.fx = Object.assign({}, l.fx, A.parseFrame(l.frame) || {}); }
+      else { save(); S.layers[i].text = e.target.value; }
+      S.sel = i; S.start = -1; $("asSheet").innerHTML = sheetHtml();
+      Array.prototype.forEach.call(rows.children, function (r) { r.classList.toggle("on", +r.getAttribute("data-i") === i); });
+    });
+    rows.addEventListener("focusout", function (e) { if (e.target.getAttribute("data-f") === "t") setTimeout(function () { if (!rows.contains(document.activeElement)) render(); }, 0); });
+    var dragFrom = -1;
+    rows.addEventListener("dragstart", function (e) { var r = e.target.closest(".as-row"); if (!r) return; dragFrom = +r.getAttribute("data-i"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", "" + dragFrom); });
+    rows.addEventListener("dragover", function (e) { var r = e.target.closest(".as-row"); if (!r || dragFrom < 0) return; e.preventDefault(); Array.prototype.forEach.call(rows.children, function (x) { x.classList.toggle("drop", x === r); }); });
+    rows.addEventListener("drop", function (e) {
+      var r = e.target.closest(".as-row"); if (!r || dragFrom < 0) return;
+      e.preventDefault();
+      var to = +r.getAttribute("data-i"), from = dragFrom; dragFrom = -1;
+      if (to === from) { render(); return; }
+      edit(function () { var l = S.layers.splice(from, 1)[0]; S.layers.splice(to, 0, l); S.sel = to; });
+    });
+    rows.addEventListener("dragend", function () { dragFrom = -1; Array.prototype.forEach.call(rows.children, function (x) { x.classList.remove("drop"); }); });
+    $("asSheet").addEventListener("click", function (e) { var p = e.target.closest("[data-i]"); S.sel = p ? +p.getAttribute("data-i") : -1; render(); });
+    $("asMode").addEventListener("click", function (e) { var v = picked(e, "data-v"); if (!v || v === S.mode) return; save(true); S.mode = v; if (v === "guide") { S.A = L.settle(S.A || {}); applyGuide(); } render(); });
+    $("asGuide").addEventListener("click", function (e) {
+      var p = picked(e, "data-pick"), j = picked(e, "data-jump"), nv = picked(e, "data-nav");
+      if (p !== null) guidePick(p); else if (j !== null) { S.step = +j; render(); } else if (nv) guideGo(nv);
+    });
+    $("asPlace").addEventListener("click", placeOnSlide);
+    $("asCancel").addEventListener("click", function () { if (window.Office && Office.context && Office.context.ui && Office.context.ui.messageParent) Office.context.ui.messageParent(JSON.stringify({ type: "close" })); else window.close(); });
+    window.addEventListener("keydown", function (e) {
+      var inField = /INPUT/.test(document.activeElement.tagName), mod = e.ctrlKey || e.metaKey;
+      if (S.mode === "guide" && !inField && !mod && !e.altKey) {
+        var qs = L.active(S.A), q = qs[Math.min(S.step, qs.length)];
+        if (q && /^[1-9]$/.test(e.key)) { var o = q.o(S.A)[+e.key - 1]; if (o) { e.preventDefault(); guidePick(o.v); } return; }
+        if (e.key === "Enter" && !/BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); guideGo(q ? "next" : "edit"); return; }
+        if (e.key === "Backspace") { e.preventDefault(); guideGo("back"); return; }
+      }
+      if (mod && e.key.toLowerCase() === "z" && !inField) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
+      if (mod && e.key.toLowerCase() === "y" && !inField) { e.preventDefault(); redo(); }
+      if ((e.key === "Delete" || e.key === "Backspace") && !inField && S.sel >= 0 && S.mode !== "guide") { e.preventDefault(); edit(function () { S.layers.splice(S.sel, 1); S.sel = Math.min(S.sel, S.layers.length - 1); }); }
+    });
+  }
+
+  function start() {
+    wire();
+    if (S.mode === "guide" && S.step === 0) { S.A = L.settle(S.A || {}); applyGuide(); }
+    render();
+  }
+  if (window.Office && Office.onReady) Office.onReady(function () { start(); });
+  else start();
+
+  // Exposed for testing only
+  ST._assemblyDialog = { state: function () { return S; }, load: function (a) { save(true); S.A = L.settle(a); applyGuide(); S.mode = "edit"; render(); }, render: render };
+})();

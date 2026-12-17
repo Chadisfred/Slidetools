@@ -2,6 +2,13 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.18.0] 2026-12-17
+
+### Added
+
+1. Assembly, a new tool under Content. Open builder shows the wall, floor and roof assembly builder in its own window: a guided mode that asks for the assembly type, framing, cavity insulation and layers in order, and an editor with Exterior, Stud cavity and Interior rows that can be dragged, renamed and resized. Drawings follow the ROCKWOOL detail style, in Section and Plan (Across joists for floors), with the exterior on either side and optional break lines.
+2. Assembly: Place on slide puts the drawing on the current slide as one picture, with its labels, leaders, numbered circles and key as native PowerPoint shapes grouped apart from it. Callout text is set at 12, 14 or 18 pt on the slide and the drawing is scaled to fit the grid area or a selected shape, which it replaces. Place last assembly places the last one again.
+
 ## [4.17.0] 2026-12-15
 
 ### Added
