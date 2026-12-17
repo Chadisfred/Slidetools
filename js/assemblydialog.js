@@ -8,16 +8,21 @@
   var ST = window.ST, A = ST.assembly, L = ST.assemblyLib, $ = ST.$, esc = ST.esc;
   var STORE = "slideToolsAssembly";
   var SLIDE = { w: 960, h: 540, m: 36 };
-  var SEGS = ["asLabels", "asUnits", "asView", "asSide", "asOut", "asPt"];
-  var KEYS = { asLabels: "labels", asUnits: "units", asView: "view", asSide: "side", asOut: "out", asPt: "pt" };
+  var SEGS = ["asLabels", "asUnits", "asView", "asSide", "asOut", "asPt", "asStuds"];
+  var KEYS = { asLabels: "labels", asUnits: "units", asView: "view", asSide: "side", asOut: "out", asPt: "pt", asStuds: "studs" };
 
-  function fresh(type, i) { return { type: type, start: i, layers: L.STARTS[type][i].L(), labels: "text", units: "both", sel: -1 }; }
+  // A starter by its index, or -1 for New: the framing alone, ready for layers from the shelf
+  function fresh(type, i) {
+    var s = L.STARTS[type][i];
+    return { type: type, start: i, layers: s ? s.L() : L.blank(type, false), interior: !!(s && s.int), labels: "text", units: "both", sel: -1 };
+  }
   // Settings that stay when the type or the starter changes
-  function keep(o) { return Object.assign(o, { labels: S.labels, units: S.units, view: S.view, side: S.side, out: S.out, pt: S.pt, brk: S.brk, mode: "edit", A: S.A, step: S.step }); }
+  function keep(o) { return Object.assign(o, { labels: S.labels, units: S.units, view: S.view, side: S.side, out: S.out, pt: S.pt, brk: S.brk, font: S.font, studs: S.studs, mode: "edit", A: S.A, step: S.step }); }
 
   var opened = ST.readJson(localStorage.getItem(STORE), {});
   var S = opened.st && opened.st.layers ? Object.assign({ mode: "edit", A: {}, step: 0 }, opened.st) : Object.assign(fresh("wall", 0), { mode: "guide", A: {}, step: 0 });
   if (opened.pt) S.pt = String(opened.pt);
+  S.font = opened.font || ""; // the deck's body font, for text in the preview
 
   // ---------- Undo ----------
   var past = [], future = [], lastPush = 0;
@@ -83,12 +88,14 @@
     if (S.mode === "guide") $("asGuide").innerHTML = guideHtml();
     S.view = S.view || "section"; S.out = S.out || "drawing"; S.pt = S.pt || "14"; S.side = S.side || "right";
     markSeg("asType", S.type);
-    SEGS.forEach(function (id) { markSeg(id, S[KEYS[id]]); });
+    SEGS.forEach(function (id) { markSeg(id, S[KEYS[id]] || (id === "asStuds" ? "4" : "")); });
+    $("asStuds").hidden = S.view !== "plan" || S.type === "roof";
     $("asBrk").classList.toggle("on", !!S.brk);
     $("asPt").hidden = S.out !== "slide";
     $("asView").hidden = S.type === "roof"; $("asView").querySelector('[data-v="plan"]').textContent = S.type === "floor" ? "Across joists" : "Plan";
     $("asSide").hidden = S.type !== "wall"; $("asSideLabel").textContent = S.interior ? "Side 1" : "Exterior";
-    $("asStarts").innerHTML = L.STARTS[S.type].map(function (s, i) { return '<button data-s="' + i + '" class="' + (i === S.start ? "on" : "") + '">' + esc(s.n) + "</button>"; }).join("");
+    $("asStarts").innerHTML = '<button data-s="-1" class="as-new' + (S.start === -1 && !S.layers.some(function (l) { return l.m !== "gap"; }) ? " on" : "") + '" title="Start a new assembly from the framing alone">New</button>' +
+      L.STARTS[S.type].map(function (s, i) { return '<button data-s="' + i + '" class="' + (i === S.start ? "on" : "") + '">' + esc(s.n) + "</button>"; }).join("");
     // The list reads in three parts: one side back to the framing, the framed cavity, the other side
     var cr = A.coreRange(S.layers), c0 = cr[0], c1 = cr[1], cf = cr[2];
     var nm = S.type === "wall" ? (S.interior ? ["Side 1", "Side 2"] : ["Exterior", "Interior"]) : S.type === "floor" ? ["Top", "Bottom"] : ["Exterior", "Interior"];
@@ -106,7 +113,7 @@
         '<input class="as-th" data-f="t" value="' + (thin ? "" : esc(A.inch(l.t).replace('"', ""))) + '" ' + (thin ? 'disabled placeholder="line"' : "") + ' aria-label="Thickness in inches or mm">' +
         '<button class="as-x" data-del title="Remove this layer">×</button></div>';
       var frame = l.frame !== undefined || (i === cf && m.k !== "joist") ? '<div class="as-row as-sub' + on + '" data-i="' + i + '"><span></span><span></span><input data-f="frame" value="' + esc(l.frame || "") + '" aria-label="Framing for layer ' + (i + 1) + '" placeholder="' +
-        (S.type === "wall" ? "Studs, size and spacing, e.g. 2x6 wood studs @ 16&quot; o.c." : "Framing, e.g. 2x10 joists @ 16&quot; o.c.") + '"><span></span><span></span></div>' : "";
+        (S.type === "wall" ? "Studs, size and spacing, e.g. 2x6 wood studs @ 16&quot; o.c." : "Framing, e.g. 2x10 joists @ 16&quot; o.c.") + '"><span></span><span></span></div>' + picksHtml(l, i) : "";
       return head + row + frame;
     }).join("") + (c0 >= 0 && c1 === S.layers.length - 1 ? sec(nm[1], hint[1]) : "");
     if (focus && focus[0] !== null) {
@@ -115,6 +122,15 @@
     }
     $("asSheet").classList.toggle("full", S.out === "slide");
     $("asSheet").innerHTML = sheetHtml();
+  }
+  // Framing picks under the cavity row: material, type, size and spacing, as the guided questions ask them
+  function picksHtml(l, i) {
+    var A = L.frameAnswers(l, S.type, S.interior);
+    return '<div class="as-picks" data-i="' + i + '">' + L.framePicks(A).map(function (p) {
+      return '<label><span>' + esc(p.q.replace(/\?$/, "")) + '</span><select data-pick="' + p.k + '" aria-label="' + esc(p.q) + '">' + p.o.map(function (o) {
+        return '<option value="' + esc(o.v) + '"' + (o.v === p.v ? " selected" : "") + ">" + esc(o.n) + "</option>";
+      }).join("") + "</select></label>";
+    }).join("") + "</div>";
   }
   function edit(fn) { save(true); fn(); S.start = -1; render(); }
   function picked(e, attr) { var b = e.target.closest("[" + attr + "]"); return b ? b.getAttribute(attr) : null; }
@@ -148,11 +164,18 @@
       if (e.target.closest("[data-del]")) { edit(function () { S.layers.splice(i, 1); S.sel = Math.min(S.sel, S.layers.length - 1); }); return; }
       if (S.sel !== i) { S.sel = i; render(); }
     });
+    rows.addEventListener("change", function (e) {
+      var k = e.target.getAttribute("data-pick");
+      if (!k) return;
+      var i = +e.target.closest("[data-i]").getAttribute("data-i");
+      edit(function () { L.setFrame(S.layers, i, S.type, S.interior, k, e.target.value); S.sel = i; });
+    });
     rows.addEventListener("input", function (e) {
-      var row = e.target.closest(".as-row"), i = +row.getAttribute("data-i"), fld = e.target.getAttribute("data-f");
-      if (!fld) return;
+      var row = e.target.closest(".as-row"), fld = e.target.getAttribute("data-f");
+      if (!row || !fld) return;
+      var i = +row.getAttribute("data-i");
       if (fld === "t") { var v = A.parseLen(e.target.value); if (v === null || v <= 0) return; save(); S.layers[i].t = Math.min(v, 24); }
-      else if (fld === "frame") { save(); var l = S.layers[i]; l.frame = e.target.value; if (l.fx) l.fx = Object.assign({}, l.fx, A.parseFrame(l.frame) || {}); }
+      else if (fld === "frame") { save(); var l = S.layers[i]; l.frame = e.target.value; if (l.fx) l.fx = Object.assign({}, l.fx, A.parseFrame(l.frame) || {}); delete l.fa; }
       else { save(); S.layers[i].text = e.target.value; }
       S.sel = i; S.start = -1; $("asSheet").innerHTML = sheetHtml();
       Array.prototype.forEach.call(rows.children, function (r) { r.classList.toggle("on", +r.getAttribute("data-i") === i); });

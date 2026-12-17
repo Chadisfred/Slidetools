@@ -38,7 +38,7 @@
     var fs = ST.assembly.FS * t.ks * k, lead = ST.assembly.LEAD * t.ks * k;
     var bb = [Infinity, Infinity, -Infinity, -Infinity];
     var grow = function (x, y, w, h) { bb[0] = Math.min(bb[0], x); bb[1] = Math.min(bb[1], y); bb[2] = Math.max(bb[2], x + w); bb[3] = Math.max(bb[3], y + h); };
-    var runs = function (lines, sz) { return lines.map(function (l, i) { return { t: l, sz: sz, c: black, font: "Arial", br: i > 0 }; }); };
+    var runs = function (lines, sz) { return lines.map(function (l, i) { return { t: l, sz: sz, c: black, br: i > 0 }; }); };
     var noInset = { l: 0, t: 0, r: 0, b: 0 };
     P2.labels.forEach(function (L, i) {
       var p = map(L.x, L.y), w = L.w * k * 1.08 + 2, h = L.h * k, x = L.right ? p[0] + L.w * k - w : p[0];
@@ -90,6 +90,11 @@
   }
 
   // ---------- Placing ----------
+  // The template's body font, so the callouts match the deck's text ("" when the theme can't be read)
+  function bodyFont(context) {
+    return ST.theme.get(context).then(function (parts) { return ST.theme.fontsOf(parts).body || ""; }).catch(function () { return ""; });
+  }
+
   function place(st) {
     if (!ST.needOffice() || !ST.require(R.supported(), "place an assembly", "1.8")) return;
     if (!st || !st.layers || !st.layers.length) { ST.toast("Build an assembly first: click Open builder.", true); return; }
@@ -101,12 +106,17 @@
         if (fromSel && sel.items.length !== 1) { ST.toast("Select one shape to place the assembly in, or choose Grid area.", true); return null; }
         return ST.confirmSwap("place an assembly with native callouts").then(function (ok) {
           if (!ok) return null;
-          var s = sel.items[0], st2 = Object.assign({}, st, { sel: -1 });
+          return bodyFont(context);
+        }).then(function (font) {
+          if (font === null || font === undefined) return null;
+          var s = sel.items[0], st2 = Object.assign({}, st, { sel: -1, font: font || "" });
           // The fit is worked out before the slide is read, so the picture can be made first
           var pre = fromSel ? { x: s.left, y: s.top, w: s.width, h: s.height } : null;
           var box0 = pre || gridBox({ w: 960, h: 540 }), fit = ST.assembly.fit(st2, box0.w, box0.h, pt);
           var bw = (fit.parts.body[2] - fit.parts.body[0]) * fit.k, bh = (fit.parts.body[3] - fit.parts.body[1]) * fit.k;
-          return png(fit.parts.svg, bw, bh).then(function (bytes) {
+          // Plain paths cut to their layers, so Convert to Shape in PowerPoint keeps every line inside its layer
+          var flat = ST.assembly.flatten(fit.parts.svg);
+          return png(flat, bw, bh).then(function (bytes) {
             return R.edit(context, function (doc, extra) {
               var tree = doc.getElementsByTagNameNS(R.NS_P, "spTree")[0], old = null, box = box0;
               if (fromSel) {
@@ -120,7 +130,7 @@
               var b0 = fit.map(fit.parts.body[0], fit.parts.body[1]);
               var pb = { x: at.x + b0[0], y: at.y + b0[1], w: (fit.parts.body[2] - fit.parts.body[0]) * fit.k, h: (fit.parts.body[3] - fit.parts.body[1]) * fit.k };
               var first = Math.max(1, R.maxId(doc)) + 1;
-              var pic = R.shapes.picture(first, PICTURE, pb, extra.addImage(bytes, "png"), extra.addImage(new TextEncoder().encode(fit.parts.svg), "svg"));
+              var pic = R.shapes.picture(first, PICTURE, pb, extra.addImage(bytes, "png"), extra.addImage(new TextEncoder().encode(flat), "svg"));
               var call = calloutsXml(fit, at, first);
               var add = function (xml) { if (!xml) return; var node = doc.importNode(new DOMParser().parseFromString(xml, "application/xml").documentElement, true); if (old) old.parentNode.insertBefore(node, old); else tree.appendChild(node); };
               add(pic); add(call.xml);
@@ -150,7 +160,7 @@
   function open() {
     if (!ST.needOffice()) return;
     if (!ST.require(Office.context.requirements.isSetSupported("DialogApi", "1.1"), "open the assembly builder", "DialogApi 1.1")) return;
-    try { localStorage.setItem(STORE, JSON.stringify({ st: last(), pt: ST.state.asPt })); } catch (e) { /* the dialog starts fresh */ }
+    try { localStorage.setItem(STORE, JSON.stringify({ st: last(), pt: ST.state.asPt, font: ST.theme.fontsOf(ST.theme.cached()).body || "" })); } catch (e) { /* the dialog starts fresh */ }
     var url = location.href.replace(/[^/]*([?#].*)?$/, "") + "assembly.html?v=" + encodeURIComponent(ST.version || "");
     Office.context.ui.displayDialogAsync(url, { height: 88, width: 86, displayInIframe: false }, function (r) {
       if (r.status !== Office.AsyncResultStatus.Succeeded) { ST.toast("The builder couldn't open: " + ST.reason(r.error), true); return; }

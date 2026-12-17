@@ -6,7 +6,7 @@
 <meta http-equiv="X-UA-Compatible" content="IE=Edge">
 <title>Assembly builder</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-<link rel="stylesheet" href="css/panel.css?v=4.18.0">
+<link rel="stylesheet" href="css/panel.css?v=4.19.0">
 </head>
 <body class="as-page">
 <header class="as-head">
@@ -15,6 +15,7 @@
   <div class="as-seg" id="asType"><button data-v="wall">Wall</button><button data-v="floor">Floor</button><button data-v="roof">Roof</button></div>
   <div class="as-seg" id="asSide" title="Which side of the drawing the exterior is on"><span class="as-sl" id="asSideLabel">Exterior</span><button data-v="left">Left</button><button data-v="right">Right</button></div>
   <div class="as-seg" id="asView" title="Cut between the framing, or through it"><button data-v="section">Section</button><button data-v="plan">Plan</button></div>
+  <div class="as-seg" id="asStuds" title="How many studs or joists the plan shows: fewer draw larger"><span class="as-sl">Studs</span><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button></div>
   <div class="as-seg"><button id="asBrk" title="Break lines at both cut ends">Break lines</button></div>
   <span class="as-fill"></span>
   <div class="as-seg" id="asOut" title="Draw at detail scale, or preview on a 16:9 slide"><button data-v="drawing">Drawing</button><button data-v="slide">On slide</button></div>
@@ -43,9 +44,9 @@
   <div class="as-hint">Click a layer in the drawing or the list to select it. Drag rows to reorder. Ctrl+Z undoes. Starter assemblies follow the ROCKWOOL detail drawings and must be checked for each project.</div>
 </div>
 </main>
-<script src="js/core.js?v=4.18.0" defer></script>
-<script src="js/assemblylib.js?v=4.18.0" defer></script>
-<script src="js/assembly.js?v=4.18.0" defer></script>
-<script src="js/assemblydialog.js?v=4.18.0" defer></script>
+<script src="js/core.js?v=4.19.0" defer></script>
+<script src="js/assemblylib.js?v=4.19.0" defer></script>
+<script src="js/assembly.js?v=4.19.0" defer></script>
+<script src="js/assemblydialog.js?v=4.19.0" defer></script>
 </body>
 </html>

@@ -8,7 +8,8 @@ const STATE = (p, A, o) => p.evaluate(([A, o]) => {
 const slideXml = p => p.evaluate(async () => {
   var f = await ST.zip.readZip(ST.zip.b64ToBytes(__m.inserted[__m.inserted.length - 1].b64), n => /slides\/(_rels\/)?slide\d+\.xml(\.rels)?$|media\//.test(n));
   var x = f.filter(e => /slides\/slide\d+\.xml$/.test(e.name))[0].text, rels = f.filter(e => /\.rels$/.test(e.name))[0].text;
-  return { x: x, rels: rels, media: f.filter(e => /media\/slidetools/.test(e.name)).map(e => e.name.split('.').pop()).sort() };
+  var svg = f.filter(e => /media\/slidetools[^/]*\.svg$/.test(e.name))[0];
+  return { x: x, rels: rels, svg: svg ? new TextDecoder().decode(svg.bytes || new Uint8Array()) || svg.text || '' : '', media: f.filter(e => /media\/slidetools/.test(e.name)).map(e => e.name.split('.').pop()).sort() };
 });
 
 module.exports = [
@@ -28,10 +29,11 @@ module.exports = [
           numbers: parts({ labels: 'numbers' }).circles.length,
           key: !!parts({ labels: 'numbers' }).legend,
           breaks: d({ brk: true }).length > d({}).length,
+          studs3: (d({ view: 'plan', studs: 2 }).match(/<path d="M[^"]*"[^>]*stroke-width="0.3"/g) || []).length < (plan.match(/<path d="M[^"]*"[^>]*stroke-width="0.3"/g) || []).length,
           mm: /\(\d+mm\)/.test(d({ units: 'both' })) && !/\(\d+mm\)/.test(d({ units: 'in' }))
         };
       }, wall);
-      t.eq(r, { svg: true, labels: 9, leaders: 9, studs: true, mirrored: true, numbers: 9, key: true, breaks: true, mm: true }, 'an exterior wall in each mode');
+      t.eq(r, { svg: true, labels: 9, leaders: 9, studs: true, mirrored: true, numbers: 9, key: true, breaks: true, studs3: true, mm: true }, 'an exterior wall in each mode');
       const kinds = await p.evaluate(() => {
         var L = ST.assemblyLib, out = {};
         [['int', { kind: 'int' }], ['floor', { kind: 'floor', floor: 'units' }], ['slab', { kind: 'floor', floor: 'slab' }], ['roof', { kind: 'roof' }]].forEach(function (k) {
@@ -68,10 +70,12 @@ module.exports = [
         labels: (r.x.match(/name="Label \d+"/g) || []).length,
         leaders: (r.x.match(/name="Leader \d+"/g) || []).length,
         arrows: (r.x.match(/<a:tailEnd type="triangle"/g) || []).length,
-        arial: /<a:latin typeface="Arial"\/>/.test(r.x),
+        themeFont: /<a:latin typeface="\+mn-lt"\/>/.test(r.x) && !/typeface="Arial"/.test(r.x),
+        plain: r.svg.length > 1000 && !/clip-path|clipPath|<pattern|url\(#/.test(r.svg),
         media: r.media
-      }, { picture: true, group: 1, labels: 9, leaders: 9, arrows: 9, arial: true, media: ['png', 'svg'] }, 'one picture, one callout group');
-      t.budget('place an assembly: slide exports', c.exports, 1);
+      }, { picture: true, group: 1, labels: 9, leaders: 9, arrows: 9, themeFont: true, plain: true, media: ['png', 'svg'] }, 'one picture, one callout group');
+      // One export reads the theme's body font (kept for later placements with the same master), one edits the slide
+      t.budget('place an assembly: slide exports', c.exports, 2);
       t.budget('place an assembly: inserts', c.inserts, 1);
 
       const num = await STATE(p, { kind: 'floor', floor: 'exposed' }, { labels: 'numbers' });
@@ -80,6 +84,39 @@ module.exports = [
       t.eq({ circles: (n.x.match(/name="Callout \d+"[^]*?prst="ellipse"/g) || []).length > 0, key: /name="Key"/.test(n.x), open: /<a:tailEnd type="arrow"/.test(n.x) },
         { circles: true, key: true, open: true }, 'numbered callouts: circles, open arrows and a key');
       t.eq(await p.evaluate(() => document.getElementById('asStatus').textContent.length > 0), true, 'status line');
+    }
+  },
+  {
+    name: 'Assembly drawing on a slide has no clipping paths or patterns, and looks the same',
+    async run(t) {
+      const p = await t.open();
+      const st = await STATE(p, { kind: 'ext', clad: 'brick' }, { brk: true });
+      const r = await p.evaluate(async st => {
+        var a = ST.assembly.fit(st, 888, 468, 14).parts.svg, b = ST.assembly.flatten(a);
+        var img = s => new Promise(r => { var i = new Image(); i.onload = () => r(i); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s); });
+        var px = async s => { var c = document.createElement('canvas'); c.width = 300; c.height = 300; var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 300, 300); g.drawImage(await img(s.replace(/width="[^"]*" height="[^"]*"/, 'width="300" height="300" preserveAspectRatio="none"')), 0, 0, 300, 300); return g.getImageData(0, 0, 300, 300).data; };
+        var x = await px(a), y = await px(b), d = 0;
+        for (var i = 0; i < x.length; i += 4) if (Math.abs(x[i] - y[i]) + Math.abs(x[i + 1] - y[i + 1]) + Math.abs(x[i + 2] - y[i + 2]) > 90) d++;
+        return { before: /clipPath/.test(a) && /<pattern/.test(a), after: /clip-path|clipPath|<pattern|url\(#/.test(b), same: d / 90000 < 0.03 };
+      }, st);
+      t.eq(r, { before: true, after: false, same: true }, 'clipped and patterned layers become plain cut paths');
+    }
+  },
+  {
+    name: 'Assembly editor: New, interior starters and framing picks',
+    async run(t) {
+      const p = await t.open();
+      const r = await p.evaluate(() => {
+        var L = ST.assemblyLib, blank = L.blank('wall', false);
+        var int = L.STARTS.wall.filter(s => s.int).map(s => s.n);
+        var ls = L.STARTS.wall.filter(s => s.int)[0].L(), i = ls.findIndex(l => l.fx);
+        var picks = L.framePicks(L.frameAnswers(ls[i], 'wall', true)).map(q => q.k);
+        L.setFrame(ls, i, 'wall', true, 'size', '2x6');
+        var air = ls[i + 1].t;
+        L.setFrame(ls, i, 'wall', true, 'mat', 'steel');
+        return { blank: blank.length === 1 && !!blank[0].fx, int: int.length, picks: picks.join(','), wood: air, steel: /^3⅝" steel stud framed wall\s@\s16"\so\.c\.$/.test(ls[i].frame), sp: ls[i].fx.sp };
+      });
+      t.eq(r, { blank: true, int: 2, picks: 'mat,ftype,size,oc', wood: 2.5, steel: true, sp: 16 }, 'framing picked by material, size and spacing');
     }
   }
 ];

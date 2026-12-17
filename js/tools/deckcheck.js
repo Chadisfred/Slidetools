@@ -63,10 +63,7 @@
   }
   function themeFonts(context, want) {
     if (!want) return Promise.resolve({});
-    return ST.theme.get(context).then(function (parts) {
-      var t = parts.filter(function (p) { return /theme\d+\.xml$/.test(p.name); })[0] || parts[0];
-      return t ? ST.theme.fonts(t.text) : {};
-    }).catch(function () { return {}; });
+    return ST.theme.get(context).then(ST.theme.fontsOf).catch(function () { return {}; });
   }
   function scan(context) {
     var checks = {}, sel = context.presentation.getSelectedSlides();

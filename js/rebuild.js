@@ -395,6 +395,11 @@
       });
       return out;
     },
+    // The fonts of the theme among parts as ST.theme.get gives them: { heading, body }, empty when there is none
+    fontsOf: function (parts) {
+      var t = (parts || []).filter(function (p) { return /theme\d+\.xml$/.test(p.name); })[0] || (parts || [])[0];
+      return t ? ST.theme.fonts(t.text) : {};
+    },
     // The theme parts read most recently, without asking PowerPoint (null before any read)
     cached: function () { return lastTheme; },
     // A theme part's colour scheme: { dk1, lt1, dk2, lt2, accent1..6, hlink, folHlink } as
