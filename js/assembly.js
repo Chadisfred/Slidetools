@@ -172,6 +172,7 @@
     };
     // A screw from its head (h) to its tip (t), both [u, v]: the shank with a short head across it
     var screw = function (h, t) {
+      if (!ctx.fast) return "";
       var a = P(h[0], h[1]), b = P(t[0], t[1]), dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, hw = 0.2 * S18;
       var nx = -dy / L * hw, ny = dx / L * hw;
       return '<path d="M' + f(a[0]) + "," + f(a[1]) + "L" + f(b[0]) + "," + f(b[1]) + "M" + f(a[0] + nx) + "," + f(a[1] + ny) + "L" + f(a[0] - nx) + "," + f(a[1] - ny) + '" fill="none" stroke="#000" stroke-width="' + W.heavy + '"/>';
@@ -635,6 +636,8 @@
       vertical: geo === "wall",
       roof: type === "roof",
       plan: plan,
+      // Fasteners (screws) draw unless st.fast is false
+      fast: st.fast !== false,
       over: []
     };
     var body = [],

@@ -150,10 +150,11 @@ module.exports = [
         var noRc = ls.filter(l => l.m !== 'rc');
         return {
           sectionScrew: shanks(ST.assembly.draw(Object.assign({}, st, { view: 'section' }), false)) - shanks(ST.assembly.draw(Object.assign({}, st, { view: 'section', layers: noRc }), false)),
-          planScrews: shanks(ST.assembly.draw(Object.assign({}, st, { view: 'plan' }), false)) - shanks(ST.assembly.draw(Object.assign({}, st, { view: 'plan', layers: noRc }), false))
+          planScrews: shanks(ST.assembly.draw(Object.assign({}, st, { view: 'plan' }), false)) - shanks(ST.assembly.draw(Object.assign({}, st, { view: 'plan', layers: noRc }), false)),
+          off: shanks(ST.assembly.draw(Object.assign({}, st, { view: 'plan', fast: false }), false)) - shanks(ST.assembly.draw(Object.assign({}, st, { view: 'plan', layers: noRc }), false))
         };
       });
-      t.eq(b, { sectionScrew: 1, planScrews: 5 }, 'the board is screwed to the channel: one screw in section, between the studs in plan (3 studs, 2 bays)');
+      t.eq(b, { sectionScrew: 1, planScrews: 5, off: 0 }, 'the board is screwed to the channel: one screw in section, between the studs in plan (3 studs, 2 bays)');
     }
   },
   {
@@ -166,6 +167,9 @@ module.exports = [
       await p.click('#asStarts [data-s="-1"]');
       const heads = await p.evaluate(() => Array.prototype.map.call(document.querySelectorAll('#asRows .as-sec'), h => h.firstChild.textContent));
       t.eq(heads, ['Exterior', 'Stud cavity', 'Interior'], 'a new wall shows both sides and the cavity');
+      await p.click('#asFast');
+      t.eq(await p.evaluate(() => [ST._assemblyDialog.state().fast, document.getElementById('asFast').getAttribute('aria-pressed')]), [false, 'false'], 'Fasteners turns screws off');
+      await p.click('#asFast');
       await p.click('#asWall [data-v="int"]');
       await p.click('#asShelf [data-add="sns"]');
       await p.click('#asRows [data-ins="0"]');

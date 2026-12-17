@@ -13,6 +13,7 @@ All notable changes to Slide Tools are listed here, newest first. Version number
 
 1. Assembly builder: with the stud or joist cavity selected, insulation picked from the shelf goes between the framing, at the largest size that fits, with an air space for the rest.
 2. Assembly builder: clicking a side heading marks where the next layer from the shelf goes, so layers can be added on either side of the framing in a new assembly. Empty sides say so.
+3. Assembly builder: a Fasteners button in the Drawing settings shows or hides screws. It is on by default.
 
 ## [4.22.0] 2026-12-17
 

@@ -18,7 +18,7 @@
     return { type: type, start: i, layers: s ? s.L() : L.blank(type, int), interior: int, labels: "text", units: "both", sel: s ? -1 : 0 };
   }
   // Settings that stay when the type or the starter changes
-  function keep(o) { return Object.assign(o, { labels: S.labels, units: S.units, view: S.view, side: S.side, out: S.out, pt: S.pt, brk: S.brk, font: S.font, studs: S.studs, mode: "edit", A: S.A, step: S.step }); }
+  function keep(o) { return Object.assign(o, { labels: S.labels, units: S.units, view: S.view, side: S.side, out: S.out, pt: S.pt, brk: S.brk, fast: S.fast, font: S.font, studs: S.studs, mode: "edit", A: S.A, step: S.step }); }
 
   var opened = ST.readJson(localStorage.getItem(STORE), {});
   var S = opened.st && opened.st.layers ? Object.assign({ mode: "edit", A: {}, step: 0 }, opened.st) : Object.assign(fresh("wall", 0), { mode: "guide", A: {}, step: 0 });
@@ -99,6 +99,7 @@
     SEGS.forEach(function (id) { markSeg(id, S[KEYS[id]] || (id === "asStuds" ? "4" : "")); });
     $("asStuds").hidden = S.view !== "plan" || S.type === "roof";
     $("asBrk").classList.toggle("on", !!S.brk); $("asBrk").setAttribute("aria-pressed", S.brk ? "true" : "false");
+    $("asFast").classList.toggle("on", S.fast !== false); $("asFast").setAttribute("aria-pressed", S.fast !== false ? "true" : "false");
     $("asPt").hidden = S.out !== "slide";
     $("asView").hidden = S.type === "roof"; $("asView").querySelector('[data-v="plan"]').textContent = S.type === "floor" ? "Across joists" : "Plan";
     $("asWall").hidden = S.type !== "wall"; markSeg("asWall", S.interior ? "int" : "ext");
@@ -188,6 +189,7 @@
     $("asType").addEventListener("click", function (e) { var v = picked(e, "data-v"); if (!v || v === S.type) return; save(true); S = keep(fresh(v, 0)); render(); });
     SEGS.forEach(function (id) { $(id).addEventListener("click", function (e) { var v = picked(e, "data-v"); if (!v) return; save(true); S[KEYS[id]] = v; render(); }); });
     $("asBrk").addEventListener("click", function () { save(true); S.brk = !S.brk; render(); });
+    $("asFast").addEventListener("click", function () { save(true); S.fast = S.fast === false; render(); });
     $("asStarts").addEventListener("click", function (e) { var i = picked(e, "data-s"); if (i === null) return; save(true); S = keep(fresh(S.type, +i)); render(); });
     // A layer goes below the selected one, or where a heading was clicked. Insulation picked with the framed cavity
     // selected goes between the studs or joists instead
