@@ -983,6 +983,28 @@
     } else l.t = D;
     return layers;
   }
+  // Insulation id put between the studs or joists of the framed layer at i. It keeps the framing, takes the largest
+  // product size that fits the cavity (Comfortbatt fills it), and leaves the rest as an air space: above the batt in a
+  // floor, after it in a wall or roof. Returns the index of the insulation.
+  function fillCavity(layers, i, id, type) {
+    var l = layers[i], fx = l.fx || {}, D = fx.d || l.t, sz = (SIZES[id] || {})[fx.mat === "steel" ? "steel" : fx.mat === "ijoist" ? "ijoist" : "wood"] || [];
+    var fit = sz.filter(function (x) { return x <= D + 0.01; }), t = id === "batt" ? D : fit.length ? fit[fit.length - 1] : Math.min(M[id].t, D);
+    var o = { t: t, frame: l.frame, fx: l.fx };
+    if (l.fa) o.fa = l.fa;
+    if (D - t > 0.4) o.pre = "";
+    var n = Ly(id, o);
+    layers[i] = n;
+    var air = [layers[i + 1], layers[i - 1]].filter(function (x) {
+      return x && x.m === "gap" && !x.fx && x.frame === undefined && !String(x.text || "").trim();
+    })[0];
+    if (air) layers.splice(layers.indexOf(air), 1);
+    i = layers.indexOf(n);
+    if (D - t > 0.4) {
+      var g = Ly("gap", { t: D - t, text: "" });
+      if (type === "floor") { layers.splice(i, 0, g); i++; } else layers.splice(i + 1, 0, g);
+    }
+    return i;
+  }
   // A new assembly: the framing alone, empty, ready for layers from the shelf
   function blank(type, interior) {
     return cavity(settle({ kind: kindOf(type, interior), floor: "units", cav: "none" }));
@@ -1004,6 +1026,7 @@
     framePicks: framePicks,
     setFrame: setFrame,
     blank: blank,
+    fillCavity: fillCavity,
     SIZES: SIZES
   };
 })();

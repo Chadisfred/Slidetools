@@ -799,6 +799,11 @@ body.as-page { height: 100vh; padding: 0; display: flex; flex-direction: column;
 .as-starts button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .as-end { font-size: 12px; color: var(--muted); padding: 2px 4px; }
 .as-sec { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; padding: 10px 4px 3px; border-bottom: 1px solid var(--line); margin-bottom: 3px; }
+.as-sec { cursor: pointer; border-radius: 4px 4px 0 0; }
+.as-sec:hover { color: var(--text); }
+.as-sec.on { color: var(--accent); border-bottom: 2px solid var(--accent); }
+.as-empty { font-size: 12px; color: var(--muted); padding: 6px 4px 8px; }
+.as-wall { margin: 0 0 6px; }
 .as-sec small { font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: 0; margin-left: 6px; }
 .as-rows { display: grid; gap: 3px; }
 .as-row { display: grid; grid-template-columns: 14px 40px minmax(0, 1fr) 60px 24px 26px; align-items: center; gap: 6px; padding: 4px; border-radius: 8px; border: 1px solid transparent; }
