@@ -1043,20 +1043,25 @@
           return b.fr;
         }),
         nm = fr ? members(fr) : null;
+      // Only a slide that keeps the whole row on the wall is taken, so no arrow points past a cut end
+      var lo = Lv * 0.04,
+        hi = Lv * 0.96;
       if (nm && fi >= 0) {
-        var ts = nm.c.map(nm.tip),
-          t = ts.reduce(function (a, x) {
-            return Math.abs(x[1] - vs[fi]) < Math.abs(a[1] - vs[fi]) ? x : a;
-          }, ts[1]),
-          d = t[1] - vs[fi];
-        for (var _j2 = 0; _j2 < vs.length; _j2++) vs[_j2] += d;
+        var d = null;
+        nm.c.map(nm.tip).forEach(function (x) {
+          var dd = x[1] - vs[fi];
+          if (vs[0] + dd >= lo && vs[vs.length - 1] + dd <= hi && (d === null || Math.abs(dd) < Math.abs(d))) d = dd;
+        });
+        for (var _j2 = 0; _j2 < vs.length; _j2++) vs[_j2] += d || 0;
       }
       // When the row is longer than the wall, as on a narrow slide, the arrows fan out to land on the wall
       var span = geo === "wall" ? Lv * 0.84 : 0,
         tv = span && order.length > 1 && step * (order.length - 1) > span ? order.map(function (b, i) {
           return Lv * 0.08 + span * i / (order.length - 1);
         }) : vs;
-      if (tv !== vs && nm && fi >= 0) {
+      // Each arrow lands on the wall, and the framing arrow on a stud
+      tv = tv.map(function (v) { return geo === "wall" ? Math.max(lo, Math.min(hi, v)) : v; });
+      if (nm && fi >= 0) {
         var tf = nm.c.map(nm.tip).reduce(function (a, x) {
           return Math.abs(x[1] - tv[fi]) < Math.abs(a[1] - tv[fi]) ? x : a;
         }, nm.tip(nm.c[1]));

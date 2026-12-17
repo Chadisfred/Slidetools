@@ -2,6 +2,12 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.24.2] 2026-12-17
+
+### Fixed
+
+1. Assembly builder: in Plan with numbered callouts, the arrows no longer point past the cut ends when the wall shows few studs. The row of numbers only slides to put the framing arrow on a stud when every arrow still lands on the wall.
+
 ## [4.24.1] 2026-12-17
 
 ### Fixed
