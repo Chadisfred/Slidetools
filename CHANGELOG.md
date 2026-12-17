@@ -2,6 +2,14 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.24.1] 2026-12-17
+
+### Fixed
+
+1. Assembly builder: switching to Plan or Across joists no longer pushes the toolbar onto a third row. Studs is now a short list that keeps its place, and the toolbar is a little tighter.
+2. Assembly builder: Across joists on a floor whose joists are drawn in their own layer now shows the chosen number of joists.
+3. Assembly builder: thicknesses are typed, with no list of sizes. 1 5/8, 1-5/8, 1"-5/8", 1 5/8 in, 1⅝ and 1.625 all read as the same size.
+
 ## [4.24.0] 2026-12-17
 
 ### Changed

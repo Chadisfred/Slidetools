@@ -778,11 +778,13 @@ body.as-page { height: 100vh; padding: 0; display: flex; flex-direction: column;
 .as-page [hidden] { display: none !important; }
 .as-head { display: grid; gap: 8px; padding: 10px 14px; background: var(--card); border-bottom: 1px solid var(--line); }
 .as-bar { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
-.as-tools { gap: 6px; }
-.as-tools .as-seg button { padding: 6px 7px; }
+.as-tools { gap: 6px 4px; }
+.as-tools .as-seg button { padding: 6px; }
 .as-tools .as-seg .as-sl { padding: 0 2px 0 6px; }
+.as-pick { align-items: center; }
+.as-pick select { font: inherit; font-size: 13px; color: var(--text); border: 0; background: var(--card); border-radius: 6px; padding: 4px 4px; min-height: 30px; }
 .as-glabel { font-size: 12px; font-weight: 600; color: var(--muted); margin-right: -2px; }
-.as-sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+.as-sep { width: 1px; height: 22px; background: var(--line); margin: 0 2px; }
 .as-page button:focus-visible, .as-page select:focus-visible, .as-page input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .as-head h1 { font-family: var(--display); font-size: 16px; font-weight: 600; margin-right: 6px; }
 .as-seg { display: inline-grid; grid-auto-flow: column; background: var(--page); border-radius: 9px; padding: 3px; gap: 3px; }

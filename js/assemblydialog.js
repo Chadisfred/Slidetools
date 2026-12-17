@@ -8,7 +8,7 @@
   var ST = window.ST, A = ST.assembly, L = ST.assemblyLib, $ = ST.$, esc = ST.esc;
   var STORE = "slideToolsAssembly", SHUT = "slideToolsAssemblyShelf";
   var SLIDE = { w: 960, h: 540, m: 36 };
-  var SEGS = ["asLabels", "asUnits", "asView", "asSide", "asOut", "asPt", "asStuds"];
+  var SEGS = ["asLabels", "asUnits", "asView", "asSide", "asOut", "asPt"];
   var KEYS = { asLabels: "labels", asUnits: "units", asView: "view", asSide: "side", asOut: "out", asPt: "pt", asStuds: "studs" };
 
   // A starter by its index, or -1 for New: the framing alone, ready for layers from the shelf
@@ -96,8 +96,10 @@
     if (S.mode === "guide") $("asGuide").innerHTML = guideHtml();
     S.view = S.view || "section"; S.out = S.out || "slide"; S.pt = S.pt || "14"; S.side = S.side || "right";
     markSeg("asType", S.type);
-    SEGS.forEach(function (id) { markSeg(id, S[KEYS[id]] || (id === "asStuds" ? "4" : "")); });
-    $("asStuds").hidden = S.view !== "plan" || S.type === "roof";
+    SEGS.forEach(function (id) { markSeg(id, S[KEYS[id]] || ""); });
+    $("asStuds").value = String(S.studs || 4);
+    // Kept in place when not used, so switching views never moves the toolbar
+    $("asStudsBox").style.visibility = S.view !== "plan" || S.type === "roof" ? "hidden" : "";
     $("asBrk").classList.toggle("on", !!S.brk); $("asBrk").setAttribute("aria-pressed", S.brk ? "true" : "false");
     $("asFast").classList.toggle("on", S.fast !== false); $("asFast").setAttribute("aria-pressed", S.fast !== false ? "true" : "false");
     $("asPt").hidden = S.out !== "slide";
@@ -120,7 +122,7 @@
       var on = i === S.sel ? " on" : "";
       var row = '<div class="as-row' + on + '" data-i="' + i + '" draggable="true"><span class="as-grip" title="Drag to reorder">⋮⋮</span>' + A.swatch(l.m) +
         '<input data-f="text" value="' + esc(l.text) + '" title="' + esc(l.text) + '" placeholder="' + (i > 0 ? "Shares the callout above" : "Label") + '" aria-label="Label for layer ' + (i + 1) + '">' +
-        '<input class="as-th" data-f="t" list="asSizes" value="' + (thin ? "" : esc(A.inch(l.t).replace('"', ""))) + '" ' + (thin ? 'disabled placeholder="line"' : "") + ' aria-label="Thickness in inches or mm">' +
+        '<input class="as-th" data-f="t" value="' + (thin ? "" : esc(A.inch(l.t).replace('"', ""))) + '" ' + (thin ? 'disabled placeholder="line"' : "") + ' aria-label="Thickness in inches or mm">' +
         '<span class="as-mv"><button data-mv="-1" title="Move this layer up" aria-label="Move layer ' + (i + 1) + ' up"' + (i === 0 ? " disabled" : "") + '>▲</button>' +
         '<button data-mv="1" title="Move this layer down" aria-label="Move layer ' + (i + 1) + ' down"' + (i === S.layers.length - 1 ? " disabled" : "") + '>▼</button></span>' +
         '<button class="as-x" data-del title="Remove this layer">×</button></div>';
@@ -202,6 +204,7 @@
 
     $("asType").addEventListener("click", function (e) { var v = picked(e, "data-v"); if (!v || v === S.type) return; save(true); S = keep(fresh(v, 0)); render(); });
     SEGS.forEach(function (id) { $(id).addEventListener("click", function (e) { var v = picked(e, "data-v"); if (!v) return; save(true); S[KEYS[id]] = v; render(); }); });
+    $("asStuds").addEventListener("change", function () { save(true); S.studs = $("asStuds").value; render(); });
     $("asBrk").addEventListener("click", function () { save(true); S.brk = !S.brk; render(); });
     $("asFast").addEventListener("click", function () { save(true); S.fast = S.fast === false; render(); });
     $("asStarts").addEventListener("click", function (e) { var i = picked(e, "data-s"); if (i === null) return; save(true); S = keep(fresh(S.type, +i)); render(); });
