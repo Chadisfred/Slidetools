@@ -6,7 +6,7 @@
   "use strict";
 
   var ST = window.ST, A = ST.assembly, L = ST.assemblyLib, $ = ST.$, esc = ST.esc;
-  var STORE = "slideToolsAssembly";
+  var STORE = "slideToolsAssembly", SHUT = "slideToolsAssemblyShelf";
   var SLIDE = { w: 960, h: 540, m: 36 };
   var SEGS = ["asLabels", "asUnits", "asView", "asSide", "asOut", "asPt", "asStuds"];
   var KEYS = { asLabels: "labels", asUnits: "units", asView: "view", asSide: "side", asOut: "out", asPt: "pt", asStuds: "studs" };
@@ -85,7 +85,7 @@
   function render() {
     markSeg("asMode", S.mode);
     $("asHint").textContent = S.mode === "guide" ? "Pick an answer, or press 1 to 9. Enter goes to the next question and Backspace goes back. Starter assemblies follow the ROCKWOOL detail drawings and must be checked for each project." :
-      "Click a layer in the drawing or the list to select it. Drag rows, or press Alt+Up or Alt+Down, to reorder. Ctrl+Z undoes. Starter assemblies follow the ROCKWOOL detail drawings and must be checked for each project.";
+      "Click a layer in the drawing or the list to select it. Drag rows, use the arrows, or press Alt+Up or Alt+Down to reorder. Ctrl+Z undoes. Starter assemblies follow the ROCKWOOL detail drawings and must be checked for each project.";
     $("asGuide").hidden = S.mode !== "guide"; $("asEd").hidden = S.mode === "guide"; $("asType").hidden = S.mode === "guide";
     if (S.mode === "guide") $("asGuide").innerHTML = guideHtml();
     S.view = S.view || "section"; S.out = S.out || "slide"; S.pt = S.pt || "14"; S.side = S.side || "right";
@@ -113,9 +113,11 @@
       var row = '<div class="as-row' + on + '" data-i="' + i + '" draggable="true"><span class="as-grip" title="Drag to reorder">⋮⋮</span>' + A.swatch(l.m) +
         '<input data-f="text" value="' + esc(l.text) + '" title="' + esc(l.text) + '" placeholder="' + (i > 0 ? "Shares the callout above" : "Label") + '" aria-label="Label for layer ' + (i + 1) + '">' +
         '<input class="as-th" data-f="t" value="' + (thin ? "" : esc(A.inch(l.t).replace('"', ""))) + '" ' + (thin ? 'disabled placeholder="line"' : "") + ' aria-label="Thickness in inches or mm">' +
+        '<span class="as-mv"><button data-mv="-1" title="Move this layer up" aria-label="Move layer ' + (i + 1) + ' up"' + (i === 0 ? " disabled" : "") + '>▲</button>' +
+        '<button data-mv="1" title="Move this layer down" aria-label="Move layer ' + (i + 1) + ' down"' + (i === S.layers.length - 1 ? " disabled" : "") + '>▼</button></span>' +
         '<button class="as-x" data-del title="Remove this layer">×</button></div>';
       var frame = l.frame !== undefined || (i === cf && m.k !== "joist") ? '<div class="as-row as-sub' + on + '" data-i="' + i + '"><span></span><span></span><input data-f="frame" value="' + esc(l.frame || "") + '" aria-label="Framing for layer ' + (i + 1) + '" placeholder="' +
-        (S.type === "wall" ? "Studs, size and spacing, e.g. 2x6 wood studs @ 16&quot; o.c." : "Framing, e.g. 2x10 joists @ 16&quot; o.c.") + '"><span></span><span></span></div>' + picksHtml(l, i) : "";
+        (S.type === "wall" ? "Studs, size and spacing, e.g. 2x6 wood studs @ 16&quot; o.c." : "Framing, e.g. 2x10 joists @ 16&quot; o.c.") + '"><span></span><span></span><span></span></div>' + picksHtml(l, i) : "";
       return head + row + frame;
     }).join("") + (c0 >= 0 && c1 === S.layers.length - 1 ? sec(nm[1], hint[1]) : "");
     if (focus && focus[0] !== null) {
@@ -134,6 +136,14 @@
       }).join("") + "</select></label>";
     }).join("") + "</div>";
   }
+  // Moves layer i to index to, then puts focus back on the same control of the moved row
+  function move(i, to, keepFocus) {
+    if (to < 0 || to >= S.layers.length || to === i) return;
+    edit(function () { var l = S.layers.splice(i, 1)[0]; S.layers.splice(to, 0, l); S.sel = to; });
+    var el = keepFocus && $("asRows").querySelector('.as-row[data-i="' + to + '"] ' + keepFocus);
+    if (el && el.disabled) el = $("asRows").querySelector('.as-row[data-i="' + to + '"] [data-mv]:not([disabled])');
+    if (el) el.focus();
+  }
   function edit(fn) { save(true); fn(); S.start = -1; render(); }
   function picked(e, attr) { var b = e.target.closest("[" + attr + "]"); return b ? b.getAttribute(attr) : null; }
 
@@ -147,11 +157,18 @@
   function wire() {
     var groups = [];
     L.LIB.forEach(function (m) { if (groups.indexOf(m.g) < 0) groups.push(m.g); });
+    // Each material group folds away, and stays folded the next time the builder opens
+    var shut = ST.readJson(localStorage.getItem(SHUT), []);
     $("asShelf").innerHTML = '<div class="as-grp"><h2>Add a layer below the selected one</h2></div>' + groups.map(function (g) {
-      return '<div class="as-grp"><h2>' + esc(g) + '</h2><div class="as-shelf">' + L.LIB.filter(function (m) { return m.g === g; }).map(function (m) {
+      var n = L.LIB.filter(function (m) { return m.g === g; });
+      return '<details class="as-grp" data-g="' + esc(g) + '"' + (shut.indexOf(g) < 0 ? " open" : "") + '><summary>' + esc(g) + ' <small>' + n.length + '</small></summary><div class="as-shelf">' + n.map(function (m) {
         return '<button class="as-mat" data-add="' + m.id + '" title="Add ' + esc(m.n) + '">' + A.swatch(m.id) + "<span>" + esc(m.n) + "</span></button>";
-      }).join("") + "</div></div>";
+      }).join("") + "</div></details>";
     }).join("");
+    $("asShelf").addEventListener("toggle", function () {
+      var s2 = Array.prototype.filter.call($("asShelf").querySelectorAll("details"), function (d) { return !d.open; }).map(function (d) { return d.getAttribute("data-g"); });
+      try { localStorage.setItem(SHUT, JSON.stringify(s2)); } catch (e) { /* storage full or blocked */ }
+    }, true);
     document.body.insertAdjacentHTML("afterbegin", '<svg width="0" height="0" style="position:absolute"><defs>' + A.defs(0) + "</defs></svg>");
 
     $("asType").addEventListener("click", function (e) { var v = picked(e, "data-v"); if (!v || v === S.type) return; save(true); S = keep(fresh(v, 0)); render(); });
@@ -163,6 +180,8 @@
     rows.addEventListener("click", function (e) {
       var row = e.target.closest(".as-row"); if (!row) return;
       var i = +row.getAttribute("data-i");
+      var mv = e.target.closest("[data-mv]");
+      if (mv) { move(i, i + +mv.getAttribute("data-mv"), "[data-mv=\"" + mv.getAttribute("data-mv") + "\"]"); return; }
       if (e.target.closest("[data-del]")) { edit(function () { S.layers.splice(i, 1); S.sel = Math.min(S.sel, S.layers.length - 1); }); return; }
       if (S.sel !== i) { S.sel = i; render(); }
     });
@@ -221,12 +240,9 @@
       if (mod && e.key.toLowerCase() === "y" && !inField) { e.preventDefault(); redo(); }
       // Alt+Up and Alt+Down move the selected layer, so the list can be reordered without dragging
       if (e.altKey && !mod && (e.key === "ArrowUp" || e.key === "ArrowDown") && S.mode !== "guide" && S.sel >= 0) {
-        var to = S.sel + (e.key === "ArrowUp" ? -1 : 1), f = document.activeElement && document.activeElement.getAttribute("data-f");
-        if (to < 0 || to >= S.layers.length) return;
+        var f = document.activeElement && document.activeElement.getAttribute("data-f");
         e.preventDefault();
-        edit(function () { var l = S.layers.splice(S.sel, 1)[0]; S.layers.splice(to, 0, l); S.sel = to; });
-        var el = f && $("asRows").querySelector('.as-row[data-i="' + to + '"] [data-f="' + f + '"]');
-        if (el) el.focus();
+        move(S.sel, S.sel + (e.key === "ArrowUp" ? -1 : 1), f && '[data-f="' + f + '"]');
       }
       if ((e.key === "Delete" || e.key === "Backspace") && !inField && S.sel >= 0 && S.mode !== "guide") { e.preventDefault(); edit(function () { S.layers.splice(S.sel, 1); S.sel = Math.min(S.sel, S.layers.length - 1); }); }
     });

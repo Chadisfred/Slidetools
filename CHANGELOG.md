@@ -10,6 +10,8 @@ All notable changes to Slide Tools are listed here, newest first. Version number
 2. Assembly builder: every control shows a focus ring when reached with the keyboard, toggle groups are named for screen readers, and Break lines reports whether it is on.
 3. Assembly builder: Alt+Up and Alt+Down move the selected layer, so the list can be reordered without dragging. Tabbing into a row selects its layer.
 4. Assembly builder: small text in the sidebar is at least 12 px, buttons and pickers are at least 28 px tall, the sidebar widens on larger screens, and a layer's full name shows on hover. The hint under the preview matches the mode.
+5. Assembly builder: each layer row has Move up and Move down buttons.
+6. Assembly builder: each material group on the shelf folds away, and stays folded the next time the builder opens.
 
 ## [4.21.0] 2026-12-17
 
