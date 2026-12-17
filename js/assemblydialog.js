@@ -84,13 +84,15 @@
   function sec(t, h) { return '<div class="as-sec">' + esc(t) + "<small>" + esc(h) + "</small></div>"; }
   function render() {
     markSeg("asMode", S.mode);
+    $("asHint").textContent = S.mode === "guide" ? "Pick an answer, or press 1 to 9. Enter goes to the next question and Backspace goes back. Starter assemblies follow the ROCKWOOL detail drawings and must be checked for each project." :
+      "Click a layer in the drawing or the list to select it. Drag rows, or press Alt+Up or Alt+Down, to reorder. Ctrl+Z undoes. Starter assemblies follow the ROCKWOOL detail drawings and must be checked for each project.";
     $("asGuide").hidden = S.mode !== "guide"; $("asEd").hidden = S.mode === "guide"; $("asType").hidden = S.mode === "guide";
     if (S.mode === "guide") $("asGuide").innerHTML = guideHtml();
     S.view = S.view || "section"; S.out = S.out || "slide"; S.pt = S.pt || "14"; S.side = S.side || "right";
     markSeg("asType", S.type);
     SEGS.forEach(function (id) { markSeg(id, S[KEYS[id]] || (id === "asStuds" ? "4" : "")); });
     $("asStuds").hidden = S.view !== "plan" || S.type === "roof";
-    $("asBrk").classList.toggle("on", !!S.brk);
+    $("asBrk").classList.toggle("on", !!S.brk); $("asBrk").setAttribute("aria-pressed", S.brk ? "true" : "false");
     $("asPt").hidden = S.out !== "slide";
     $("asView").hidden = S.type === "roof"; $("asView").querySelector('[data-v="plan"]').textContent = S.type === "floor" ? "Across joists" : "Plan";
     $("asSide").hidden = S.type !== "wall"; $("asSideLabel").textContent = S.interior ? "Side 1" : "Exterior";
@@ -109,7 +111,7 @@
       var head = c0 < 0 ? "" : (i === 0 && c0 > 0 ? sec(nm[0], hint[0]) : "") + (i === c0 ? sec(cav, S.type === "wall" ? "studs, size and spacing, insulation" : "framing and insulation") : "") + (i === c1 + 1 ? sec(nm[1], hint[1]) : "");
       var on = i === S.sel ? " on" : "";
       var row = '<div class="as-row' + on + '" data-i="' + i + '" draggable="true"><span class="as-grip" title="Drag to reorder">⋮⋮</span>' + A.swatch(l.m) +
-        '<input data-f="text" value="' + esc(l.text) + '" placeholder="' + (i > 0 ? "Shares the callout above" : "Label") + '" aria-label="Label for layer ' + (i + 1) + '">' +
+        '<input data-f="text" value="' + esc(l.text) + '" title="' + esc(l.text) + '" placeholder="' + (i > 0 ? "Shares the callout above" : "Label") + '" aria-label="Label for layer ' + (i + 1) + '">' +
         '<input class="as-th" data-f="t" value="' + (thin ? "" : esc(A.inch(l.t).replace('"', ""))) + '" ' + (thin ? 'disabled placeholder="line"' : "") + ' aria-label="Thickness in inches or mm">' +
         '<button class="as-x" data-del title="Remove this layer">×</button></div>';
       var frame = l.frame !== undefined || (i === cf && m.k !== "joist") ? '<div class="as-row as-sub' + on + '" data-i="' + i + '"><span></span><span></span><input data-f="frame" value="' + esc(l.frame || "") + '" aria-label="Framing for layer ' + (i + 1) + '" placeholder="' +
@@ -180,6 +182,13 @@
       S.sel = i; S.start = -1; $("asSheet").innerHTML = sheetHtml();
       Array.prototype.forEach.call(rows.children, function (r) { r.classList.toggle("on", +r.getAttribute("data-i") === i); });
     });
+    rows.addEventListener("focusin", function (e) {
+      var r = e.target.closest("[data-i]");
+      if (!r || +r.getAttribute("data-i") === S.sel) return;
+      S.sel = +r.getAttribute("data-i");
+      Array.prototype.forEach.call(rows.children, function (x) { x.classList.toggle("on", +x.getAttribute("data-i") === S.sel); });
+      $("asSheet").innerHTML = sheetHtml();
+    });
     rows.addEventListener("focusout", function (e) { if (e.target.getAttribute("data-f") === "t") setTimeout(function () { if (!rows.contains(document.activeElement)) render(); }, 0); });
     var dragFrom = -1;
     rows.addEventListener("dragstart", function (e) { var r = e.target.closest(".as-row"); if (!r) return; dragFrom = +r.getAttribute("data-i"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", "" + dragFrom); });
@@ -210,6 +219,15 @@
       }
       if (mod && e.key.toLowerCase() === "z" && !inField) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
       if (mod && e.key.toLowerCase() === "y" && !inField) { e.preventDefault(); redo(); }
+      // Alt+Up and Alt+Down move the selected layer, so the list can be reordered without dragging
+      if (e.altKey && !mod && (e.key === "ArrowUp" || e.key === "ArrowDown") && S.mode !== "guide" && S.sel >= 0) {
+        var to = S.sel + (e.key === "ArrowUp" ? -1 : 1), f = document.activeElement && document.activeElement.getAttribute("data-f");
+        if (to < 0 || to >= S.layers.length) return;
+        e.preventDefault();
+        edit(function () { var l = S.layers.splice(S.sel, 1)[0]; S.layers.splice(to, 0, l); S.sel = to; });
+        var el = f && $("asRows").querySelector('.as-row[data-i="' + to + '"] [data-f="' + f + '"]');
+        if (el) el.focus();
+      }
       if ((e.key === "Delete" || e.key === "Backspace") && !inField && S.sel >= 0 && S.mode !== "guide") { e.preventDefault(); edit(function () { S.layers.splice(S.sel, 1); S.sel = Math.min(S.sel, S.layers.length - 1); }); }
     });
   }

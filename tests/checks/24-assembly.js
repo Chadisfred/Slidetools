@@ -143,5 +143,27 @@ module.exports = [
       });
       t.eq(r, { profile: 1, screws: true, label: true }, 'one channel in a 24 inch section, a screw at each stud in plan, and its callout');
     }
+  },
+  {
+    name: 'Assembly builder dialog: grouped toolbar, labelled groups, keyboard reorder',
+    async run(t) {
+      const p = await t.open({ width: 1175, height: 676 });
+      await p.goto(t.base + 'assembly.html');
+      await p.waitForFunction(() => window.ST && ST._assemblyDialog);
+      await p.click('#asMode [data-v="edit"]');
+      await p.click('.as-row[data-i="1"] [data-f="text"]');
+      await p.keyboard.press('Alt+ArrowUp');
+      const r = await p.evaluate(() => {
+        var S = ST._assemblyDialog.state(), bars = document.querySelectorAll('.as-head .as-bar');
+        return {
+          moved: S.layers[0].m === 'strap' && S.sel === 0,
+          bars: bars.length,
+          place: bars[0].contains(document.getElementById('asPlace')),
+          labelled: Array.prototype.every.call(document.querySelectorAll('.as-seg[id]'), g => g.getAttribute('role') === 'group' && !!g.getAttribute('aria-label')),
+          hint: /Alt\+Up/.test(document.getElementById('asHint').textContent)
+        };
+      });
+      t.eq(r, { moved: true, bars: 2, place: true, labelled: true, hint: true }, 'Alt+Up moves the selected layer, actions stay in the top bar');
+    }
   }
 ];

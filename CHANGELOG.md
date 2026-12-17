@@ -2,6 +2,15 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.22.0] 2026-12-17
+
+### Changed
+
+1. Assembly builder: the toolbar has two rows. The top row holds the mode, the assembly type, Cancel and Place on slide, so the actions stay in one place. The second row groups Drawing settings (exterior side, view, studs, break lines) apart from Callouts settings (layout, text size, labels or numbers, units).
+2. Assembly builder: every control shows a focus ring when reached with the keyboard, toggle groups are named for screen readers, and Break lines reports whether it is on.
+3. Assembly builder: Alt+Up and Alt+Down move the selected layer, so the list can be reordered without dragging. Tabbing into a row selects its layer.
+4. Assembly builder: small text in the sidebar is at least 12 px, buttons and pickers are at least 28 px tall, the sidebar widens on larger screens, and a layer's full name shows on hover. The hint under the preview matches the mode.
+
 ## [4.21.0] 2026-12-17
 
 ### Changed
