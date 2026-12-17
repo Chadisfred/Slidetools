@@ -2,6 +2,23 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.19.0] 2026-12-17
+
+### Added
+
+1. Assembly builder: New starts an assembly from the framing alone, and Interior wood wall and Interior steel wall join the starters.
+2. Assembly builder: the cavity row has pickers for wood or steel framing, framing type, stud or joist size and spacing. The label, the framing drawn in plan and the cavity depth follow the picks, and a part fill keeps its insulation with the air space resized.
+3. Assembly builder: Studs sets how many studs or joists the plan shows, from 2 to 5. Fewer draw each one larger on the slide.
+
+### Changed
+
+1. Assembly: break lines are one heavy line past both faces with a single Z at the cavity's outer face, as in the Illustrator details.
+2. Assembly: callout text uses the template's body font, such as Avenir, instead of Arial.
+
+### Fixed
+
+1. Assembly: Convert to Shape no longer lets batt loops, board zigzags and hatches spill past their layers. The placed drawing is made of plain paths already cut to each layer, with no clipping paths or pattern fills.
+
 ## [4.18.0] 2026-12-17
 
 ### Added

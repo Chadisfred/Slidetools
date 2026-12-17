@@ -13,8 +13,9 @@
     heavy: 0.84,
     lead: 0.54,
     sym: 0.3,
-    fine: 0.24
-  }; // line weights measured from the PDFs
+    fine: 0.24,
+    brk: 2.2
+  }; // line weights measured from the PDFs; break lines from the Illustrator details
   var GREEN = "#E1E3C6";
   var FONT = "Arial, 'Liberation Sans', Helvetica, sans-serif",
     FS = 9.43,
@@ -89,6 +90,8 @@
   };
   // Units for labels, set by each drawing: both (imperial with metric), in or mm
   var units = "both";
+  // Callout text: the template's body font where the drawing is placed (st.font), else Arial as in the PDFs
+  var textFace = FONT;
   var size = function (v) {
     return units === "in" ? inch(v) : units === "mm" ? mm(v) : inch(v) + " (" + mm(v) + ")";
   };
@@ -126,7 +129,7 @@
   var esc = ST.esc;
   var cv = document.createElement("canvas").getContext("2d");
   var tw = function (t, sz) {
-    cv.font = sz + "px Arial, 'Liberation Sans', Helvetica, sans-serif";
+    cv.font = sz + "px " + textFace;
     return cv.measureText(t).width;
   };
   function wrap(t, max, sz) {
@@ -434,7 +437,7 @@
       var b = bands[_i8];
       if (b.m.k === "gap" && /attachment/i.test(b.l.text || "")) {
         // Intermittent cladding attachment: a Z clip at each stud line
-        for (var n = 0; n < 4; n++) {
+        for (var n = 0; n < (fr.n || 4); n++) {
           var v = (0.25 + n) * sp,
             fl = 1.5 * S18,
             d = "M" + [[b.u0 + 1, v - fl], [b.u0 + 1, v], [b.u0 + b.w - 1, v], [b.u0 + b.w - 1, v + fl]].map(function (p) {
@@ -451,7 +454,7 @@
         o.push(poly([[a, 0], [c, 0], [c, Lv], [a, Lv]], 'fill="#fff" stroke="#000" stroke-width="' + W.heavy + '"'));
         continue;
       }
-      for (var _n3 = 0; _n3 < 4; _n3++) {
+      for (var _n3 = 0; _n3 < (fr.n || 4); _n3++) {
         var _v9 = (0.25 + _n3) * sp - sw / 2;
         o.push(poly([[a, _v9], [c, _v9], [c, _v9 + sw], [a, _v9 + sw]], 'fill="#fff" stroke="#000" stroke-width="' + W.heavy + '"') + line(a, _v9, c, _v9 + sw) + line(a, _v9 + sw, c, _v9));
       }
@@ -463,10 +466,9 @@
   // whole cavity, so each bay holds its own batt. A steel C is filled: its batt stops only at the web.
   function members(fr) {
     var sp = fr.sp * S18,
-      c = [0, 1, 2, 3].map(function (k) {
-        return (0.25 + k) * sp;
-      }),
-      D = fr.w;
+      c = [];
+    for (var k = 0; k < (fr.n || 4); k++) c.push((0.25 + k) * sp);
+    var D = fr.w;
     var h = (fr.mat === "steel" ? 0.8125 : fr.mat === "ijoist" ? 0.1875 : 0.75) * S18;
     var full = fr.mat === "steel" || fr.mat === "ijoist" || !/^(stag|dbl)$/.test(fr.ft);
     var tip = function (v) {
@@ -509,7 +511,7 @@
     };
     var t15 = 1.5 * S18,
       t35 = 3.5 * S18;
-    for (var n = 0; n < 4; n++) {
+    for (var n = 0; n < (fr.n || 4); n++) {
       var v = 0.25 * sp + n * sp - t15 / 2;
       if (fr.mat === "steel") {
         // C stud: web through the wall, 1⅝" flanges on both faces, ½" lips turned in
@@ -534,7 +536,7 @@
       } else if (fr.ft === "stag") {
         // Staggered: 2x4 studs at the spacing on each face, offset half a bay
         wood(u0, u0 + t35, v, t15);
-        if (n < 3) wood(u0 + D - t35, u0 + D, v + sp / 2, t15);
+        if (n < (fr.n || 4) - 1) wood(u0 + D - t35, u0 + D, v + sp / 2, t15);
       } else if (fr.ft === "dbl") {
         wood(u0, u0 + t35, v, t15);
         wood(u0 + D - t35, u0 + D, v, t15);
@@ -544,6 +546,7 @@
   }
   function draw(st, preview) {
     units = st.units || "both";
+    textFace = st.font ? "'" + String(st.font).replace(/['"<>&]/g, "") + "', " + FONT : FONT;
     var type = st.type,
       plan = st.view === "plan" && type !== "roof";
     var u = 0;
@@ -563,7 +566,9 @@
     // Plan view (walls) and the floor view across the joists: the framing is cut, three bays wide, drawn like a floor
     var fr = plan ? framingOf(bands) : null;
     var geo = type;
-    var Lv = (fr ? 3.5 * fr.sp : type === "wall" ? 24 : 40) * S18;
+    // Plan shows 2 to 5 studs or joists (st.studs, 4 by default): fewer draw each one larger on the slide
+    if (fr) fr.n = Math.max(2, Math.min(5, Math.round(+st.studs || 4)));
+    var Lv = (fr ? (fr.n - 0.5) * fr.sp : type === "wall" ? 24 : 40) * S18;
     var th = type === "roof" ? Math.atan(8 / 12) : 0,
       cs = Math.cos(th),
       sn = Math.sin(th);
@@ -649,24 +654,34 @@
         return f(p[0]) + "," + f(p[1]);
       }).join("L") + 'Z" fill="' + (b.i === st.sel ? "rgba(35,80,216,.12)" : "transparent") + '" stroke="' + (b.i === st.sel ? "#2350D8" : "none") + '" stroke-width="1.2"/>');
     });
-    // Break lines: the cut ends drawn as a line past both faces with a Z in it, to show the assembly carries on
+    // Break lines: a heavy line past both faces at each cut end, with one Z where it crosses the cavity's outer
+    // face, as in the Illustrator details. White fills the Z's notch, so the layers end on the line.
     var ks = st.ks || 1,
       brk = [],
       bk = [];
-    if (st.brk) for (var _i0 = 0, _ref6 = [[0, 1], [Lv, -1]]; _i0 < _ref6.length; _i0++) {
-      var _ref4 = _ref6[_i0];
-      var v0 = _ref4[0];
-      var sg = _ref4[1];
-      var e = 9 * ks,
-        uc = T / 2,
-        z = 9 * ks,
-        pts = [[-e, v0], [uc - 4.5 * ks, v0], [uc - 1.5 * ks, v0 - z * sg], [uc + 1.5 * ks, v0 + z * sg], [uc + 4.5 * ks, v0], [T + e, v0]].map(function (q) {
+    if (st.brk) {
+      var zc = core >= 0 ? bands[core].u0 : T / 2,
+        e = 1.75 * S18;
+      [[0, 1], [Lv, -1]].forEach(function (end) {
+        var v0 = end[0],
+          sg = end[1],
+          up = 0.55 * S18 * sg,
+          dn = 0.62 * S18 * sg;
+        var line = [[-e, v0], [zc - 0.78 * S18, v0], [zc - 0.44 * S18, v0 - up], [zc + 0.11 * S18, v0 + dn], [zc + 0.46 * S18, v0], [T + e, v0]];
+        var mask = line.concat([[T + e, v0 - 1.2 * S18 * sg], [-e, v0 - 1.2 * S18 * sg]]).map(function (q) {
           return P(q[0], q[1]);
         });
-      brk.push('<path d="M' + pts.map(function (q) {
-        return f(q[0]) + "," + f(q[1]);
-      }).join("L") + '" fill="none" stroke="#000" stroke-width="' + f(W.lead * ks) + '" stroke-linejoin="miter"/>');
-      bk.push.apply(bk, pts);
+        var pts = line.map(function (q) {
+          return P(q[0], q[1]);
+        });
+        var d = function (q, close) {
+          return "M" + q.map(function (r) {
+            return f(r[0]) + "," + f(r[1]);
+          }).join("L") + (close ? "Z" : "");
+        };
+        brk.push('<path d="' + d(mask, true) + '" fill="#fff"/><path d="' + d(pts) + '" fill="none" stroke="#000" stroke-width="' + W.brk + '" stroke-linejoin="miter" stroke-miterlimit="10"/>');
+        bk.push.apply(bk, pts);
+      });
     }
     var corners = [P(0, 0), P(T, 0), P(0, Lv), P(T, Lv)].concat(bk);
     var bx0 = Math.min.apply(Math, corners.map(function (c) {
@@ -911,7 +926,7 @@
           var cy = cys[i],
             yy = cy - hts[i] / 2;
           L.forEach(function (t, j) {
-            return ann.push('<text x="' + f(tx) + '" y="' + f(yy + j * lead + fs * 0.8) + '" font-family="' + FONT + '" font-size="' + f(fs) + '"' + (side < 0 ? ' text-anchor="end"' : "") + ">" + esc(t) + "</text>");
+            return ann.push('<text x="' + f(tx) + '" y="' + f(yy + j * lead + fs * 0.8) + '" font-family="' + textFace + '" font-size="' + f(fs) + '"' + (side < 0 ? ' text-anchor="end"' : "") + ">" + esc(t) + "</text>");
           });
           var wmax = Math.max.apply(Math, L.map(function (t) {
             return tw(t, fs);
@@ -1000,7 +1015,7 @@
         var a1 = [tg[0] - ux * a - uy * a, tg[1] - uy * a + ux * a],
           a2 = [tg[0] - ux * a + uy * a, tg[1] - uy * a - ux * a];
         ann.push('<path d="M' + f(a1[0]) + "," + f(a1[1]) + "L" + f(tg[0]) + "," + f(tg[1]) + "L" + f(a2[0]) + "," + f(a2[1]) + '" fill="none" stroke="#000" stroke-width="' + f(hw) + '"/>');
-        ann.push('<circle cx="' + f(c[0]) + '" cy="' + f(c[1]) + '" r="' + f(R) + '" fill="#fff" stroke="#000" stroke-width="' + f(hw * 1.6) + '"/><text x="' + f(c[0]) + '" y="' + f(c[1] + 4.4 * ks) + '" text-anchor="middle" font-family="' + FONT + '" font-size="' + f(12.6 * ks) + '">' + (i + 1) + "</text>");
+        ann.push('<circle cx="' + f(c[0]) + '" cy="' + f(c[1]) + '" r="' + f(R) + '" fill="#fff" stroke="#000" stroke-width="' + f(hw * 1.6) + '"/><text x="' + f(c[0]) + '" y="' + f(c[1] + 4.4 * ks) + '" text-anchor="middle" font-family="' + textFace + '" font-size="' + f(12.6 * ks) + '">' + (i + 1) + "</text>");
         parts.leaders.push({
           pts: [s, [tg[0], tg[1]]],
           w: hw,
@@ -1037,7 +1052,7 @@
       order.forEach(function (b, i) {
         var L = wrap(lab(b), 230 * ks, fs);
         L.forEach(function (t, j) {
-          ann.push('<text x="' + f(X0 + ind) + '" y="' + f(y + j * lead) + '" font-family="' + FONT + '" font-size="' + f(fs) + '">' + (j ? "" : '<tspan x="' + f(X0) + '">' + (i + 1) + '.</tspan><tspan x="' + f(X0 + ind) + '">') + esc(t) + (j ? "" : "</tspan>") + "</text>");
+          ann.push('<text x="' + f(X0 + ind) + '" y="' + f(y + j * lead) + '" font-family="' + textFace + '" font-size="' + f(fs) + '">' + (j ? "" : '<tspan x="' + f(X0) + '">' + (i + 1) + '.</tspan><tspan x="' + f(X0 + ind) + '">') + esc(t) + (j ? "" : "</tspan>") + "</text>");
           X1 = Math.max(X1, X0 + ind + tw(t, fs));
         });
         lg.items.push({
@@ -1152,7 +1167,221 @@
       }
     };
   }
+
+  // ---------- Plain geometry for the slide ----------
+  // PowerPoint's Convert to Shape lets go of clipping paths and pattern fills, so batt loops and hatches would spill
+  // past their layers. The drawing placed on a slide is rewritten here as plain paths already cut to their layers:
+  // clipped groups are cut in place and each pattern fill becomes its own lines, cut to the shape it filled.
+  var FLAT_STYLE = ["fill", "stroke", "stroke-width", "stroke-dasharray", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "fill-rule"];
+  // Path data to subpaths [{ pts: [[x, y]...], closed }], with arcs and curves cut into short straight pieces
+  function subpaths(d) {
+    var toks = String(d).match(/[a-zA-Z]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/g) || [], i = 0, out = [], cur = null;
+    var x = 0, y = 0, sx = 0, sy = 0, cmd = "";
+    var num = function () { return parseFloat(toks[i++]); };
+    var add = function (px, py) { if (!cur) { cur = { pts: [[x, y]], closed: false }; out.push(cur); } cur.pts.push([px, py]); x = px; y = py; };
+    var arc = function (rx, ry, rot, large, sweep, ex, ey) {
+      if (!rx || !ry) { add(ex, ey); return; }
+      var ph = rot * Math.PI / 180, c = Math.cos(ph), s = Math.sin(ph);
+      var dx = (x - ex) / 2, dy = (y - ey) / 2, x1 = c * dx + s * dy, y1 = -s * dx + c * dy;
+      rx = Math.abs(rx); ry = Math.abs(ry);
+      var lam = x1 * x1 / (rx * rx) + y1 * y1 / (ry * ry);
+      if (lam > 1) { rx *= Math.sqrt(lam); ry *= Math.sqrt(lam); }
+      var num2 = rx * rx * ry * ry - rx * rx * y1 * y1 - ry * ry * x1 * x1, den = rx * rx * y1 * y1 + ry * ry * x1 * x1;
+      var k = (large === sweep ? -1 : 1) * Math.sqrt(Math.max(0, num2 / den));
+      var cx1 = k * rx * y1 / ry, cy1 = -k * ry * x1 / rx;
+      var cx = c * cx1 - s * cy1 + (x + ex) / 2, cy = s * cx1 + c * cy1 + (y + ey) / 2;
+      var ang = function (ux, uy, vx, vy) { var a = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy); return a; };
+      var t1 = ang(1, 0, (x1 - cx1) / rx, (y1 - cy1) / ry), dt = ang((x1 - cx1) / rx, (y1 - cy1) / ry, (-x1 - cx1) / rx, (-y1 - cy1) / ry);
+      if (!sweep && dt > 0) dt -= 2 * Math.PI; else if (sweep && dt < 0) dt += 2 * Math.PI;
+      var n = Math.max(4, Math.ceil(Math.abs(dt) / (Math.PI / 18)));
+      for (var j = 1; j <= n; j++) {
+        var t = t1 + dt * j / n, px = rx * Math.cos(t), py = ry * Math.sin(t);
+        if (j === n) add(ex, ey); else add(c * px - s * py + cx, s * px + c * py + cy);
+      }
+    };
+    var curve = function (p) {
+      var x0 = x, y0 = y;
+      for (var j = 1; j <= 12; j++) {
+        var t = j / 12, u = 1 - t;
+        if (p.length === 4) add(u * u * x0 + 2 * u * t * p[0] + t * t * p[2], u * u * y0 + 2 * u * t * p[1] + t * t * p[3]);
+        else add(u * u * u * x0 + 3 * u * u * t * p[0] + 3 * u * t * t * p[2] + t * t * t * p[4], u * u * u * y0 + 3 * u * u * t * p[1] + 3 * u * t * t * p[3] + t * t * t * p[5]);
+      }
+    };
+    while (i < toks.length) {
+      if (/[a-zA-Z]/.test(toks[i])) cmd = toks[i++];
+      var rel = cmd === cmd.toLowerCase(), C = cmd.toUpperCase(), ox = rel ? x : 0, oy = rel ? y : 0;
+      if (C === "Z") { if (cur) { cur.closed = true; x = sx; y = sy; } cur = null; continue; }
+      if (i >= toks.length || /[a-zA-Z]/.test(toks[i])) { i++; continue; }
+      if (C === "M") { var mx = num() + ox, my = num() + oy; cur = { pts: [[mx, my]], closed: false }; out.push(cur); x = sx = mx; y = sy = my; cmd = rel ? "l" : "L"; }
+      else if (C === "L") { var lx = num() + ox; add(lx, num() + oy); }
+      else if (C === "H") add(num() + ox, y);
+      else if (C === "V") add(x, num() + oy);
+      else if (C === "A") { var a = [num(), num(), num(), num(), num()], ax = num() + ox; arc(a[0], a[1], a[2], a[3], a[4], ax, num() + oy); }
+      else if (C === "Q") { var q = [num() + ox, num() + oy, num() + ox, num() + oy]; curve(q); }
+      else if (C === "C") { var b = [num() + ox, num() + oy, num() + ox, num() + oy, num() + ox, num() + oy]; curve(b); }
+      else i++;
+    }
+    return out;
+  }
+  function rectPts(n) {
+    var g = function (a) { return parseFloat(n.getAttribute(a)) || 0; }, x = g("x"), y = g("y"), w = g("width"), h = g("height");
+    return [{ pts: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], closed: true }];
+  }
+  function geometry(n) { return n.localName === "rect" ? rectPts(n) : n.localName === "path" ? subpaths(n.getAttribute("d")) : []; }
+  // A transform attribute as a matrix [a, b, c, d, e, f]
+  function matrixOf(t) {
+    var m = [1, 0, 0, 1, 0, 0], re = /(translate|rotate|scale|matrix)\(([^)]*)\)/g, r;
+    var mul = function (n) { m = [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]]; };
+    while ((r = re.exec(t || ""))) {
+      var v = r[2].split(/[\s,]+/).filter(Boolean).map(Number);
+      if (r[1] === "translate") mul([1, 0, 0, 1, v[0] || 0, v[1] || 0]);
+      else if (r[1] === "scale") mul([v[0], 0, 0, v.length > 1 ? v[1] : v[0], 0, 0]);
+      else if (r[1] === "matrix") mul(v);
+      else {
+        var a = (v[0] || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+        if (v.length > 2) mul([1, 0, 0, 1, v[1], v[2]]);
+        mul([c, s, -s, c, 0, 0]);
+        if (v.length > 2) mul([1, 0, 0, 1, -v[1], -v[2]]);
+      }
+    }
+    return m;
+  }
+  var apply = function (m, p) { return [m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]]; };
+  // A convex outline as edges that keep the inside on their left
+  function clipOf(pts) {
+    var A = 0;
+    for (var i = 0; i < pts.length; i++) { var p = pts[i], q = pts[(i + 1) % pts.length]; A += p[0] * q[1] - q[0] * p[1]; }
+    var P2 = A < 0 ? pts.slice().reverse() : pts;
+    return { pts: P2, box: boxOf(P2) };
+  }
+  function boxOf(pts) {
+    var b = [Infinity, Infinity, -Infinity, -Infinity];
+    pts.forEach(function (p) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); });
+    return b;
+  }
+  var side = function (a, b, p) { return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]); };
+  function inside(cl, p) {
+    for (var i = 0; i < cl.pts.length; i++) if (side(cl.pts[i], cl.pts[(i + 1) % cl.pts.length], p) < -1e-6) return false;
+    return true;
+  }
+  // The part of segment p to q inside a convex outline, as [t0, t1] along it, or null
+  function cutSeg(cl, p, q) {
+    var t0 = 0, t1 = 1, dx = q[0] - p[0], dy = q[1] - p[1];
+    for (var i = 0; i < cl.pts.length; i++) {
+      var a = cl.pts[i], b = cl.pts[(i + 1) % cl.pts.length], ex = b[0] - a[0], ey = b[1] - a[1];
+      var fp = ex * (p[1] - a[1]) - ey * (p[0] - a[0]), fd = ex * dy - ey * dx;
+      if (Math.abs(fd) < 1e-12) { if (fp < -1e-6) return null; continue; }
+      var t = -fp / fd;
+      if (fd > 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t);
+      if (t0 > t1 + 1e-9) return null;
+    }
+    return [t0, t1];
+  }
+  // Lines cut to every outline: each subpath becomes the runs that stay inside
+  function cutLines(subs, clips) {
+    var out = [];
+    subs.forEach(function (s) {
+      var pts = s.closed ? s.pts.concat([s.pts[0]]) : s.pts, run = null;
+      if (pts.length === 1) pts = [pts[0], pts[0]];
+      for (var i = 0; i + 1 < pts.length; i++) {
+        var p = pts[i], q = pts[i + 1], t = [0, 1];
+        for (var j = 0; j < clips.length && t; j++) {
+          var c = cutSeg(clips[j], [p[0] + (q[0] - p[0]) * t[0], p[1] + (q[1] - p[1]) * t[0]], [p[0] + (q[0] - p[0]) * t[1], p[1] + (q[1] - p[1]) * t[1]]);
+          t = c ? [t[0] + (t[1] - t[0]) * c[0], t[0] + (t[1] - t[0]) * c[1]] : null;
+        }
+        if (!t) { run = null; continue; }
+        var a = [p[0] + (q[0] - p[0]) * t[0], p[1] + (q[1] - p[1]) * t[0]], b = [p[0] + (q[0] - p[0]) * t[1], p[1] + (q[1] - p[1]) * t[1]];
+        if (run && t[0] < 1e-9) run.push(b); else { run = [a, b]; out.push({ pts: run, closed: false }); }
+        if (t[1] < 1 - 1e-9) run = null;
+      }
+    });
+    return out;
+  }
+  // Filled outlines cut to every outline (Sutherland and Hodgman)
+  function cutFill(subs, clips) {
+    var out = [];
+    subs.forEach(function (s) {
+      var poly = s.pts;
+      clips.forEach(function (cl) {
+        for (var i = 0; i < cl.pts.length && poly.length; i++) {
+          var a = cl.pts[i], b = cl.pts[(i + 1) % cl.pts.length], next = [];
+          for (var j = 0; j < poly.length; j++) {
+            var p = poly[j], q = poly[(j + 1) % poly.length], sp = side(a, b, p), sq = side(a, b, q);
+            if (sp >= 0) next.push(p);
+            if ((sp >= 0) !== (sq >= 0)) { var t = sp / (sp - sq); next.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+          }
+          poly = next;
+        }
+      });
+      if (poly.length > 2) out.push({ pts: poly, closed: true });
+    });
+    return out;
+  }
+  var dOf = function (subs) {
+    return subs.map(function (s) { return "M" + s.pts.map(function (p) { return f(p[0]) + "," + f(p[1]); }).join("L") + (s.closed ? "Z" : ""); }).join("");
+  };
+  function flatten(svg) {
+    var doc = new DOMParser().parseFromString(svg, "image/svg+xml"), root = doc.documentElement, ids = {}, out = [];
+    Array.prototype.forEach.call(root.querySelectorAll("[id]"), function (n) { ids[n.getAttribute("id")] = n; });
+    var ref = function (v) { var m = /url\(#([^)]+)\)/.exec(v || ""); return m ? ids[m[1]] : null; };
+    var styleOf = function (n, over) {
+      var o = {};
+      FLAT_STYLE.forEach(function (a) { if (n.hasAttribute(a)) o[a] = n.getAttribute(a); });
+      return Object.assign(o, over || {});
+    };
+    var emit = function (style, subs) {
+      if (!subs.length) return;
+      var key = FLAT_STYLE.map(function (a) { return style[a] === undefined ? "" : a + '="' + style[a] + '"'; }).filter(Boolean).join(" "), last = out[out.length - 1];
+      if (last && last.key === key) last.d += dOf(subs); else out.push({ key: key, d: dOf(subs) });
+    };
+    var allIn = function (subs, clips) { return subs.every(function (s) { return s.pts.every(function (p) { return clips.every(function (c) { return inside(c, p); }); }); }); };
+    var shape = function (style, subs, clips) {
+      var stroked = style.stroke && style.stroke !== "none", filled = style.fill !== "none";
+      if (!clips.length || allIn(subs, clips)) { emit(style, subs); return; }
+      if (filled) emit(Object.assign({}, style, { stroke: undefined, "stroke-width": undefined, "stroke-dasharray": undefined }), cutFill(subs.filter(function (s) { return s.closed || s.pts.length > 2; }), clips));
+      if (stroked) emit(Object.assign({}, style, { fill: "none" }), cutLines(subs, clips));
+    };
+    var pattern = function (pat, region, clips) {
+      var g = function (a) { return parseFloat(pat.getAttribute(a)) || 0; }, w = g("width"), h = g("height");
+      var m = matrixOf(pat.getAttribute("patternTransform")), m0 = [1, 0, 0, 1, g("x"), g("y")];
+      m = [m[0], m[1], m[2], m[3], m[0] * m0[4] + m[2] * m0[5] + m[4], m[1] * m0[4] + m[3] * m0[5] + m[5]];
+      var det = m[0] * m[3] - m[1] * m[2], inv = [m[3] / det, -m[1] / det, -m[2] / det, m[0] / det, (m[2] * m[5] - m[3] * m[4]) / det, (m[1] * m[4] - m[0] * m[5]) / det];
+      var rb = boxOf(region.pts.map(function (p) { return apply(inv, p); })), kids = [];
+      Array.prototype.forEach.call(pat.children, function (n) { var s = geometry(n); if (s.length) kids.push({ style: styleOf(n), subs: s }); });
+      var all = clips.concat([region]), rbox = region.box;
+      for (var j = Math.floor(rb[1] / h); j * h < rb[3]; j++) for (var i = Math.floor(rb[0] / w); i * w < rb[2]; i++) {
+        var tile = clipOf([[i * w, j * h], [(i + 1) * w, j * h], [(i + 1) * w, (j + 1) * h], [i * w, (j + 1) * h]].map(function (p) { return apply(m, p); }));
+        if (tile.box[0] > rbox[2] || tile.box[2] < rbox[0] || tile.box[1] > rbox[3] || tile.box[3] < rbox[1]) continue;
+        kids.forEach(function (k) {
+          var subs = k.subs.map(function (s) { return { pts: s.pts.map(function (p) { return apply(m, [p[0] + i * w, p[1] + j * h]); }), closed: s.closed }; });
+          shape(Object.assign({ fill: "#000" }, k.style), subs, all.concat([tile]));
+        });
+      }
+    };
+    var walk = function (el, clips) {
+      Array.prototype.forEach.call(el.children, function (n) {
+        var tag = n.localName;
+        if (tag === "defs" || tag === "clipPath" || tag === "pattern") return;
+        var cp = ref(n.getAttribute("clip-path")), cl = clips;
+        if (cp) { var cs = geometry(cp.children[0] || cp)[0]; if (cs) cl = clips.concat([clipOf(cs.pts)]); }
+        if (tag === "g") { walk(n, cl); return; }
+        var subs = geometry(n);
+        if (!subs.length) return;
+        var style = styleOf(n), pat = ref(style.fill);
+        if (pat && pat.localName === "pattern") {
+          subs.forEach(function (s) { if (s.pts.length > 2) pattern(pat, clipOf(s.pts), cl); });
+          if (style.stroke && style.stroke !== "none") shape(Object.assign({}, style, { fill: "none" }), subs, cl);
+          return;
+        }
+        shape(style, subs, cl);
+      });
+    };
+    walk(root, []);
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + root.getAttribute("viewBox") + '" width="' + root.getAttribute("width") + '" height="' + root.getAttribute("height") + '">' +
+      out.map(function (o) { return '<path d="' + o.d + '" ' + o.key + "/>"; }).join("") + "</svg>";
+  }
   ST.assembly = {
+    flatten: flatten,
     S18: S18,
     W: W,
     FS: FS,

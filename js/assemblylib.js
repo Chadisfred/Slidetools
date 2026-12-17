@@ -328,6 +328,18 @@
           text: "Interior finishes"
         })];
       }
+    }, {
+      n: "Interior wood wall",
+      int: true,
+      L: function () {
+        return build(settle({ kind: "int" }));
+      }
+    }, {
+      n: "Interior steel wall",
+      int: true,
+      L: function () {
+        return build(settle({ kind: "int", mat: "steel" }));
+      }
     }],
     floor: [{
       n: "Slab on grade",
@@ -913,6 +925,60 @@
     }
     return L;
   }
+  // ---------- Framing picks in the editor ----------
+  // The editor offers the guided framing questions on the cavity row, so studs, joists and rafters can be picked by
+  // material, type, size and spacing. l.fa keeps the answers; fx, frame and the depth follow from them.
+  var FRAME_KEYS = ["mat", "ftype", "jtype", "size", "oc"];
+  var kindOf = function (type, interior) {
+    return type === "wall" ? interior ? "int" : "ext" : type;
+  };
+  // The answers a framed layer stands for, read back from its framing and label when it has none of its own
+  function frameAnswers(l, type, interior) {
+    var A = { kind: kindOf(type, interior), floor: "units" }, fx = l.fx || {};
+    if (l.fa) return settle(Object.assign(A, l.fa));
+    var m = String(l.frame || "").match(/2x\d+|\d[\d½⅝⅞]*"/);
+    A.mat = fx.mat === "steel" || /steel/i.test(l.frame || "") ? "steel" : "wood";
+    A.jtype = fx.mat === "ijoist" || /i-?joist/i.test(l.frame || "") ? "ijoist" : "sawn";
+    A.ftype = fx.ft || (/stagger/i.test(l.frame || "") ? "stag" : /double/i.test(l.frame || "") ? "dbl" : "std");
+    A.oc = String(fx.sp || ((l.frame || "").match(/@\s*([\d.]+)/) || [])[1] || 16);
+    if (m) A.size = m[0];
+    return settle(A);
+  }
+  // The framing questions that apply, each with its options and the current answer
+  function framePicks(A) {
+    return QS.filter(function (q) {
+      return FRAME_KEYS.indexOf(q.k) >= 0 && (!q.when || q.when(A));
+    }).map(function (q) {
+      return { k: q.k, q: typeof q.q === "function" ? q.q(A) : q.q, o: q.o(A), v: A[q.k] };
+    });
+  }
+  // Answer k with v for the framed layer at i: later answers go back to their defaults, the label and framing follow,
+  // and the cavity takes the new depth (a part fill keeps its insulation and resizes the air space beside it)
+  function setFrame(layers, i, type, interior, k, v) {
+    var l = layers[i], A = frameAnswers(l, type, interior), was = l.fx && l.fx.d || cavityDepth(A);
+    A[k] = v;
+    FRAME_KEYS.slice(FRAME_KEYS.indexOf(k) + 1).forEach(function (x) { delete A[x]; });
+    A = settle(A);
+    var D = cavityDepth(A), fa = {};
+    FRAME_KEYS.forEach(function (x) { if (A[x] !== undefined) fa[x] = A[x]; });
+    l.fa = fa;
+    l.fx = { mat: frameMat(A), ft: isWall(A) ? A.ftype || "std" : "std", sp: +oc(A), d: D };
+    l.frame = frameText(A);
+    var air = [layers[i + 1], layers[i - 1]].filter(function (x) {
+      return x && x.m === "gap" && !x.fx && x.frame === undefined && !String(x.text || "").trim();
+    })[0];
+    if (l.m !== "gap" && l.t < was - 0.01) {
+      l.t = Math.min(l.t, D);
+      if (air) air.t = D - l.t;
+      if (air && air.t < 0.01) layers.splice(layers.indexOf(air), 1);
+      else if (!air && D - l.t > 0.4) layers.splice(i + 1, 0, Ly("gap", { t: D - l.t, text: "" }));
+    } else l.t = D;
+    return layers;
+  }
+  // A new assembly: the framing alone, empty, ready for layers from the shelf
+  function blank(type, interior) {
+    return cavity(settle({ kind: kindOf(type, interior), floor: "units", cav: "none" }));
+  }
   var typeOf = function (A) {
     return A.kind === "floor" ? "floor" : A.kind === "roof" ? "roof" : "wall";
   };
@@ -926,6 +992,10 @@
     settle: settle,
     build: build,
     typeOf: typeOf,
+    frameAnswers: frameAnswers,
+    framePicks: framePicks,
+    setFrame: setFrame,
+    blank: blank,
     SIZES: SIZES
   };
 })();

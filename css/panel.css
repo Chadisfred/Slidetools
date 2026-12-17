@@ -800,6 +800,10 @@ body.as-page { height: 100vh; padding: 0; display: flex; flex-direction: column;
 .as-row.drop { box-shadow: 0 -2px 0 var(--accent); }
 .as-row.as-sub { padding-top: 0; }
 .as-row.as-sub input { font-size: 12px; color: var(--muted); }
+.as-picks { display: flex; flex-wrap: wrap; gap: 6px 10px; padding: 2px 34px 8px 64px; }
+.as-picks label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted); }
+.as-picks select { font: inherit; font-size: 12px; color: var(--text); padding: 3px 4px; border: 1px solid var(--field-line); border-radius: 6px; background: var(--field); max-width: 170px; }
+.as-starts .as-new { font-weight: 600; }
 .as-grip { cursor: grab; color: var(--muted); font-size: 11px; letter-spacing: -2px; user-select: none; text-align: center; }
 .as-sw { width: 40px; height: 26px; display: block; border: 1px solid #999; background: #fff; }
 .as-row input { border: 1px solid transparent; background: none; color: var(--text); font: inherit; font-size: 13px; padding: 5px 6px; border-radius: 6px; width: 100%; min-width: 0; }
