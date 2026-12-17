@@ -158,6 +158,25 @@ module.exports = [
     }
   },
   {
+    name: 'Assembly numbered plan: every arrow lands on the wall, the framing arrow on a stud',
+    async run(t) {
+      const p = await t.open();
+      const r = await p.evaluate(() => {
+        var L = ST.assemblyLib, out = [];
+        var A = L.settle({ kind: 'ext', mat: 'steel', size: '6"', oc: '12', cav: 'none', clad: 'steel', ci: 'cavity', cit: '2.5', sheath: 'none', ab: 'wrb', vb: 'poly', fin: '0.5' });
+        [2, 3, 4].forEach(n => {
+          var st = { type: 'wall', view: 'plan', labels: 'numbers', units: 'both', sel: -1, side: 'right', layers: L.build(A), studs: n, brk: true };
+          var fit = ST.assembly.fit(st, 888, 468, 14);
+          ST.assembly.draw(Object.assign({}, st, { ks: fit.ks }), false);
+          var Lv = (n - 0.5) * 12 * 18;
+          out.push(ST.assembly.draw.parts.leaders.every(l => { var y = l.pts[l.pts.length - 1][1]; return y > 0 && y < Lv; }));
+        });
+        return out;
+      });
+      t.eq(r, [true, true, true], 'no arrow tip past a cut end with 2, 3 or 4 studs');
+    }
+  },
+  {
     name: 'Assembly thickness entry reads common ways of writing a size',
     async run(t) {
       const p = await t.open();
