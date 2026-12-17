@@ -158,6 +158,23 @@ module.exports = [
     }
   },
   {
+    name: 'Assembly floor section: joists centred, channel along the cut, break Z in the middle',
+    async run(t) {
+      const p = await t.open();
+      const r = await p.evaluate(() => {
+        var L = ST.assemblyLib, ls = [L.Ly('subfl'), L.Ly('jbatt'), L.Ly('rc'), L.Ly('gyp')];
+        var st = { type: 'floor', view: 'section', labels: 'num', units: 'both', sel: -1, layers: ls, brk: true };
+        var svg = ST.assembly.draw(st, false), heavy = 'stroke-width="' + ST.assembly.W.heavy + '"';
+        var boxes = (svg.match(new RegExp('M([\\d.-]+),[\\d.-]+L[^"]*Z" fill="#fff" stroke="#000" ' + heavy, 'g')) || []).map(m => +m.match(/M([\d.-]+)/)[1]);
+        var plain = ST.assembly.draw(Object.assign({}, st, { brk: false }), false), vb = plain.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
+        var bold = 'stroke-width="' + (ST.assembly.W.heavy * 1.3) + '" stroke-linejoin="miter"';
+        var gapL = boxes[0] - vb[0], gapR = vb[0] + vb[2] - (boxes[boxes.length - 1] + 1.5 * 18);
+        return { joists: boxes.length, even: Math.abs(gapL - gapR) < 1, profiles: (svg.match(new RegExp(bold, 'g')) || []).length };
+      });
+      t.eq(r, { joists: 3, even: true, profiles: 0 }, 'three joists centred in 40 inches, the channel draws as a strip, not cut profiles');
+    }
+  },
+  {
     name: 'Assembly New: wall type, headings as insert points, insulation fills the cavity',
     async run(t) {
       const p = await t.open({ width: 1175, height: 676 });
@@ -167,6 +184,11 @@ module.exports = [
       await p.click('#asStarts [data-s="-1"]');
       const heads = await p.evaluate(() => Array.prototype.map.call(document.querySelectorAll('#asRows .as-sec'), h => h.firstChild.textContent));
       t.eq(heads, ['Exterior', 'Stud cavity', 'Interior'], 'a new wall shows both sides and the cavity');
+      await p.click('#asShelf [data-add="sns"]');
+      await p.click('#asRows [data-oc="24"]');
+      t.eq(await p.evaluate(() => { var l = ST._assemblyDialog.state().layers.filter(x => x.fx)[0]; return [l.fx.sp, /@\s24"/.test(l.frame)]; }), [24, true], 'spacing buttons set the stud spacing');
+      await p.keyboard.press('Control+z');
+      await p.keyboard.press('Control+z');
       await p.click('#asFast');
       t.eq(await p.evaluate(() => [ST._assemblyDialog.state().fast, document.getElementById('asFast').getAttribute('aria-pressed')]), [false, 'false'], 'Fasteners turns screws off');
       await p.click('#asFast');

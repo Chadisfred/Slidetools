@@ -236,7 +236,8 @@
     if (k === "joist" && !ctx.roof) {
       var face = 1.5 * S18,
         sp = (l.sp || m.sp || 16) * S18;
-      for (var _v2 = sp / 2; _v2 < Lv - face / 2; _v2 += sp) {
+      // As many joists as fit, centred, so the cut ends show the same space on both sides
+      for (var _v2 = joistStart(Lv, sp, face); _v2 < Lv - face / 2; _v2 += sp) {
         o.push(rect(u0, u0 + w, _v2 - face / 2, _v2 + face / 2, 'fill="#fff" stroke="#000" stroke-width="' + W.heavy + '"'));
         o.push(line(u0, _v2 - face / 2, u0 + w, _v2 + face / 2, W.sym) + line(u0, _v2 + face / 2, u0 + w, _v2 - face / 2, W.sym));
       }
@@ -253,7 +254,7 @@
       var at = function (du, v) {
         return [us + dir * du, v];
       };
-      if (ctx.plan) {
+      if (ctx.plan || ctx.studs) {
         o.push(line(uf, 0, uf, Lv, bold) + line(us + dir * 0.06 * rq, 0, us + dir * 0.06 * rq, Lv, W.sym));
         // The channel is screwed to each stud through its flange, and the board is screwed to the channel between
         // the studs, never to the studs themselves
@@ -507,6 +508,11 @@
   // Where the cut members sit: c is each member's centre along the wall or floor, h half its width, tip a clear
   // place for a leader (off the X crossing of cut lumber, inside a steel C). full: the member spans the
   // whole cavity, so each bay holds its own batt. A steel C is filled: its batt stops only at the web.
+  // Where the first of a row of joists sits, so the row is centred in the drawing length Lv
+  function joistStart(Lv, sp, face) {
+    var n = Math.max(1, Math.floor((Lv - face) / sp) + 1);
+    return (Lv - (n - 1) * sp) / 2;
+  }
   function members(fr) {
     var sp = fr.sp * S18,
       c = [];
@@ -644,6 +650,14 @@
       edges = [],
       hits = [];
     var mem = fr ? members(fr) : null;
+    // A floor section that draws its joists cut shows the framing across, as a plan does: resilient channels run along
+    // the cut there, fixed to each joist
+    var jl = !mem && type === "floor" ? bands.filter(function (b) { return b.m.k === "joist"; })[0] : null, joistsCut = null;
+    if (jl) {
+      var jsp = (jl.l.sp || jl.m.sp || 16) * S18, jf = 1.5 * S18;
+      joistsCut = [];
+      for (var jv = joistStart(Lv, jsp, jf); jv < Lv - jf / 2; jv += jsp) joistsCut.push(jv);
+    }
     var core = bands.findIndex(function (b) {
       return /^(batt|joist)$/.test(b.m.k) || String(b.l.frame || "").trim() || b.l.fx;
     });
@@ -654,7 +668,7 @@
       // The solid layer on the far side of this one, away from the framing (the board a resilient channel carries)
       var nb = bands[ctx.flip ? bi + 1 : bi - 1];
       ctx.board = nb && !soft(nb.m.k) && nb.m.k !== "rc" ? nb.w : 0;
-      ctx.studs = mem ? mem.c : null;
+      ctx.studs = mem ? mem.c : joistsCut;
       ctx.bays = mem && mem.full && b.m.k === "batt" && b.u0 >= fr.u0 - 0.5 && b.u0 + b.w <= fr.u0 + fr.w + 0.5 ? mem.bays(Lv) : null;
       body.push(layerSvg(b.l, b.u0, b.w, Lv, P, ctx));
     });
@@ -709,7 +723,8 @@
       brk = [],
       bk = [];
     if (st.brk) {
-      var zc = core >= 0 ? bands[core].u0 : T / 2,
+      // The Z sits in the middle of the whole assembly (its notch spans -0.78" to +0.46" about zc)
+      var zc = T / 2 + 0.16 * S18,
         e = 1.75 * S18;
       [[0, 1], [Lv, -1]].forEach(function (end) {
         var v0 = end[0],

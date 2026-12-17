@@ -778,8 +778,8 @@ body.as-page { height: 100vh; padding: 0; display: flex; flex-direction: column;
 .as-page [hidden] { display: none !important; }
 .as-head { display: grid; gap: 8px; padding: 10px 14px; background: var(--card); border-bottom: 1px solid var(--line); }
 .as-bar { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
-.as-tools { gap: 6px 8px; }
-.as-tools .as-seg button { padding: 6px 9px; }
+.as-tools { gap: 6px; }
+.as-tools .as-seg button { padding: 6px 7px; }
 .as-tools .as-seg .as-sl { padding: 0 2px 0 6px; }
 .as-glabel { font-size: 12px; font-weight: 600; color: var(--muted); margin-right: -2px; }
 .as-sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
@@ -813,6 +813,8 @@ body.as-page { height: 100vh; padding: 0; display: flex; flex-direction: column;
 .as-row.as-sub { padding-top: 0; }
 .as-row.as-sub input { font-size: 13px; color: var(--muted); }
 .as-picks { display: flex; flex-wrap: wrap; gap: 6px 10px; padding: 2px 34px 8px 64px; }
+.as-oc { display: inline-flex; }
+.as-oc button { min-width: 44px; }
 .as-picks label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
 .as-picks select { font: inherit; font-size: 13px; color: var(--text); padding: 5px 6px; min-height: 30px; border: 1px solid var(--field-line); border-radius: 6px; background: var(--field); max-width: 170px; }
 .as-starts .as-new { font-weight: 600; }

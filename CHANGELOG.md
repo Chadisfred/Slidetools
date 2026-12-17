@@ -2,6 +2,17 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.24.0] 2026-12-17
+
+### Changed
+
+1. Assembly builder: stud and joist spacing is a row of buttons (12, 16, 24, and 19.2 for floors) under the cavity, so it changes in one click.
+2. Assembly builder: a resilient channel has its own spacing buttons (12, 16, 24), and its callout follows. Joist layers drawn in the section get spacing buttons too.
+3. Assembly builder: joists in a floor section are centred, with the same space at both cut ends.
+4. Assembly builder: the Z of a break line sits in the middle of the assembly.
+5. Assembly builder: in a floor section that shows the joists cut, a resilient channel runs along the cut, screwed to each joist, with the board screwed to it between them.
+6. Assembly builder: clicking a thickness selects it, so typing 3/4 replaces ½, and common sizes are offered as you type.
+
 ## [4.23.0] 2026-12-17
 
 ### Changed
