@@ -158,6 +158,14 @@ module.exports = [
     }
   },
   {
+    name: 'Assembly thickness entry reads common ways of writing a size',
+    async run(t) {
+      const p = await t.open();
+      const r = await p.evaluate(() => ['1 5/8', '1-5/8', '1"-5/8"', '1" - 5/8"', '1 5/8"', '1 5/8 in', '1.625', '1⅝', '1 5 / 8', '41.275mm'].map(x => Math.round(ST.assembly.parseLen(x) * 1000) / 1000));
+      t.eq(r, [1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625, 1.625], 'all read as 1 5/8 inch');
+    }
+  },
+  {
     name: 'Assembly floor section: joists centred, channel along the cut, break Z in the middle',
     async run(t) {
       const p = await t.open();
@@ -169,9 +177,10 @@ module.exports = [
         var plain = ST.assembly.draw(Object.assign({}, st, { brk: false }), false), vb = plain.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
         var bold = 'stroke-width="' + (ST.assembly.W.heavy * 1.3) + '" stroke-linejoin="miter"';
         var gapL = boxes[0] - vb[0], gapR = vb[0] + vb[2] - (boxes[boxes.length - 1] + 1.5 * 18);
-        return { joists: boxes.length, even: Math.abs(gapL - gapR) < 1, profiles: (svg.match(new RegExp(bold, 'g')) || []).length };
+        var across = ST.assembly.draw(Object.assign({}, st, { view: 'plan', studs: 2 }), false);
+        return { joists: boxes.length, even: Math.abs(gapL - gapR) < 1, profiles: (svg.match(new RegExp(bold, 'g')) || []).length, across: (across.match(new RegExp('Z" fill="#fff" stroke="#000" ' + heavy, 'g')) || []).length };
       });
-      t.eq(r, { joists: 3, even: true, profiles: 0 }, 'three joists centred in 40 inches, the channel draws as a strip, not cut profiles');
+      t.eq(r, { joists: 3, even: true, profiles: 0, across: 2 }, 'three joists centred in 40 inches, the channel draws as a strip, not cut profiles');
     }
   },
   {

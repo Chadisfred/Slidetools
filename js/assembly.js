@@ -99,7 +99,8 @@
     s = String(s || "").trim().toLowerCase();
     var m = s.match(/^([\d.]+)\s*mm$/);
     if (m) return +m[1] / 25.4;
-    s = s.replace(/["”″]|in$/g, "").replace(/[½¼¾⅛⅜⅝⅞]/g, function (c) {
+    // Inch marks and words go, so 1 5/8, 1-5/8, 1"-5/8", 1 5/8 in and 1.625 all read as 1.625
+    s = s.replace(/inches|inch|in\b/g, " ").replace(/["”″“]/g, " ").replace(/[½¼¾⅛⅜⅝⅞]/g, function (c) {
       return " " + {
         "½": "1/2",
         "¼": "1/4",
@@ -109,7 +110,7 @@
         "⅝": "5/8",
         "⅞": "7/8"
       }[c];
-    }).replace(/(\d)-(\d)/, "$1 $2").trim();
+    }).replace(/\s*\/\s*/g, "/").replace(/(\d)\s*-\s*(?=\d)/g, "$1 ").trim();
     if (!s) return null;
     var t = 0;
     for (var _i2 = 0, _s$split2 = s.split(/\s+/); _i2 < _s$split2.length; _i2++) {
@@ -617,7 +618,9 @@
     var geo = type;
     // Plan shows 2 to 5 studs or joists (st.studs, 4 by default): fewer draw each one larger on the slide
     if (fr) fr.n = Math.max(2, Math.min(5, Math.round(+st.studs || 4)));
-    var Lv = (fr ? (fr.n - 0.5) * fr.sp : type === "wall" ? 24 : 40) * S18;
+    // A floor whose joists are drawn in their own layer shows the chosen count across, as a plan does
+    var jlay = plan && !fr && type === "floor" ? bands.filter(function (b) { return b.m.k === "joist"; })[0] : null;
+    var Lv = (fr ? (fr.n - 0.5) * fr.sp : jlay ? Math.max(2, Math.min(5, Math.round(+st.studs || 4))) * (jlay.l.sp || jlay.m.sp || 16) : type === "wall" ? 24 : 40) * S18;
     var th = type === "roof" ? Math.atan(8 / 12) : 0,
       cs = Math.cos(th),
       sn = Math.sin(th);
