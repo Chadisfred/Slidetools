@@ -55,6 +55,11 @@ module.exports = [
         return { pt: Math.round(ST.assembly.FS * f.ks * f.k * 100) / 100, fits: f.w <= 888.5 && f.h <= 468.5 };
       }), st);
       t.eq(r, [{ pt: 12, fits: true }, { pt: 14, fits: true }, { pt: 18, fits: true }], 'text in points, drawing inside the box');
+      const d = await p.evaluate(st => {
+        var f = ST.assembly.fit(Object.assign({}, st, { out: 'drawing' }), 888, 468, 14), g = ST.assembly.fit(Object.assign({}, st, { out: 'drawing' }), 444, 234, 14);
+        return { scales: Math.abs(f.pt / g.pt - 2) < 0.01, fits: f.w <= 888.5 && f.h <= 468.5 };
+      }, st);
+      t.eq(d, { scales: true, fits: true }, 'detail layout: text scales with the drawing');
     }
   },
   {

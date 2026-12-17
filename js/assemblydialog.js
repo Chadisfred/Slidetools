@@ -71,9 +71,9 @@
   // ---------- Drawing ----------
   // The drawing at detail scale, or laid out on a 16:9 slide with the callouts at the chosen size
   function sheetHtml() {
-    if (S.out !== "slide") return A.draw(S, true);
+    // Both layouts preview on a 16:9 slide, as they will be placed
     var t = A.fit(S, SLIDE.w - 2 * SLIDE.m, SLIDE.h - 2 * SLIDE.m, +S.pt || 14);
-    var svg = A.draw(Object.assign({}, S, { ks: t.ks }), true), ox = (SLIDE.w - t.w) / 2, oy = (SLIDE.h - t.h) / 2;
+    var svg = S.out === "drawing" ? A.draw(S, true) : A.draw(Object.assign({}, S, { ks: t.ks }), true), ox = (SLIDE.w - t.w) / 2, oy = (SLIDE.h - t.h) / 2;
     var inner = svg.replace(/^<svg /, '<svg x="' + ox.toFixed(2) + '" y="' + oy.toFixed(2) + '" ').replace(/ width="[\d.]+" height="[\d.]+"/, ' width="' + t.w.toFixed(2) + '" height="' + t.h.toFixed(2) + '"');
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + SLIDE.w + " " + SLIDE.h + '"><rect width="' + SLIDE.w + '" height="' + SLIDE.h + '" fill="#fff"/>' + inner +
       '<rect x="' + SLIDE.m + '" y="' + SLIDE.m + '" width="' + (SLIDE.w - 2 * SLIDE.m) + '" height="' + (SLIDE.h - 2 * SLIDE.m) + '" fill="none" stroke="#C9CDD6" stroke-dasharray="4 4" stroke-width="0.6"/></svg>';
@@ -86,7 +86,7 @@
     markSeg("asMode", S.mode);
     $("asGuide").hidden = S.mode !== "guide"; $("asEd").hidden = S.mode === "guide"; $("asType").hidden = S.mode === "guide";
     if (S.mode === "guide") $("asGuide").innerHTML = guideHtml();
-    S.view = S.view || "section"; S.out = S.out || "drawing"; S.pt = S.pt || "14"; S.side = S.side || "right";
+    S.view = S.view || "section"; S.out = S.out || "slide"; S.pt = S.pt || "14"; S.side = S.side || "right";
     markSeg("asType", S.type);
     SEGS.forEach(function (id) { markSeg(id, S[KEYS[id]] || (id === "asStuds" ? "4" : "")); });
     $("asStuds").hidden = S.view !== "plan" || S.type === "roof";
@@ -120,7 +120,7 @@
       var el = $("asRows").querySelector('.as-row[data-i="' + focus[0] + '"] [data-f="' + focus[1] + '"]');
       if (el) { el.focus(); try { el.setSelectionRange(focus[2], focus[2]); } catch (e) { /* not a text field */ } }
     }
-    $("asSheet").classList.toggle("full", S.out === "slide");
+    $("asSheet").classList.add("full");
     $("asSheet").innerHTML = sheetHtml();
   }
   // Framing picks under the cavity row: material, type, size and spacing, as the guided questions ask them

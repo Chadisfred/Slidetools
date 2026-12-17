@@ -2,6 +2,12 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.21.0] 2026-12-17
+
+### Changed
+
+1. Assembly builder: Drawing and On slide become Layout: Detail or Slide, and Place on slide places the layout picked. Detail sets the callouts as on the detail sheets, with the key below and text that scales with the drawing. Slide sets callout text in points, with a wall's key beside the drawing. Both preview on a 16:9 slide, and Slide is the default.
+
 ## [4.20.0] 2026-12-17
 
 ### Added
