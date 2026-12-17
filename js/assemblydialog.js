@@ -120,12 +120,12 @@
       var on = i === S.sel ? " on" : "";
       var row = '<div class="as-row' + on + '" data-i="' + i + '" draggable="true"><span class="as-grip" title="Drag to reorder">⋮⋮</span>' + A.swatch(l.m) +
         '<input data-f="text" value="' + esc(l.text) + '" title="' + esc(l.text) + '" placeholder="' + (i > 0 ? "Shares the callout above" : "Label") + '" aria-label="Label for layer ' + (i + 1) + '">' +
-        '<input class="as-th" data-f="t" value="' + (thin ? "" : esc(A.inch(l.t).replace('"', ""))) + '" ' + (thin ? 'disabled placeholder="line"' : "") + ' aria-label="Thickness in inches or mm">' +
+        '<input class="as-th" data-f="t" list="asSizes" value="' + (thin ? "" : esc(A.inch(l.t).replace('"', ""))) + '" ' + (thin ? 'disabled placeholder="line"' : "") + ' aria-label="Thickness in inches or mm">' +
         '<span class="as-mv"><button data-mv="-1" title="Move this layer up" aria-label="Move layer ' + (i + 1) + ' up"' + (i === 0 ? " disabled" : "") + '>▲</button>' +
         '<button data-mv="1" title="Move this layer down" aria-label="Move layer ' + (i + 1) + ' down"' + (i === S.layers.length - 1 ? " disabled" : "") + '>▼</button></span>' +
         '<button class="as-x" data-del title="Remove this layer">×</button></div>';
       var frame = l.frame !== undefined || (i === cf && m.k !== "joist") ? '<div class="as-row as-sub' + on + '" data-i="' + i + '"><span></span><span></span><input data-f="frame" value="' + esc(l.frame || "") + '" aria-label="Framing for layer ' + (i + 1) + '" placeholder="' +
-        (S.type === "wall" ? "Studs, size and spacing, e.g. 2x6 wood studs @ 16&quot; o.c." : "Framing, e.g. 2x10 joists @ 16&quot; o.c.") + '"><span></span><span></span><span></span></div>' + picksHtml(l, i) : "";
+        (S.type === "wall" ? "Studs, size and spacing, e.g. 2x6 wood studs @ 16&quot; o.c." : "Framing, e.g. 2x10 joists @ 16&quot; o.c.") + '"><span></span><span></span><span></span></div>' + picksHtml(l, i) : spHtml(l, i);
       return head + row + frame;
     }).join("") + (c0 >= 0 && c1 === S.layers.length - 1 ? sec(nm[1], hint[1], c1 + 1) + empty() : "");
     if (focus && focus[0] !== null) {
@@ -139,6 +139,8 @@
   function picksHtml(l, i) {
     var A = L.frameAnswers(l, S.type, S.interior);
     return '<div class="as-picks" data-i="' + i + '">' + L.framePicks(A).map(function (p) {
+      // Spacing is one click: buttons rather than a list
+      if (p.k === "oc") return ocHtml(p.o.map(function (o) { return o.v; }), p.v, "On center spacing", "oc");
       return '<label><span>' + esc(p.q.replace(/\?$/, "")) + '</span><select data-pick="' + p.k + '" aria-label="' + esc(p.q) + '">' + p.o.map(function (o) {
         return '<option value="' + esc(o.v) + '"' + (o.v === p.v ? " selected" : "") + ">" + esc(o.n) + "</option>";
       }).join("") + "</select></label>";
@@ -158,6 +160,18 @@
     if (at === "c") { S.sel = A.coreRange(S.layers)[2]; S.ins = null; } else { S.sel = -1; S.ins = +at; }
     render();
     var el = $("asRows").querySelector('[data-ins="' + at + '"]'); if (el) el.focus();
+  }
+  // On center spacing as a row of buttons. k "oc" answers the framing question, k "sp" sets a layer's own spacing
+  function ocHtml(vals, cur, label, k) {
+    return '<label><span>' + esc(label) + '</span><span class="as-seg as-oc" role="group" aria-label="' + esc(label) + '">' + vals.map(function (v) {
+      return '<button data-' + k + '="' + esc(v) + '" class="' + (String(cur) === String(v) ? "on" : "") + '" aria-pressed="' + (String(cur) === String(v)) + '">' + esc(v) + "&quot;</button>";
+    }).join("") + "</span></label>";
+  }
+  // Joists drawn in the layer itself, and resilient channels, keep their spacing on the layer
+  function spHtml(l, i) {
+    var k = L.M[l.m].k;
+    if (k !== "joist" && k !== "rc") return "";
+    return '<div class="as-picks" data-i="' + i + '">' + ocHtml(k === "rc" ? ["12", "16", "24"] : ["12", "16", "19.2", "24"], l.sp || L.M[l.m].sp, k === "rc" ? "Channel spacing" : "Joist spacing", "sp") + "</div>";
   }
   function edit(fn) { save(true); fn(); S.start = -1; render(); }
   function picked(e, attr) { var b = e.target.closest("[" + attr + "]"); return b ? b.getAttribute(attr) : null; }
@@ -210,6 +224,16 @@
     rows.addEventListener("click", function (e) {
       var hd = e.target.closest("[data-ins]");
       if (hd) { pickHead(hd); return; }
+      var ob = e.target.closest("[data-oc],[data-sp]");
+      if (ob) {
+        var j = +ob.closest("[data-i]").getAttribute("data-i");
+        edit(function () {
+          if (ob.hasAttribute("data-oc")) L.setFrame(S.layers, j, S.type, S.interior, "oc", ob.getAttribute("data-oc"));
+          else { var ly = S.layers[j], v = ob.getAttribute("data-sp"); ly.sp = +v; ly.text = String(ly.text || "").replace(/@\s*[\d.]+"\s*o\.c\./, "@ " + v + '" o.c.'); }
+          S.sel = j;
+        });
+        return;
+      }
       var row = e.target.closest(".as-row"); if (!row) return;
       var i = +row.getAttribute("data-i");
       S.ins = null;
@@ -236,6 +260,8 @@
       Array.prototype.forEach.call(rows.children, function (r) { r.classList.toggle("on", +r.getAttribute("data-i") === i); });
     });
     rows.addEventListener("focusin", function (e) {
+      // Typing in a thickness replaces it, so 3/4 typed over ½ reads as ¾
+      if (e.target.getAttribute && e.target.getAttribute("data-f") === "t") setTimeout(function () { try { e.target.select(); } catch (x) { /* not a text field */ } }, 0);
       var r = e.target.closest("[data-i]");
       if (!r || +r.getAttribute("data-i") === S.sel) return;
       S.sel = +r.getAttribute("data-i");
