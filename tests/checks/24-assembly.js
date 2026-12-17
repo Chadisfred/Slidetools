@@ -118,5 +118,25 @@ module.exports = [
       });
       t.eq(r, { blank: true, int: 2, picks: 'mat,ftype,size,oc', wood: 2.5, steel: true, sp: 16 }, 'framing picked by material, size and spacing');
     }
+  },
+  {
+    name: 'Assembly resilient channel: profiles across the studs in section, a strip with screws in plan',
+    async run(t) {
+      const p = await t.open();
+      const r = await p.evaluate(() => {
+        var L = ST.assemblyLib, S = L.settle({ kind: 'int' }), ls = L.build(S);
+        ls.splice(ls.length - 1, 0, L.Ly('rc'));
+        var st = { type: 'wall', view: 'section', labels: 'text', units: 'both', sel: -1, side: 'right', interior: true, layers: ls };
+        var bold = (ST.assembly.W.heavy * 1.3).toString(), heavy = 'stroke-width="' + ST.assembly.W.heavy + '"/>';
+        var sec = ST.assembly.draw(st, false), plan = ST.assembly.draw(Object.assign({}, st, { view: 'plan', studs: 3 }), false);
+        ST.assembly.draw(st, false);
+        return {
+          profile: (sec.match(new RegExp('stroke-width="' + bold + '" stroke-linejoin="miter"', 'g')) || []).length,
+          screws: (plan.match(/M[^"]*M[^"]*" fill="none" stroke="#000" stroke-width="0.84"\/>/g) || []).length >= 3 && plan.indexOf(heavy) >= 0,
+          label: ST.assembly.draw.parts.labels.some(l => /Resilient channel/.test(l.lines.join(' ')))
+        };
+      });
+      t.eq(r, { profile: 1, screws: true, label: true }, 'one channel in a 24 inch section, a screw at each stud in plan, and its callout');
+    }
   }
 ];

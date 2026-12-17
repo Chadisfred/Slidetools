@@ -133,6 +133,14 @@
     text: '2x10 floor joists @ 16" o.c.',
     sp: 16
   }, {
+    id: "rc",
+    g: "Framing",
+    n: "Resilient channel",
+    k: "rc",
+    t: 0.5,
+    text: 'Resilient channel @ 24" o.c.',
+    sp: 24
+  }, {
     id: "wrb",
     g: "Membranes",
     n: "Sheathing membrane",
