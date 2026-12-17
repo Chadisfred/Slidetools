@@ -265,5 +265,38 @@ module.exports = [
       await p.waitForSelector('#asShelf details[data-g="Framing"]', { state: 'attached' });
       t.eq(await p.evaluate(() => document.querySelector('#asShelf details[data-g="Framing"]').open), false, 'a folded shelf group stays folded after reopening');
     }
+  },
+  {
+    name: 'Assembly envelope defaults: vented roof, vapor control, sound floor, stucco, starters, staggered studs',
+    async run(t) {
+      const p = await t.open();
+      const r = await p.evaluate(() => {
+        var L = ST.assemblyLib, A = ST.assembly, S = L.settle, labels = ls => { A.draw({ type: L.typeOf(S(ls.a)), view: 'section', labels: 'text', units: 'in', sel: -1, layers: ls.l }, false); return A.draw.parts.labels.map(x => x.lines.join(' ')); };
+        var q = k => L.QS.filter(x => x.k === k)[0];
+        var vent = S({ kind: 'roof', ci: 'none' }), ventL = L.build(vent), hot = S({ kind: 'roof' }), hotL = L.build(hot);
+        var units = L.build(S({ kind: 'floor', floor: 'units' })), stucco = L.build(S({ kind: 'ext', clad: 'stucco' }));
+        var stag = L.build(S({ kind: 'ext', ftype: 'stag', cavt: '3.5' }));
+        var starts = L.STARTS.wall.filter(s => !s.int).map(s => s.L()).concat([L.STARTS.floor[1].L()]);
+        return {
+          ventCav: q('cav').o(vent).map(o => o.v), ventVb: vent.vb,
+          ventLabel: labels({ a: vent, l: ventL }).filter(x => /ventilated/.test(x))[0],
+          ventFirst: ventL.findIndex(l => l.ca) < ventL.findIndex(l => l.fx), hotVb: hot.vb,
+          roofLayers: hotL.filter(l => l.m === hot.ci).map(l => l.t),
+          abWall: q('ab').o(S({ kind: 'ext' })).map(o => o.v), slab: S({ kind: 'floor', floor: 'slab' }).ci,
+          units: units.slice(-3).map(l => l.m + ':' + l.text),
+          stucco: stucco.slice(0, 2).map(l => l.m),
+          startVcl: starts.map(ls => ls.some(l => l.m === 'vcl' || l.m === 'poly')),
+          startFrame: L.STARTS.wall.slice(0, 5).map(s => s.L().some(l => !!l.frame)),
+          stag: stag.filter(l => l.m === 'batt').length + ' ' + /each stud row/.test(stag.filter(l => l.fx)[0].text)
+        };
+      });
+      t.eq(r, {
+        ventCav: ['batt', 'none'], ventVb: 'vcl', ventLabel: 'Min. 2½" ventilated air space with baffles', ventFirst: true, hotVb: 'none',
+        roofLayers: [2.5, 2.5], abWall: ['wrb', 'abi'], slab: 'cb110',
+        units: ['rc:Resilient channel @ 24" o.c.', 'gyp:2 layers of ⅝" (16mm) Type X gypsum board', 'gyp:'],
+        stucco: ['stucco', 'bpaper'], startVcl: [true, true, true, true, true, true], startFrame: [true, true, true, true, true],
+        stag: '2 true'
+      }, 'the guided defaults and starters follow the envelope review');
+    }
   }
 ];

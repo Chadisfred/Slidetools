@@ -125,7 +125,8 @@
   var labelOf = function (l) {
     var m = mat(l.m),
       pre = l.pre !== undefined ? l.pre : m.pre || "";
-    return (l.tl !== undefined ? l.tl : m.tl) ? pre + size(l.t) + " " + l.text : l.text;
+    // lt names the product size when the drawn layer differs (a 9½" batt filling a 9¼" cavity)
+    return (l.tl !== undefined ? l.tl : m.tl) ? pre + size(l.lt || l.t) + " " + l.text : l.text;
   };
   var esc = ST.esc;
   var cv = document.createElement("canvas").getContext("2d");
@@ -404,7 +405,7 @@
     });
     if (c < 0) return [-1, -1, -1];
     var air = function (l) {
-      return l && mat(l.m).k === "gap" && !l.fx && !String(l.text || "").trim();
+      return l && !l.fx && l.frame === undefined && (l.ca && mat(l.m).k === "gap" || (mat(l.m).k === "gap" || l.m === layers[c].m) && !String(l.text || "").trim());
     };
     var e = c;
     while (air(layers[e + 1])) e++;
@@ -446,7 +447,9 @@
     var n = bands[i + 1],
       pv = bands[i - 1],
       air = function (x) {
-        return x && x.m.k === "gap" && !x.l.fx && !String(x.l.text || "").trim();
+        // The air beside a part fill, or the same insulation in the second row of staggered studs
+        // or a vent space kept under a roof deck (ca), which is named but still sits between the rafters
+        return x && !x.l.fx && x.l.frame === undefined && (x.l.ca && x.m.k === "gap" || (x.m.k === "gap" || x.l.m === b.l.m) && !String(x.l.text || "").trim());
       };
     if (b.m.k !== "gap" && air(n)) w += n.w;else if (b.m.k !== "gap" && air(pv)) {
       u0 = pv.u0;

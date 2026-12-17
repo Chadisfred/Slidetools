@@ -2,6 +2,24 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.25.0] 2026-12-17
+
+### Changed
+
+1. Assembly builder: a roof with no insulation above the deck is drawn vented, with a minimum 2½" ventilated air space with baffles under the deck, a Comfortbatt in the rafters and a vapor control layer.
+2. Assembly builder: a roof with a Comfortbatt in the rafters takes a vapor control layer by default.
+3. Assembly builder: a floor between units defaults to resilient channel and 2 layers of ⅝" Type X gypsum board, and asks whether to use the channel.
+4. Assembly builder: stucco has building paper as a bond break behind the lath.
+5. Assembly builder: exterior walls always have an air barrier, so the guided question no longer offers No.
+6. Assembly builder: a slab on grade defaults to Comfortboard 110.
+7. Assembly builder: the steel panel and stucco wall starters and the exposed floor starter have a vapor control layer, and every exterior wall starter names its framing.
+
+### Fixed
+
+1. Assembly builder: staggered studs have insulation in both stud rows, with one callout.
+2. Assembly builder: roof insulation in layers is drawn and labelled at each layer's thickness.
+3. Assembly builder: a batt that is thicker than its framing, such as 9½" in a 2x10, keeps its own thickness in the callout.
+
 ## [4.24.2] 2026-12-17
 
 ### Fixed
