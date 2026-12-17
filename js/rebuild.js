@@ -196,7 +196,7 @@
   var NS_CT = "http://schemas.openxmlformats.org/package/2006/content-types";
   var IMAGE_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image";
   var NS_R_DOC = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-  var TYPES = { png: "image/png", jpeg: "image/jpeg", gif: "image/gif", bmp: "image/bmp" };
+  var TYPES = { png: "image/png", jpeg: "image/jpeg", gif: "image/gif", bmp: "image/bmp", svg: "image/svg+xml" };
   function mediaHelper(files, slideName) {
     var relsName = slideName.replace(/slides\/(slide\d+\.xml)$/, "slides/_rels/$1.rels"), docs = {}, added = [], n = 0;
     function open(name, fallback) {
@@ -211,7 +211,7 @@
       part: function (name) {
         return files.some(function (x) { return x.name === name; }) ? open(name) : null;
       },
-      // bytes: Uint8Array, ext: png, jpeg, gif or bmp. Returns the relationship id.
+      // bytes: Uint8Array, ext: png, jpeg, gif, bmp or svg. Returns the relationship id.
       addImage: function (bytes, ext) {
         var names = files.map(function (f) { return f.name; }).concat(added.map(function (f) { return f.name; }));
         var name; do { n++; name = "ppt/media/slidetools" + n + "." + ext; } while (names.indexOf(name) >= 0);
@@ -462,17 +462,20 @@
   // Shared by the tools that write new shapes into a slide: Elements and Charts. Sizes in points.
   function emu(pt) { return Math.round(pt * EMU); }
   function safe(t) { return ST.esc(t); }
-  // runs: [{ t, b, i, sz, c (colour XML), mj (heading font), font (a font name, instead of the theme fonts) }]
+  // runs: [{ t, b, i, sz, c (colour XML), mj (heading font), font (a font name, instead of the theme fonts), br (a line
+  // break before this run) }]. o: { align, bullet, marL, hang (a hanging indent in points), lead (exact line spacing in
+  // points), spcBef, spcAft }
   function para(runs, o) {
     o = o || {};
-    var ppr = "";
-    var attrs = (o.align ? ' algn="' + o.align + '"' : "") + (o.bullet ? ' marL="' + emu(o.marL) + '" indent="' + emu(-o.marL) + '"' : ' marL="0" indent="0"');
-    var inner = (o.spcBef ? '<a:spcBef><a:spcPts val="' + Math.round(o.spcBef * 100) + '"/></a:spcBef>' : "") +
+    var ppr = "", ind = o.bullet ? o.marL : o.hang;
+    var attrs = (o.align ? ' algn="' + o.align + '"' : "") + (ind ? ' marL="' + emu(ind) + '" indent="' + emu(-ind) + '"' : ' marL="0" indent="0"');
+    var inner = (o.lead ? '<a:lnSpc><a:spcPts val="' + Math.round(o.lead * 100) + '"/></a:lnSpc>' : "") + (o.spcBef ? '<a:spcBef><a:spcPts val="' + Math.round(o.spcBef * 100) + '"/></a:spcBef>' : "") +
+      (o.spcAft ? '<a:spcAft><a:spcPts val="' + Math.round(o.spcAft * 100) + '"/></a:spcAft>' : "") +
       (o.bullet ? '<a:buClr>' + o.bullet.c + '</a:buClr><a:buSzPct val="100000"/><a:buFont typeface="Arial"/><a:buChar char="' + o.bullet.ch + '"/>' : "<a:buNone/>");
     ppr = "<a:pPr" + attrs + ">" + inner + "</a:pPr>";
     var body = runs.map(function (r) {
       var rpr = '<a:rPr lang="en-US" sz="' + Math.round(r.sz * 100) + '"' + (r.b ? ' b="1"' : ' b="0"') + (r.i ? ' i="1"' : "") + ' dirty="0"><a:solidFill>' + r.c + '</a:solidFill><a:latin typeface="' + safe(r.font || (r.mj ? "+mj-lt" : "+mn-lt")) + '"/>' + (r.font ? '<a:cs typeface="' + safe(r.font) + '"/>' : "") + "</a:rPr>";
-      return "<a:r>" + rpr + "<a:t>" + safe(r.t) + "</a:t></a:r>";
+      return (r.br ? "<a:br>" + rpr + "</a:br>" : "") + "<a:r>" + rpr + "<a:t>" + safe(r.t) + "</a:t></a:r>";
     }).join("");
     var end = runs[0] ? '<a:endParaRPr lang="en-US" sz="' + Math.round(runs[0].sz * 100) + '" dirty="0"/>' : "";
     return "<a:p>" + ppr + body + end + "</a:p>";
@@ -488,6 +491,27 @@
     var tx = o.text || txBody([para([{ t: "", sz: 12, c: colourXml("tx1") }])], { l: 0, t: 0, r: 0, b: 0 });
     return '<p:sp><p:nvSpPr><p:cNvPr id="' + id + '" name="' + safe(name) + '"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>' +
       '<p:spPr>' + xf + '<a:prstGeom prst="' + (o.geom || "rect") + '">' + (o.adj ? "<a:avLst>" + Object.keys(o.adj).map(function (k) { return '<a:gd name="' + k + '" fmla="val ' + Math.round(o.adj[k]) + '"/>'; }).join("") + "</a:avLst>" : "<a:avLst/>") + "</a:prstGeom>" + fill + lineXml(o.line ? emu(o.line.w) : 0, o.line ? o.line.c : null) + "</p:spPr>" + tx + "</p:sp>";
+  }
+  // A line through points [[x, y], ...] in points, as a freeform shape, so it can be edited with Edit Points.
+  // o: { w (weight), c (colour XML), head: a PowerPoint arrowhead at the end (triangle, arrow, stealth, oval), headW, headLen }
+  function freeform(id, name, pts, o) {
+    var xs = pts.map(function (p) { return p[0]; }), ys = pts.map(function (p) { return p[1]; });
+    var x0 = Math.min.apply(Math, xs), y0 = Math.min.apply(Math, ys), cw = Math.max(emu(Math.max.apply(Math, xs) - x0), 1), ch = Math.max(emu(Math.max.apply(Math, ys) - y0), 1);
+    var pt = function (p) { return '<a:pt x="' + emu(p[0] - x0) + '" y="' + emu(p[1] - y0) + '"/>'; };
+    var path = "<a:moveTo>" + pt(pts[0]) + "</a:moveTo>" + pts.slice(1).map(function (p) { return "<a:lnTo>" + pt(p) + "</a:lnTo>"; }).join("");
+    var head = o.head ? '<a:tailEnd type="' + o.head + '" w="' + (o.headW || "med") + '" len="' + (o.headLen || "med") + '"/>' : "";
+    return '<p:sp><p:nvSpPr><p:cNvPr id="' + id + '" name="' + safe(name) + '"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="' + emu(x0) + '" y="' + emu(y0) + '"/><a:ext cx="' + cw + '" cy="' + ch + '"/></a:xfrm>' +
+      '<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="' + cw + '" h="' + ch + '" fill="none">' + path + "</a:path></a:pathLst></a:custGeom><a:noFill/>" +
+      '<a:ln w="' + emu(o.w) + '" cap="flat"><a:solidFill>' + o.c + '</a:solidFill><a:miter lim="800000"/>' + head + "</a:ln></p:spPr>" +
+      '<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="en-US" dirty="0"/></a:p></p:txBody></p:sp>';
+  }
+  // A picture filling box b. rId is a PNG; svgId, when given, is an SVG that PowerPoint draws instead, keeping
+  // the PNG for versions that can't show SVG.
+  function picture(id, name, b, rId, svgId) {
+    var svg = svgId ? '<a:extLst><a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}"><asvg:svgBlip xmlns:asvg="http://schemas.microsoft.com/office/drawing/2016/SVG/main" r:embed="' + svgId + '"/></a:ext></a:extLst>' : "";
+    return '<p:pic xmlns:p="' + NS_P + '" xmlns:a="' + NS_A + '" xmlns:r="' + NS_R_DOC + '"><p:nvPicPr><p:cNvPr id="' + id + '" name="' + safe(name) + '"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>' +
+      '<p:blipFill><a:blip r:embed="' + rId + '">' + svg + '</a:blip><a:stretch><a:fillRect/></a:stretch></p:blipFill>' +
+      '<p:spPr><a:xfrm><a:off x="' + emu(b.x) + '" y="' + emu(b.y) + '"/><a:ext cx="' + emu(b.w) + '" cy="' + emu(b.h) + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>';
   }
   function group(id, name, b, kids) {
     return '<p:grpSp xmlns:p="' + NS_P + '" xmlns:a="' + NS_A + '"><p:nvGrpSpPr><p:cNvPr id="' + id + '" name="' + safe(name) + '"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>' +
@@ -543,7 +567,7 @@
     return { l: v("l"), t: v("t"), r: v("r"), b: v("b") };
   }
 
-  ST.rebuild = { NS_P: NS_P, read: read, maxId: maxId, readCrop: readCrop, resolvePath: resolvePath, relsPath: relsPath, colourXml: colourXml, specXml: specXml, solidXml: solidXml, lineXml: lineXml, shapes: { para: para, txBody: txBody, sp: sp, group: group, table: table, textH: textH, textW: textW }, relations: relations, NS_R_DOC: NS_R_DOC, NS_A: NS_A, EMU: EMU, crc32: crc32, writeZip: writeZip, bytesToB64: bytesToB64,
+  ST.rebuild = { NS_P: NS_P, read: read, maxId: maxId, readCrop: readCrop, resolvePath: resolvePath, relsPath: relsPath, colourXml: colourXml, specXml: specXml, solidXml: solidXml, lineXml: lineXml, shapes: { para: para, txBody: txBody, sp: sp, freeform: freeform, picture: picture, group: group, table: table, textH: textH, textW: textW }, relations: relations, NS_R_DOC: NS_R_DOC, NS_A: NS_A, EMU: EMU, crc32: crc32, writeZip: writeZip, bytesToB64: bytesToB64,
                  kids: kids, kid: kid, make: make, cNvPr: cNvPr, xfrmOf: xfrmOf, readBox: readBox, writeBox: writeBox,
                  matchShapes: matchShapes, missText: missText, supported: supported, edit: edit, _mediaHelper: mediaHelper,
                  isBusy: function () { return busy; }, lastSwap: function () { return lastSwap; } };
