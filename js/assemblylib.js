@@ -162,6 +162,13 @@
     t: 0,
     text: "Vapor control layer"
   }, {
+    id: "bpaper",
+    g: "Membranes",
+    n: "Building paper",
+    k: "wrb",
+    t: 0,
+    text: "Building paper (bond break)"
+  }, {
     id: "poly",
     g: "Membranes",
     n: "Polyethylene",
@@ -274,30 +281,33 @@
       text: M[id].text
     }, o || {});
   };
+  // Starter cavities name their framing, as the guided ones do
+  var wood = function (size, t) {
+    return { t: t, frame: size + ' wood studs @ 16" o.c.', fx: { mat: "wood", ft: "std", sp: 16, d: t } };
+  };
+  var steel = function () {
+    return { t: 6, frame: '6" steel stud framed wall @ 16" o.c.', fx: { mat: "steel", ft: "std", sp: 16, d: 6 } };
+  };
+  var TYPEX = '2 layers of ⅝" (16mm) Type X gypsum board';
   var STARTS = {
     wall: [{
       n: "Wood frame, light cladding",
       L: function () {
-        return [Ly("lap"), Ly("strap"), Ly("cb80"), Ly("wrb"), Ly("ply"), Ly("batt"), Ly("poly", {
+        return [Ly("lap"), Ly("strap"), Ly("cb80"), Ly("wrb"), Ly("ply"), Ly("batt", wood("2x6", 5.5)), Ly("poly", {
           text: "Polyethylene sheet"
         }), Ly("gyp")];
       }
     }, {
       n: "Wood frame, brick",
       L: function () {
-        return [Ly("brick"), Ly("gap"), Ly("cb80"), Ly("wrb"), Ly("ply"), Ly("batt"), Ly("vcl"), Ly("gyp")];
+        return [Ly("brick"), Ly("gap"), Ly("cb80"), Ly("wrb"), Ly("ply"), Ly("batt", wood("2x6", 5.5)), Ly("vcl"), Ly("gyp")];
       }
     }, {
       n: "Steel frame, brick",
       L: function () {
         return [Ly("brick"), Ly("gap"), Ly("cavity"), Ly("wrb", {
           text: "Self-adhered vapor permeable membrane (AB/WRB)"
-        }), Ly("egyp"), Ly("batt", {
-          t: 6,
-          fx: {
-            mat: "steel"
-          }
-        }), Ly("vcl"), Ly("gyp", {
+        }), Ly("egyp"), Ly("batt", steel()), Ly("vcl"), Ly("gyp", {
           t: 0.625
         })];
       }
@@ -310,12 +320,7 @@
           pre: ""
         }), Ly("cb80", {
           t: 3
-        }), Ly("wrb"), Ly("egyp"), Ly("batt", {
-          t: 6,
-          fx: {
-            mat: "steel"
-          }
-        }), Ly("gyp", {
+        }), Ly("wrb"), Ly("egyp"), Ly("batt", steel()), Ly("vcl"), Ly("gyp", {
           t: 0.625,
           text: "Interior finishes"
         })];
@@ -323,16 +328,15 @@
     }, {
       n: "Stucco",
       L: function () {
-        return [Ly("stucco"), Ly("cb110", {
+        return [Ly("stucco"), Ly("bpaper"), Ly("cb110", {
           t: 1.5,
           text: "ROCKWOOL Comfortboard® 80/110"
         }), Ly("wrb"), Ly("ply", {
           text: "Exterior sheathing"
-        }), Ly("batt", {
-          t: 3.5,
+        }), Ly("batt", Object.assign(wood("2x4", 3.5), {
           pre: "",
           text: "ROCKWOOL Comfortbatt®"
-        }), Ly("gyp", {
+        })), Ly("vcl"), Ly("gyp", {
           text: "Interior finishes"
         })];
       }
@@ -357,7 +361,7 @@
     }, {
       n: "Exposed floor",
       L: function () {
-        return [Ly("subfl"), Ly("jbatt"), Ly("cb80"), Ly("strap", {
+        return [Ly("subfl"), Ly("vcl"), Ly("jbatt"), Ly("cb80"), Ly("strap", {
           text: "strapping"
         }), Ly("gyp", {
           text: "Soffit finish"
@@ -369,8 +373,12 @@
         return [Ly("subfl"), Ly("joist", {
           text: "2x10 floor joists @ 16\" o.c., ROCKWOOL Safe'n'Sound® between",
           fill: "sns"
+        }), Ly("rc"), Ly("gyp", {
+          t: 0.625,
+          text: TYPEX
         }), Ly("gyp", {
-          t: 0.625
+          t: 0.625,
+          text: ""
         })];
       }
     }],
@@ -462,6 +470,9 @@
   };
   var isWall = function (A) {
     return A.kind === "ext" || A.kind === "int";
+  };
+  var units = function (A) {
+    return A.kind === "floor" && A.floor === "units";
   };
   var framed = function (A) {
     return !(A.kind === "floor" && A.floor === "slab");
@@ -656,7 +667,7 @@
       return [opt("cb80", "ROCKWOOL Comfortboard® 80", "", "cb80"), opt("cb110", "ROCKWOOL Comfortboard® 110", "", "cb110")].concat(A.kind === "ext" ? [opt("cavity", "ROCKWOOL CAVITYROCK®", "Behind brick and masonry", "cavity")] : []).concat(A.kind === "roof" ? [opt("toprock", "ROCKWOOL TOPROCK® DD", "", "toprock")] : []).concat(A.kind === "floor" && A.floor === "slab" ? [] : [opt("none", "None")]);
     },
     d: function (A) {
-      return A.kind === "ext" && A.clad === "brick" ? "cavity" : "cb80";
+      return A.kind === "ext" && A.clad === "brick" ? "cavity" : A.kind === "floor" && A.floor === "slab" ? "cb110" : "cb80";
     }
   }, {
     k: "cit",
@@ -693,7 +704,7 @@
       return A.kind === "ext" || A.kind === "roof" && A.ci !== "none";
     },
     o: function (A) {
-      return [opt("wrb", "Yes, vapor permeable", A.kind === "ext" ? "Sheathing membrane (AB/WRB)" : "", "wrb"), opt("abi", "Yes, vapor impermeable", "", "abi"), opt("none", "No")];
+      return [opt("wrb", "Yes, vapor permeable", A.kind === "ext" ? "Sheathing membrane (AB/WRB)" : "", "wrb"), opt("abi", "Yes, vapor impermeable", "", "abi")].concat(A.kind === "ext" ? [] : [opt("none", "No")]);
     },
     d: function () {
       return "wrb";
@@ -706,7 +717,17 @@
       return [opt("vcl", "Vapor control layer", "", "vcl"), opt("poly", "Polyethylene sheet", "", "poly"), opt("none", "None")];
     },
     d: function (A) {
-      return A.kind === "floor" && A.floor === "slab" ? "poly" : A.kind === "roof" ? "none" : "vcl";
+      return A.kind === "floor" && A.floor === "slab" ? "poly" : A.kind === "roof" && A.cav !== "batt" ? "none" : "vcl";
+    }
+  }, {
+    k: "rc",
+    q: "Resilient channel under the joists?",
+    when: units,
+    o: function () {
+      return [opt("rc", "Resilient channel", "Ceiling board hung on the channel", "rc"), opt("none", "None")];
+    },
+    d: function () {
+      return "rc";
     }
   }, {
     k: "fin",
@@ -715,10 +736,10 @@
     },
     when: framed,
     o: function (A) {
-      return [opt("0.5", '½" gypsum board', "", "gyp"), opt("0.625", '⅝" gypsum board', "", "gyp")].concat(A.kind === "int" || A.kind === "floor" && A.floor === "units" ? [opt("2x0.625", '2 layers of ⅝" gypsum', "", "gyp")] : []).concat(A.kind === "roof" ? [opt("opt", "Optional interior finishes", "Drawn dashed", "gyp")] : []).concat([opt("none", "None")]);
+      return [opt("0.5", '½" gypsum board', "", "gyp"), opt("0.625", '⅝" gypsum board', "", "gyp")].concat(A.kind === "int" || A.kind === "floor" && A.floor === "units" ? [opt("2x0.625", units(A) ? '2 layers of ⅝" Type X gypsum' : '2 layers of ⅝" gypsum', "", "gyp")] : []).concat(A.kind === "roof" ? [opt("opt", "Optional interior finishes", "Drawn dashed", "gyp")] : []).concat([opt("none", "None")]);
     },
     d: function (A) {
-      return A.kind === "roof" ? "opt" : A.kind === "int" || A.kind === "floor" && A.floor === "units" ? "0.625" : "0.5";
+      return A.kind === "roof" ? "opt" : units(A) ? "2x0.625" : A.kind === "int" ? "0.625" : "0.5";
     }
   }];
   var active = function (A) {
@@ -747,9 +768,14 @@
   function cavOpts(A) {
     if (A.kind === "int") return A.mat === "steel" ? ["afb", "sns", "none"] : ["sns", "afb", "none"];
     if (A.kind === "floor") return A.floor === "units" ? ["sns", "batt", "none"] : ["batt", "sns", "none"];
-    if (A.kind === "roof") return ["optbatt", "batt", "none"];
+    if (A.kind === "roof") return vent(A) ? ["batt", "none"] : ["optbatt", "batt", "none"];
     return ["batt", "none"];
   }
+  // A roof with nothing above the deck is vented: the rafters keep a ventilated air space under the deck
+  var VENT = 2.5;
+  var vent = function (A) {
+    return A.kind === "roof" && A.ci === "none";
+  };
   var frameMat = function (A) {
     return isWall(A) ? A.mat : A.jtype === "ijoist" ? "ijoist" : "wood";
   };
@@ -757,7 +783,7 @@
   function fits(A, p) {
     if (p === "none" || p === "optbatt") return [1];
     var t = SIZES[p],
-      D = cavityDepth(A);
+      D = cavityDepth(A) - (vent(A) ? VENT : 0);
     if (!t || !D) return [];
     var list = t[frameMat(A)] || t.wood || [];
     return list.filter(function (x) {
@@ -810,16 +836,30 @@
       pre: "",
       tl: 0
     })];
-    var t = Math.min(D, +A.cavt || D),
+    var V = vent(A) ? VENT : 0,
+      t = Math.min(D - V, +A.cavt || D),
       m = A.cav === "batt" ? "batt" : A.cav;
     out.push(Ly(m, Object.assign({
       t: t,
       frame: fr,
       fx: fx,
       text: BATT[A.cav]
-    }, D - t > 0.4 ? {
+    }, +A.cavt > D + 0.01 ? {
+      lt: +A.cavt
+    } : {}, D - t > 0.4 ? {
       pre: ""
     } : {})));
+    // A vented roof keeps its air space under the deck, above the batt
+    if (V) {
+      out.unshift(Ly("gap", {
+        t: D - t,
+        lt: V,
+        text: "ventilated air space with baffles",
+        pre: "Min. ",
+        ca: 1
+      }));
+      return out;
+    }
     // A part fill leaves an air space. In a floor the batt sits flush with the bottom of the joists, so the air is above it
     if (D - t > 0.4) {
       var g = Ly("gap", {
@@ -828,7 +868,27 @@
       });
       if (A.kind === "floor") out.unshift(g);else out.push(g);
     }
-    return out;
+    return bothRows(out);
+  }
+  // Staggered studs leave a cavity on each side of the wall: the insulation goes in both. The rest of the depth beside
+  // a part fill takes the same product (one callout) rather than air, and goes back to air when the studs stop being
+  // staggered
+  function bothRows(layers) {
+    var plain = function (x) { return x && !x.fx && x.frame === undefined && !String(x.text || "").trim(); };
+    layers.forEach(function (l, i) {
+      var n = layers[i + 1];
+      if (!l.fx || !plain(n)) return;
+      var stag = l.fx.ft === "stag" && M[l.m].k === "batt", row = " in each stud row";
+      if (stag && n.m === "gap") {
+        // Drawn to fill the second row, labelled as the same product in each row
+        layers[i + 1] = Ly(l.m, { t: n.t, text: "", pre: "" });
+        if (l.text.indexOf(row) < 0) l.text += row;
+      } else if (!stag && n.m === l.m && M[l.m].k === "batt") {
+        layers[i + 1] = Ly("gap", { t: n.t, text: "" });
+        l.text = l.text.replace(row, "");
+      }
+    });
+    return layers;
   }
   var finish = function (A, side) {
     if (A.fin === "none") return [];
@@ -838,7 +898,7 @@
     // Two layers are drawn as two boards, with one callout on the first
     if (A.fin === "2x0.625") return [Ly("gyp", {
       t: 0.625,
-      text: '2 layers of ⅝" (16mm) gypsum board'
+      text: units(A) ? TYPEX : '2 layers of ⅝" (16mm) gypsum board'
     }), Ly("gyp", {
       t: 0.625,
       text: ""
@@ -859,7 +919,7 @@
       var clad = {
         lap: [Ly("lap"), Ly("strap")],
         brick: [Ly("brick"), Ly("gap")],
-        stucco: [Ly("stucco")],
+        stucco: [Ly("stucco"), Ly("bpaper")],
         steel: [Ly("steel"), Ly("gap", {
           t: 1,
           text: "intermittent cladding attachment and air space",
@@ -867,7 +927,7 @@
         })],
         cmp: [Ly("cmp"), Ly("gap", {
           t: 1.5,
-          text: "Air space",
+          text: "air space",
           pre: ""
         })]
       }[A.clad];
@@ -900,10 +960,13 @@
         text: "Combustible roof deck"
       }) : Ly("ncdeck"));
       if (A.ci !== "none") {
-        var n = Math.round(+A.cit / 2.5);
+        // Each layer is drawn at its own share of the chosen total, so 5" in 2 layers draws and labels 2½" each
+        var n = Math.max(1, Math.round(+A.cit / 2.5));
         for (var i = 0; i < n; i++) L.push(Ly(A.ci, i ? {
+          t: +A.cit / n,
           text: ""
         } : {
+          t: +A.cit / n,
           text: M[A.ci].text + (n > 1 ? ", " + n + " layers, joints offset and staggered" : "")
         }));
       }
@@ -921,6 +984,7 @@
       }), Ly("gravel")]));
     } else {
       L.push.apply(L, [Ly("subfl")].concat((A.floor === "exposed" ? vbar(A) : []).slice(), cavity(A)));
+      if (units(A) && A.rc === "rc") L.push(Ly("rc"));
       if (A.floor === "exposed") {
         if (A.ci !== "none") L.push(Ly(A.ci, {
           t: +A.cit
@@ -973,7 +1037,7 @@
     l.fx = { mat: frameMat(A), ft: isWall(A) ? A.ftype || "std" : "std", sp: +oc(A), d: D };
     l.frame = frameText(A);
     var air = [layers[i + 1], layers[i - 1]].filter(function (x) {
-      return x && x.m === "gap" && !x.fx && x.frame === undefined && !String(x.text || "").trim();
+      return x && (x.m === "gap" || x.m === l.m) && !x.fx && x.frame === undefined && !String(x.text || "").trim();
     })[0];
     if (l.m !== "gap" && l.t < was - 0.01) {
       l.t = Math.min(l.t, D);
@@ -981,7 +1045,7 @@
       if (air && air.t < 0.01) layers.splice(layers.indexOf(air), 1);
       else if (!air && D - l.t > 0.4) layers.splice(i + 1, 0, Ly("gap", { t: D - l.t, text: "" }));
     } else l.t = D;
-    return layers;
+    return bothRows(layers);
   }
   // Insulation id put between the studs or joists of the framed layer at i. It keeps the framing, takes the largest
   // product size that fits the cavity (Comfortbatt fills it), and leaves the rest as an air space: above the batt in a
@@ -995,7 +1059,7 @@
     var n = Ly(id, o);
     layers[i] = n;
     var air = [layers[i + 1], layers[i - 1]].filter(function (x) {
-      return x && x.m === "gap" && !x.fx && x.frame === undefined && !String(x.text || "").trim();
+      return x && (x.m === "gap" || M[x.m].k === "batt") && !x.fx && x.frame === undefined && !String(x.text || "").trim();
     })[0];
     if (air) layers.splice(layers.indexOf(air), 1);
     i = layers.indexOf(n);
@@ -1003,6 +1067,7 @@
       var g = Ly("gap", { t: D - t, text: "" });
       if (type === "floor") { layers.splice(i, 0, g); i++; } else layers.splice(i + 1, 0, g);
     }
+    bothRows(layers);
     return i;
   }
   // A new assembly: the framing alone, empty, ready for layers from the shelf
