@@ -2,6 +2,12 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.20.0] 2026-12-17
+
+### Added
+
+1. Assembly builder: Resilient channel, a new layer under Framing (RC-1, ½" deep, 24" o.c.). It runs across the framing, so a section along the studs or joists shows its profile at each spacing, with the mounting flange on the framing and the face under the board. Plan and Across joists show it as a strip, with a screw through the flange into each stud or joist.
+
 ## [4.19.0] 2026-12-17
 
 ### Added

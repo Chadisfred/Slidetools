@@ -170,6 +170,12 @@
     var line = function (a, c, b, d, wt, dash) {
       return path([[a, c], [b, d]], 'fill="none" stroke="#000" stroke-width="' + wt + '"' + (dash ? ' stroke-dasharray="' + dash + '" stroke-linecap="' + (/^0 /.test(dash) || dash.includes(" 0 ") ? "round" : "butt") + '"' : ""));
     };
+    // A screw from its head (h) to its tip (t), both [u, v]: the shank with a short head across it
+    var screw = function (h, t) {
+      var a = P(h[0], h[1]), b = P(t[0], t[1]), dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, hw = 0.2 * S18;
+      var nx = -dy / L * hw, ny = dx / L * hw;
+      return '<path d="M' + f(a[0]) + "," + f(a[1]) + "L" + f(b[0]) + "," + f(b[1]) + "M" + f(a[0] + nx) + "," + f(a[1] + ny) + "L" + f(a[0] - nx) + "," + f(a[1] - ny) + '" fill="none" stroke="#000" stroke-width="' + W.heavy + '"/>';
+    };
     var clip = ctx.id + "c";
     var inClip = function (s) {
       return '<g clip-path="url(#' + clip + ')">' + s + "</g>";
@@ -232,6 +238,33 @@
       for (var _v2 = sp / 2; _v2 < Lv - face / 2; _v2 += sp) {
         o.push(rect(u0, u0 + w, _v2 - face / 2, _v2 + face / 2, 'fill="#fff" stroke="#000" stroke-width="' + W.heavy + '"'));
         o.push(line(u0, _v2 - face / 2, u0 + w, _v2 + face / 2, W.sym) + line(u0, _v2 + face / 2, u0 + w, _v2 - face / 2, W.sym));
+      }
+    }
+    if (k === "rc") {
+      // Resilient channel (RC-1): a ½" deep steel channel across the framing. Its mounting flange is screwed to each
+      // stud or joist and the board is screwed to its face, so the board never touches the framing. Cut across, as in a
+      // section along the studs, it shows its profile at its spacing; in plan it runs along the cut as a continuous strip.
+      var dir = ctx.flip ? 1 : -1,
+        us = ctx.flip ? u0 : u0 + w,
+        uf = us + dir * w,
+        rq = S18,
+        bold = W.heavy * 1.3;
+      var at = function (du, v) {
+        return [us + dir * du, v];
+      };
+      if (ctx.plan) {
+        o.push(line(uf, 0, uf, Lv, bold) + line(us + dir * 0.06 * rq, 0, us + dir * 0.06 * rq, Lv, W.sym));
+        (ctx.studs || []).forEach(function (c) {
+          o.push(screw(at(0.12 * rq, c), at(-1 * rq, c)));
+        });
+      } else {
+        var rsp = (l.sp || m.sp || 24) * rq,
+          rn = Math.max(1, Math.floor(Lv / rsp)),
+          s0 = (Lv - (rn - 1) * rsp) / 2 - 1.1 * rq;
+        for (var ri = 0; ri < rn; ri++) {
+          var v0 = s0 + ri * rsp;
+          o.push(path([at(0.04 * rq, v0), at(0.04 * rq, v0 + 0.625 * rq), at(w, v0 + 0.9 * rq), at(w, v0 + 2.15 * rq), at(w - 0.15 * rq, v0 + 2.25 * rq)], 'fill="none" stroke="#000" stroke-width="' + bold + '" stroke-linejoin="miter"'));
+        }
       }
     }
     if (k === "ply") {
@@ -606,6 +639,7 @@
       ctx.id = "L" + b.i;
       // A layer past the wall's structure faces the other side
       ctx.flip = b.i > (core >= 0 ? core : (bands.length - 1) / 2);
+      ctx.studs = mem ? mem.c : null;
       ctx.bays = mem && mem.full && b.m.k === "batt" && b.u0 >= fr.u0 - 0.5 && b.u0 + b.w <= fr.u0 + fr.w + 0.5 ? mem.bays(Lv) : null;
       body.push(layerSvg(b.l, b.u0, b.w, Lv, P, ctx));
     });
@@ -618,7 +652,7 @@
         uu = b ? b.u0 : T;
       var ka = a && a.m.k,
         kb = b && b.m.k;
-      if ((!a || soft(ka)) && (!b || soft(kb))) continue;
+      if ((!a || soft(ka) || ka === "rc") && (!b || soft(kb) || kb === "rc")) continue;
       // Cladding drawn by its own profile: no outer face line, a light line on the strapping face
       if (clad(ka) || clad(kb)) {
         if (!a || !b || ka === "rpanel" || kb === "rpanel") continue;
