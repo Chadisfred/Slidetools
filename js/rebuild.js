@@ -287,7 +287,7 @@
     deck.load("items/id");
     var slide, result, before, shapes;
     return context.sync().then(function () {
-      if (!sel.items.length) throw new Error("No slide");
+      if (!sel.items.length) throw stop("Click a slide first, then try again.");
       slide = sel.items[0];
       shapes = slide.shapes; shapes.load("items/id,items/left,items/top,items/width,items/height");
       var data = slide.exportAsBase64();
@@ -360,7 +360,7 @@
     var sel = context.presentation.getSelectedSlides();
     sel.load("items/id");
     return context.sync().then(function () {
-      if (!sel.items.length) throw new Error("No slide");
+      if (!sel.items.length) throw stop("Click a slide first, then try again.");
       return exportParts(context, sel.items[0]);
     }).then(function (files) {
       var part = files.filter(function (f) { return /^ppt\/slides\/slide\d+\.xml$/.test(f.name); })[0];

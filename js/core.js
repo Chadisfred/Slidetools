@@ -64,7 +64,8 @@
   // Styles, colours and presets are saved as JSON in presentation tags, split into parts
   // because a tag holds a limited length: KEY_N is the number of parts, KEY_0... the parts.
   // Lists asked for together are read together: two round trips for all of them.
-  var TAG_PART = 2000, tagCache = {}, tagQueue = null;
+  // KEY_TOP, when a list saves one, is the highest item id the list has ever handed out.
+  var TAG_PART = 2000, tagCache = {}, tagQueue = null, tops = {};
   ST.tagStore = {
     // Resolves to the saved value, or null when nothing is saved. Read once, then cached.
     get: function (key) {
@@ -79,7 +80,8 @@
       tagCache[key].catch(function () { delete tagCache[key]; });
       return tagCache[key];
     },
-    save: function (key, value) {
+    // top (optional): saved as KEY_TOP in the same round trip
+    save: function (key, value, top) {
       tagCache[key] = Promise.resolve(value);
       var text = JSON.stringify(value), parts = [];
       for (var i = 0; i < text.length; i += TAG_PART) parts.push(text.slice(i, i + TAG_PART));
@@ -91,12 +93,15 @@
           parts.forEach(function (p, i) { tags.add(key + "_" + i, p); });
           for (var j = parts.length; j < oldN; j++) tags.delete(key + "_" + j);
           tags.add(key + "_N", String(parts.length));
+          if (top) tags.add(key + "_TOP", String(top));
           return context.sync();
         });
       });
     },
+    // The KEY_TOP read with the list, or 0 when none was saved
+    top: function (key) { return tops[key] || 0; },
     // For testing: forget what was read
-    clear: function () { tagCache = {}; }
+    clear: function () { tagCache = {}; tops = {}; }
   };
   function readTags() {
     var jobs = tagQueue, keys = Object.keys(jobs);
@@ -104,7 +109,9 @@
     PowerPoint.run(function (context) {
       var tags = context.presentation.tags;
       var counts = keys.map(function (k) { var c = tags.getItemOrNullObject(k + "_N"); c.load("value"); return c; });
+      var topTags = keys.map(function (k) { var c = tags.getItemOrNullObject(k + "_TOP"); c.load("value"); return c; });
       return context.sync().then(function () {
+        topTags.forEach(function (c, n) { if (!c.isNullObject) tops[keys[n]] = Math.max(tops[keys[n]] || 0, parseInt(c.value, 10) || 0); });
         var parts = counts.map(function (c, n) {
           var len = c.isNullObject ? 0 : parseInt(c.value, 10) || 0, list = [];
           for (var i = 0; i < len; i++) { var t = tags.getItemOrNullObject(keys[n] + "_" + i); t.load("value"); list.push(t); }
@@ -142,9 +149,13 @@
   //             list and put, which the library fills in. Without out, an item goes in the code
   //             as its id, name and props field
   ST.library = function (o) {
-    var lib = { loaded: false }, loading = null;
+    // top: the highest id ever handed out, saved with the list, so a deleted item's id is never
+    // given to a new one. Shapes and text keep the ids of styles that were deleted.
+    var lib = { loaded: false }, loading = null, top = 0;
+    function highest(list) { return list.reduce(function (m, s) { return typeof s.id === "number" && s.id > m ? s.id : m; }, top); }
     function finish() {
       var list = o.get();
+      top = highest(list);
       if (o.migrate) o.migrate(list);
       if (o.seed) o.seed(list);
       lib.loaded = true;
@@ -155,7 +166,7 @@
       if (loading) return loading;
       if (o.before) o.before();
       if (!ST.inOffice || !ST.supports("1.3")) { loading = Promise.resolve(finish()); return loading; }
-      loading = ST.tagStore.get(o.key).then(function (v) { o.set(v || []); }, function () {
+      loading = ST.tagStore.get(o.key).then(function (v) { o.set(v || []); top = Math.max(top, ST.tagStore.top(o.key)); }, function () {
         o.set([]);
         if (!o.quiet) ST.toast("Couldn't read the " + o.noun + " saved in this presentation.", true);
       }).then(finish);
@@ -163,16 +174,23 @@
     };
     lib.save = function () {
       if (o.saved) o.saved(o.get());
+      top = highest(o.get());
       if (!ST.inOffice || !ST.supports("1.3")) return Promise.resolve();
-      return ST.tagStore.save(o.key, o.get()).catch(function (e) { ST.toast("Couldn't save " + o.noun + ": " + ST.reason(e), true); });
+      return ST.tagStore.save(o.key, o.get(), top).catch(function (e) { ST.toast("Couldn't save " + o.noun + ": " + ST.reason(e), true); });
     };
     // Replaces the list as if it had been read, without saving (for tests), or with saving (put)
-    lib.set = function (list) { o.set(list); lib.loaded = true; loading = Promise.resolve(list); if (o.saved) o.saved(list); };
+    lib.set = function (list) { o.set(list); top = highest(list); lib.loaded = true; loading = Promise.resolve(list); if (o.saved) o.saved(list); };
     lib.put = function (list) { o.set(list); lib.loaded = true; loading = Promise.resolve(list); return lib.save(); };
     lib.byId = function (id) { return o.get().filter(function (s) { return s.id === id; })[0]; };
-    lib.nextId = function () {
-      if (!o.maxId) return ST.nextId(o.get());
-      for (var i = 1; i <= o.maxId; i++) if (!lib.byId(i)) return i;
+    // The id for a new item in list (the tool's list when left out): one above every id handed
+    // out before, or 0 when the list is full.
+    // shortcut: past maxId (text styles: 63) the lowest free id is reused, so text still coded with
+    // a deleted style's id links to the new one. Fine below 63 ids ever made in one presentation.
+    lib.nextId = function (list) {
+      list = list || o.get();
+      var high = highest(list);
+      if (!o.maxId || high < o.maxId) return high + 1;
+      for (var i = 1; i <= o.maxId; i++) if (!list.some(function (s) { return s.id === i; })) return i;
       return 0;
     };
     // True when an item has changes not yet pushed to the slides that use it
@@ -182,7 +200,7 @@
       Object.keys(o.share).forEach(function (k) { part[k] = o.share[k]; });
       // By default the code holds each item's id, name and saved settings
       if (!part.out) part.out = function (s) { var x = { id: s.id, name: s.name }; x[o.props] = s[o.props]; return x; };
-      part.ensure = lib.ensure; part.list = o.get; part.put = lib.put;
+      part.ensure = lib.ensure; part.list = o.get; part.put = lib.put; part.nextId = lib.nextId;
       ST.shareable(part);
     }
     return lib;
@@ -227,8 +245,12 @@
   // name, or a name in opts.lengths), and a plain number added to a length, or a plain result, is
   // multiplied by opts.plain. Without opts, plain numbers are inches, as always.
   var UNIT = "unitq"; // a reserved name for "one inch", which has no "in" in it
+  // "1 1/2" as "1.5", before spaces are dropped (which would read it as 11/2)
+  function mixed(text) {
+    return String(text || "").replace(/(^|[^\d.])(\d+)\s+(\d+)\/(\d+)(?![\d.])/g, function (m, pre, a, b, c) { return +c ? pre + (+a + b / c) : m; });
+  }
   ST.evaluate = function (text, vars, ownName, opts) {
-    var t = String(text || "").toLowerCase().replace(/\s+/g, "").replace(/"/g, "in");
+    var t = mixed(text).toLowerCase().replace(/\s+/g, "").replace(/"/g, "in");
     // Units: points, centimetres, millimetres and inches become lengths in inches
     t = t.replace(/(\d*\.?\d+)pt/g, "($1/72*" + UNIT + ")").replace(/(\d*\.?\d+)cm/g, "($1/2.54*" + UNIT + ")")
       .replace(/(\d*\.?\d+)mm/g, "($1/25.4*" + UNIT + ")").replace(/(\d*\.?\d+)in/g, "($1*" + UNIT + ")").replace(/in/g, "");
@@ -306,7 +328,7 @@
     return v;
   };
   function toPtText(text) {
-    return String(text || "").toLowerCase().replace(/\s+/g, "")
+    return mixed(text).toLowerCase().replace(/\s+/g, "")
       .replace(/(\d*\.?\d+)pt/g, "($1)").replace(/(\d*\.?\d+)cm/g, "($1*72/2.54)")
       .replace(/(\d*\.?\d+)mm/g, "($1*72/25.4)").replace(/(\d*\.?\d+)(in|")/g, "($1*72)");
   }
@@ -369,8 +391,6 @@
     return v;
   };
   ST.deepCopy = function (v) { return v && typeof v === "object" ? JSON.parse(JSON.stringify(v)) : v; };
-  // The number after the highest id in a list of { id }
-  ST.nextId = function (list) { var id = 1; while (list.some(function (s) { return s.id === id; })) id++; return id; };
   var colourCanvas = null;
   ST.color = {
     // "#RRGGBB" as [hue 0 to 360, saturation 0 to 1, lightness 0 to 1]

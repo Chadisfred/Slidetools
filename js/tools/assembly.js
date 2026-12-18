@@ -73,9 +73,7 @@
       img.onload = function () {
         var c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * 3)); c.height = Math.max(1, Math.round(h * 3));
         var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
-        var data = c.toDataURL("image/png").split(",")[1], bin = atob(data), bytes = new Uint8Array(bin.length);
-        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        resolve(bytes);
+        resolve(ST.zip.b64ToBytes(c.toDataURL("image/png").split(",")[1]));
       };
       img.onerror = function () { reject(new Error("The drawing couldn't be turned into a picture.")); };
       img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
