@@ -2,6 +2,12 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.25.4] 2026-12-18
+
+### Fixed
+
+1. Assembly: numbered callouts on a roof or floor placed on a slide no longer point past the end of the drawing. When the numbers run longer than the drawing, the arrows fan back onto their layers.
+
 ## [4.25.3] 2026-12-18
 
 ### Changed

@@ -1062,8 +1062,12 @@
         tv = span && order.length > 1 && step * (order.length - 1) > span ? order.map(function (b, i) {
           return Lv * 0.08 + span * i / (order.length - 1);
         }) : vs;
-      // Each arrow lands on the wall, and the framing arrow on a stud
-      tv = tv.map(function (v) { return geo === "wall" ? Math.max(lo, Math.min(hi, v)) : v; });
+      // Roofs and floors: when big slide text pushes the row past the far end, the arrows fan back onto the layers
+      if (geo !== "wall" && order.length > 1 && vs[vs.length - 1] > hi) tv = order.map(function (b, i) {
+        return vs[0] + (hi - vs[0]) * i / (order.length - 1);
+      });
+      // Each arrow lands on the drawing, and the framing arrow on a stud
+      tv = tv.map(function (v) { return Math.max(lo, Math.min(hi, v)); });
       if (nm && fi >= 0) {
         var tf = nm.c.map(nm.tip).reduce(function (a, x) {
           return Math.abs(x[1] - tv[fi]) < Math.abs(a[1] - tv[fi]) ? x : a;
