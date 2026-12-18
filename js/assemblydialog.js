@@ -98,8 +98,8 @@
   function render() {
     markSeg("asMode", S.mode);
     var k = function (t) { return "<kbd>" + t + "</kbd>"; };
-    $("asHint").innerHTML = (S.mode === "guide" ? "<span>" + k("1") + "to" + k("9") + "pick</span><span>" + k("Enter") + "next</span><span>" + k("Backspace") + "back</span>" :
-      "<span>Click a layer to select it</span><span>" + k("Alt+Up") + k("Alt+Down") + "reorder</span><span>" + k("Ctrl+Z") + "undo</span>") +
+    $("asHint").innerHTML = (S.mode === "guide" ? "<span>" + k("1") + " to " + k("9") + " pick</span> <span>" + k("Enter") + " next</span> <span>" + k("Backspace") + " back</span> " :
+      "<span>Click a layer to select it</span> <span>" + k("Alt+Up") + " " + k("Alt+Down") + " reorder</span> <span>" + k("Ctrl+Z") + " undo</span> ") +
       '<span class="as-note">Starters follow the ROCKWOOL details. Check each project.</span>';
     $("asGuide").hidden = S.mode !== "guide"; $("asEd").hidden = S.mode === "guide"; $("asType").hidden = S.mode === "guide";
     if (S.mode === "guide") $("asGuide").innerHTML = guideHtml();
