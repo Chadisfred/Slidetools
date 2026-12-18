@@ -481,8 +481,10 @@ select:focus { border-color: var(--accent); }
 }
 .tool-btn:hover { background: var(--card); color: var(--accent); box-shadow: 0 1px 3px var(--shadow); }
 .tool-btn svg { width: 16px; height: 16px; }
+/* seg2 to seg4 are named by ST.ui.segHtml from the button count */
 .seg.seg2 { grid-template-columns: repeat(2, 1fr); }
 .seg.seg3 { grid-template-columns: repeat(3, 1fr); }
+.seg.seg4 { grid-template-columns: repeat(4, 1fr); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .nudge-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
 .nudge-pad { display: grid; grid-template-columns: repeat(4, 34px); gap: 4px; }
