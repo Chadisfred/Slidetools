@@ -322,5 +322,26 @@ module.exports = [
       t.eq({ sec: sec, plan: r.plan, shown: r.shown, icons: r.icons, named: r.named, keys: r.keys },
         { sec: true, plan: false, shown: 'visible', icons: true, named: true, keys: true }, 'Studs greys in Section, row controls are named icons, the hint shows keys');
     }
+  },
+  {
+    name: 'Assembly numbered roof and floor arrows stay on the drawing at slide text sizes',
+    async run(t) {
+      const p = await t.open();
+      const r = await p.evaluate(() => {
+        var L = ST.assemblyLib, out = {}, th = Math.atan(8 / 12);
+        [['roof', { kind: 'roof' }, th], ['floor', { kind: 'floor', floor: 'units' }, 0]].forEach(function (k) {
+          var S = L.settle(k[1]), st = { type: L.typeOf(S), view: 'section', labels: 'numbers', units: 'both', sel: -1, layers: L.build(S) };
+          // Distance of each arrow tip along the layers (the drawing is 40" = 720pt long)
+          out[k[0]] = [12, 14, 18].every(function (pt) {
+            return ST.assembly.fit(st, 888, 468, pt).parts.leaders.every(function (l) {
+              var q = l.pts[l.pts.length - 1], v = q[0] * Math.cos(k[2]) + q[1] * Math.sin(k[2]);
+              return v > 0 && v < 720;
+            });
+          });
+        });
+        return out;
+      });
+      t.eq(r, { roof: true, floor: true }, 'every numbered arrow lands on the roof or floor at 12, 14 and 18pt');
+    }
   }
 ];
