@@ -1481,7 +1481,6 @@
   }
   ST.assembly = {
     flatten: flatten,
-    S18: S18,
     W: W,
     FS: FS,
     LEAD: LEAD,
@@ -1490,13 +1489,9 @@
     swatch: swatch,
     fit: fit,
     inch: inch,
-    mm: mm,
     parseLen: parseLen,
-    labelOf: labelOf,
     soft: soft,
     coreRange: coreRange,
-    parseFrame: parseFrame,
-    members: members,
-    drawnW: drawnW
+    parseFrame: parseFrame
   };
 })();

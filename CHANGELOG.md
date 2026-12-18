@@ -2,6 +2,19 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.25.2] 2026-12-18
+
+### Fixed
+
+1. Animation: with Replace the same kind on, shapes staggered after one whose effect was replaced now play beside it, instead of joining the last click on the slide.
+2. Animation: captured presets that build text by paragraph keep building by paragraph when applied, as pasted sets already did.
+3. Tables: a line check test table left on the slide when the panel closed before an answer is removed when the next check starts.
+
+### Changed
+
+1. Animation: Capture and Paste share one way of adding copied effects. Presets captured before this version still apply.
+2. Tables, Assembly and the panel styles: unused and repeated code removed.
+
 ## [4.25.1] 2026-12-18
 
 ### Fixed

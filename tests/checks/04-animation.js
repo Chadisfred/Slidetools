@@ -22,5 +22,52 @@ module.exports = [
       t.eq(kinds, 'entr,emph,exit', 'effects on the picture, in order');
       t.ok(/an entrance, an emphasis and an exit/.test(toasts[3]), 'last message lists all three kinds: ' + toasts[3]);
     }
+  },
+  {
+    name: 'stagger, copied sets and captured presets keep their shapes together',
+    async run(t) {
+      const p = await t.open({ panels: { v: 2, open: 'layout', noAutoOpen: true } });
+      const r = await p.evaluate(() => {
+        const NS = ST.rebuild.NS_P, A = ST.anim, spec = { kind: 'entr', fade: true, ease: 'power2.out', dur: 500 };
+        const blank = () => new DOMParser().parseFromString('<p:sld xmlns:p="' + NS + '" xmlns:a="' + ST.rebuild.NS_A + '"><p:cSld><p:spTree/></p:cSld></p:sld>', 'application/xml');
+        // Each click group as its effects, "spid start" in play order
+        const groups = d => {
+          const main = [].filter.call(d.getElementsByTagNameNS(NS, 'cTn'), c => c.getAttribute('nodeType') === 'mainSeq')[0];
+          return [].filter.call(main.getElementsByTagNameNS(NS, 'childTnLst')[0].children, x => x.localName === 'par').map(g =>
+            [].filter.call(g.getElementsByTagNameNS(NS, 'cTn'), c => c.hasAttribute('presetClass')).map(c => c.getElementsByTagNameNS(NS, 'spTgt')[0].getAttribute('spid') + ' ' + c.getAttribute('nodeType').replace('Effect', '')).join(', ')).join(' | ');
+        };
+        const out = {};
+        // A has an entrance on click 1 and Z one on click 2. A new entrance on A and B replaces A's and puts B beside it.
+        let d = blank();
+        A.addEffects(d, spec, [{ spid: '2', start: 'click', delay: 0 }], true);
+        A.addEffects(d, spec, [{ spid: '9', start: 'click', delay: 0 }], true);
+        A.addEffects(d, spec, [{ spid: '2', start: 'click', delay: 0 }, { spid: '3', start: 'with', delay: 80 }], true);
+        out.replaced = groups(d);
+        // A set copied from two shapes and pasted on three: shape k of the set goes to target k
+        d = blank();
+        A.addEffects(d, spec, [{ spid: '2', start: 'click', delay: 0 }, { spid: '3', start: 'with', delay: 80 }], false);
+        const set = A.captureSet(d, ['2', '3']);
+        A.addSet(d, set, [{ spid: '5' }, { spid: '6' }, { spid: '7' }]);
+        out.pasted = groups(d);
+        // A preset captured before 4.25.2 (placeholder __SPID__, no text flag) that builds by paragraph
+        d = blank();
+        A.addEffects(d, spec, [{ spid: '4', start: 'click', delay: 0 }], false);
+        const fx = A.capture(d, '4')[0];
+        A.removeFor(d, ['4']);
+        const old = { xml: fx.xml.replace(/__SPID_0__/g, '__SPID__').replace('<p:spTgt spid="__SPID__"/>', '<p:spTgt spid="__SPID__"><p:txEl><p:pRg st="0" end="0"/></p:txEl></p:spTgt>'), start: 'click' };
+        A.addCaptured(d, [old], [{ spid: '8', start: 'click', delay: 200, hasText: true }]);
+        out.captured = groups(d);
+        const bld = d.getElementsByTagNameNS(NS, 'bldP')[0];
+        out.build = bld && bld.getAttribute('spid') + ' ' + bld.getAttribute('build');
+        const fxCtn = [].filter.call(d.getElementsByTagNameNS(NS, 'cTn'), c => c.hasAttribute('presetClass'))[0];
+        out.delay = fxCtn.getElementsByTagNameNS(NS, 'cond')[0].getAttribute('delay');
+        return out;
+      });
+      t.eq(r.replaced, '2 click, 3 with | 9 click', 'B plays with A, not with Z');
+      t.eq(r.pasted, '2 click, 3 with | 5 click, 6 with', 'pasted set keeps its shapes and starts');
+      t.eq(r.captured, '8 click', 'old captured preset applies');
+      t.eq(r.build, '8 p', 'paragraph effects build by paragraph');
+      t.eq(r.delay, '200', 'first captured effect takes the job delay');
+    }
   }
 ];

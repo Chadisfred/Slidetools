@@ -192,7 +192,6 @@ body:not(.stacked) .fold-btn .close-x { display: block; }
   overflow: hidden;
 }
 .tool.dragging { opacity: 0.85; box-shadow: 0 10px 24px var(--shadow); position: relative; z-index: 10; }
-.tool.drop-hint { border-color: var(--accent); }
 
 .tool-head {
   display: flex; align-items: center; gap: 4px; padding: 8px 6px 8px 4px;
@@ -484,7 +483,6 @@ select:focus { border-color: var(--accent); }
 .tool-btn svg { width: 16px; height: 16px; }
 .seg.seg2 { grid-template-columns: repeat(2, 1fr); }
 .seg.seg3 { grid-template-columns: repeat(3, 1fr); }
-.seg.seg4 { grid-template-columns: repeat(4, 1fr); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .nudge-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
 .nudge-pad { display: grid; grid-template-columns: repeat(4, 34px); gap: 4px; }
@@ -492,8 +490,6 @@ select:focus { border-color: var(--accent); }
 .toggle.off { display: none !important; }
 
 /* ---------- Colours tool ---------- */
-.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(28px, 1fr)); gap: 6px; }
-.swatches .muted-note { grid-column: 1 / -1; }
 .swatch {
   height: 28px; border-radius: 8px; border: 1px solid rgba(0,0,0,0.12); cursor: pointer; padding: 0;
   box-shadow: inset 0 0 0 1px rgba(255,255,255,0.15); transition: box-shadow 0.15s var(--ease);

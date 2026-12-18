@@ -330,13 +330,30 @@
       return { widths: w.map(function (x) { return num(x.width); }), heights: h.map(function (x) { return num(typeof x.currentHeight === "number" ? x.currentHeight : x.height); }) };
     }, function () { return { widths: w.map(function () { return null; }), heights: h.map(function () { return null; }) }; });
   }
-  function readWidths(context, table, cols) { return readSizes(context, table, cols, "col"); }
   // ---------- Line check ----------
   // Some PowerPoint versions apply table line transparency the opposite way round, so a
   // line meant to show is hidden and the other way round. A one-time check finds out.
   var LINE_KEY = "slideToolsLineMode", lineModeMem = "", lineCheck = null;
   function lineMode() { try { return localStorage.getItem(LINE_KEY) || lineModeMem; } catch (e) { return lineModeMem; } }
   function setLineMode(m) { lineModeMem = m; try { localStorage.setItem(LINE_KEY, m); } catch (e) { /* remembered for this session only */ } }
+  // The test table is remembered until it is answered, so a panel closed mid check can remove it next time
+  var LEFT_KEY = "slideToolsLineCheckTable", CHECK_NAME = "Slide Tools line check";
+  function remember(v) { try { if (v) localStorage.setItem(LEFT_KEY, JSON.stringify(v)); else localStorage.removeItem(LEFT_KEY); } catch (e) { /* not kept */ } }
+  function dropLeftover(context) {
+    var left = null;
+    try { left = ST.readJson(localStorage.getItem(LEFT_KEY), null); } catch (e) { left = null; }
+    if (!left) return Promise.resolve();
+    var sl = context.presentation.slides.getItemOrNullObject(left.slideId);
+    return context.sync().then(function () {
+      if (sl.isNullObject) return null;
+      var shape = sl.shapes.getItemOrNullObject(left.shapeId);
+      shape.load("name");
+      return context.sync().then(function () {
+        // Only our own test table: ids can repeat in another presentation
+        if (!shape.isNullObject && shape.name === CHECK_NAME) { shape.delete(); return context.sync(); }
+      });
+    }).catch(function () { /* already gone */ }).then(function () { remember(null); });
+  }
   function lineAlpha(t) { return lineMode() === "inverted" ? 1 - t : t; }
   function writeBorder(b, e) {
     b.color = e.color; b.weight = e.weight; b.transparency = lineAlpha(e.transparency); b.dashStyle = e.dashStyle;
@@ -353,12 +370,14 @@
     ST.run(function (context) {
       var slides = context.presentation.getSelectedSlides();
       slides.load("items/id");
-      return context.sync().then(function () {
+      return dropLeftover(context).then(function () { return context.sync(); }).then(function () {
         if (!slides.items.length) { ST.toast("Go to a slide first.", true); return; }
         var slide = slides.items[0];
         var shape = slide.shapes.addTable(1, 2, { values: [["A", "B"]], left: 36, top: 36, width: 216, style: "NoStyleNoGrid" });
+        shape.name = CHECK_NAME;
         shape.load("id");
         return context.sync().then(function () {
+          remember({ slideId: slide.id, shapeId: shape.id });
           var t = shape.getTable();
           [[0, 0], [0, 1]].forEach(function (rc) {
             var cell = t.getCellOrNullObject(rc[0], rc[1]), b = cell.borders.bottom;
@@ -384,7 +403,7 @@
       context.presentation.slides.getItem(check.slideId).shapes.getItem(check.shapeId).delete();
       var back = check.reselect;
       if (back && ST.supports("1.5")) context.presentation.slides.getItem(back.slideId).setSelectedShapes([back.shapeId]);
-      return context.sync();
+      return context.sync().then(function () { remember(null); });
     }).then(function () {
       if (answer === "none") ST.toast("Lines will be set the standard way. If they look wrong, run Check lines again at the More level.", true);
       else ST.toast(answer === "B" ? "Got it. Lines are set the other way round for this PowerPoint." : "Got it. Lines are set the standard way.");
@@ -472,23 +491,7 @@
     return { widths: widths, W: W, g: g, wider: wider };
   }
 
-  // Rewrites only the cells whose text has spaces at the start or end. Resolves to the count.
-  function trimCells(context, info) {
-    var res = trimmedValues(info.values), count = 0;
-    res.changed.forEach(function (rc) {
-      if (info.merged[rc[0] + "," + rc[1]] && !info.anchors[rc[0] + "," + rc[1]]) return;
-      info.table.getCellOrNullObject(rc[0], rc[1]).text = res.values[rc[0]][rc[1]];
-      count++;
-    });
-    if (!count) return Promise.resolve(0);
-    return context.sync().then(function () { info.values = res.values; return count; });
-  }
-
-  // Writes the style's rules into a table, cell by cell. Resolves to the list of setting
-  // kinds PowerPoint refused (empty when everything applied). fresh: a table just inserted.
-  // Unless the style says otherwise, spaces at the start and end of cells are trimmed first,
-  // so column widths and wrapping are worked out on the clean text.
-  // Trims spaces and lines up decimals in one write, changing only the cells that need it.
+  // Trims spaces and lines up decimals in one write, changing only the cells that need it. Resolves to the count.
   function textCells(context, info, roles, trim, dec) {
     var values = trim ? trimmedValues(info.values).values : info.values;
     if (dec) values = decimalValues(values, roles).values;
@@ -502,17 +505,10 @@
     if (!count) { info.values = values; return Promise.resolve(0); }
     return context.sync().then(function () { info.values = values; return count; });
   }
-  // Rewrites only the number cells that need padding to line up their decimals.
-  function decimalCells(context, info, roles) {
-    var res = decimalValues(info.values, roles), count = 0;
-    res.changed.forEach(function (rc) {
-      if (info.merged[rc[0] + "," + rc[1]] && !info.anchors[rc[0] + "," + rc[1]]) return;
-      info.table.getCellOrNullObject(rc[0], rc[1]).text = res.values[rc[0]][rc[1]];
-      count++;
-    });
-    if (!count) return Promise.resolve(0);
-    return context.sync().then(function () { info.values = res.values; return count; });
-  }
+  // Writes the style's rules into a table, cell by cell. Resolves to the list of setting
+  // kinds PowerPoint refused (empty when everything applied). fresh: a table just inserted.
+  // Unless the style says otherwise, spaces at the start and end of cells are trimmed first,
+  // so column widths and wrapping are worked out on the clean text.
   function formatTable(context, info, style, roles, fresh) {
     var refused = [], trim = style.props.trimSpaces !== false && !fresh, dec = style.props.alignDecimals !== false && !fresh;
     // Trimmed and lined up text goes in one write. If PowerPoint refuses it, each is tried on
@@ -521,9 +517,9 @@
     var first = trim || dec ? textCells(context, info, roles, trim, dec).catch(function () {
       info.values = before;
       var step = trim
-        ? trimCells(context, info).catch(function (e) { if (window.console) console.error("Table spaces:", e); refused.push("trim spaces"); })
+        ? textCells(context, info, roles, true, false).catch(function (e) { if (window.console) console.error("Table spaces:", e); refused.push("trim spaces"); })
         : Promise.resolve();
-      if (dec) step = step.then(function () { return decimalCells(context, info, roles); })
+      if (dec) step = step.then(function () { return textCells(context, info, roles, false, true); })
         .catch(function (e) { if (window.console) console.error("Table decimals:", e); refused.push("line up decimals"); });
       return step;
     }) : Promise.resolve();
@@ -535,18 +531,27 @@
   // 300 changes for big tables. If PowerPoint refuses, the settings are sent again one kind
   // at a time, so the message can name what it refused.
   var BATCH_OPS = 300;
+  function plainStyle(table) {
+    var s = table.styleSettings;
+    s.style = "NoStyleNoGrid";
+    s.areRowsBanded = false; s.areColumnsBanded = false;
+    s.isFirstRowHighlighted = false; s.isFirstColumnHighlighted = false;
+    s.isLastRowHighlighted = false; s.isLastColumnHighlighted = false;
+  }
+  // Rows that text made taller round up to whole steps. Returns whether any changed.
+  function roundRows(rows, min, step) {
+    var changed = false;
+    rows.forEach(function (row) {
+      if (row.currentHeight > min + 0.5) { row.height = min + Math.ceil((row.currentHeight - min) / step - 1e-6) * step; changed = true; }
+    });
+    return changed;
+  }
   function formatRules(context, info, style, roles, fresh) {
     var props = cellProps(info.values, roles, style.props, info.merged);
     var size = style.props.size && style.props.size.on ? columnWidths(info.values, roles, style.props, info.merged) : null;
     var min = size ? size.g * (Number(style.props.size.rowMin) || 1) : 0, step = size ? size.g * (Number(style.props.size.rowStep) || 0.25) : 0;
     var ops = [], rows = [];
-    ops.push(function () {
-      var s = info.table.styleSettings;
-      s.style = "NoStyleNoGrid";
-      s.areRowsBanded = false; s.areColumnsBanded = false;
-      s.isFirstRowHighlighted = false; s.isFirstColumnHighlighted = false;
-      s.isLastRowHighlighted = false; s.isLastColumnHighlighted = false;
-    });
+    ops.push(function () { plainStyle(info.table); });
     if (size) ops.push(function () { size.widths.forEach(function (w, c) { info.table.columns.getItemAt(c).width = w; }); });
     GROUPS.forEach(function (g) {
       for (var r = 0; r < info.rows; r++) for (var c = 0; c < info.cols; c++) {
@@ -570,9 +575,7 @@
       // Rows that text made taller round up to whole steps
       rows.forEach(function (row) { row.load("currentHeight"); });
       return context.sync().then(function () {
-        rows.forEach(function (row) {
-          if (row.currentHeight > min + 0.5) row.height = min + Math.ceil((row.currentHeight - min) / step - 1e-6) * step;
-        });
+        roundRows(rows, min, step);
         return finish(failed);
       }, function (e) { if (window.console) console.error("Table row heights:", e); failed.push("row height"); return finish(failed); });
     }, function (e) {
@@ -587,13 +590,7 @@
   function formatRulesStepwise(context, info, style, roles, fresh) {
     var props = cellProps(info.values, roles, style.props, info.merged), failed = [];
     function settings() {
-      try {
-        var s = info.table.styleSettings;
-        s.style = "NoStyleNoGrid";
-        s.areRowsBanded = false; s.areColumnsBanded = false;
-        s.isFirstRowHighlighted = false; s.isFirstColumnHighlighted = false;
-        s.isLastRowHighlighted = false; s.isLastColumnHighlighted = false;
-      } catch (e) { return Promise.resolve(); }
+      try { plainStyle(info.table); } catch (e) { return Promise.resolve(); }
       return context.sync().catch(function () { /* older hosts: the cell settings still apply */ });
     }
     function group(g) {
@@ -630,11 +627,7 @@
         rows.forEach(function (row) { row.load("currentHeight"); });
         return context.sync();
       }).then(function () {
-        var changed = false;
-        rows.forEach(function (row) {
-          if (row.currentHeight > min + 0.5) { row.height = min + Math.ceil((row.currentHeight - min) / step - 1e-6) * step; changed = true; }
-        });
-        return changed ? context.sync() : null;
+        return roundRows(rows, min, step) ? context.sync() : null;
       }).catch(function (e) { if (window.console) console.error("Table row heights:", e); failed.push("row height"); });
     }
     var chain = settings().then(widthsStep);
@@ -858,7 +851,7 @@
       return findTable(context).then(function (shape) {
         if (!shape) { ST.toast(noTableMessage(), true); return; }
         return readTable(context, shape).then(function (info) {
-          return trimCells(context, info).then(function (count) {
+          return textCells(context, info, null, true, false).then(function (count) {
             if (!count) { ST.toast("No extra spaces at the start or end of cells."); return; }
             var style = byId(info.tag.s);
             // A linked table is reformatted so sizes follow the cleaner text

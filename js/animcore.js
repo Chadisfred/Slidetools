@@ -389,7 +389,7 @@
   // replace: a shape's earlier effect of the same kind is swapped for the new one in its
   // place in the sequence, so a new entrance still plays before the emphasis and exit.
   function addEffects(doc, spec, jobs, replace) {
-    var list = mainSeqList(doc, true);
+    var list = mainSeqList(doc, true), prev = null;
     jobs.forEach(function (j) {
       var old = replace ? ownEffects(doc, j.spid).filter(function (p) { return kidP(p, "cTn").getAttribute("presetClass") === spec.kind; }) : [];
       var grp = old.length ? +kidP(old[0], "cTn").getAttribute("grpId") || 0 : nextGrpId(doc, j.spid);
@@ -398,7 +398,11 @@
         kidP(e.node, "cTn").setAttribute("nodeType", kidP(old[0], "cTn").getAttribute("nodeType"));
         old[0].parentNode.replaceChild(e.node, old[0]);
         old.slice(1).forEach(function (p) { p.parentNode.removeChild(p); });
+      } else if (j.start === "with" && prev) {
+        // Beside the shape before it, which may have kept the place of its old effect
+        prev.parentNode.insertBefore(e.node, prev.nextSibling); kidP(e.node, "cTn").setAttribute("nodeType", "withEffect");
       } else placeEffect(doc, list, e.node, j.start);
+      prev = e.node;
       if (j.hasText) addBuild(doc, j.spid, grp);
     });
     if (replace) dropEmptySteps(doc);
@@ -419,22 +423,6 @@
     return out;
   }
 
-  // ---------- Capture ----------
-  // The effects on one shape as text, with its id swapped for a placeholder, in play order.
-  // Each item: { xml, start } where start is how that effect began.
-  function capture(doc, spid) {
-    var ser = new XMLSerializer(), out = [];
-    effectNodes(doc).forEach(function (p) {
-      var on = spidsIn(p);
-      if (!on.length || !on.every(function (s) { return s === String(spid); })) return;
-      var c = p.cloneNode(true), nt = kidP(c, "cTn").getAttribute("nodeType");
-      Array.prototype.forEach.call(c.getElementsByTagNameNS(NS_P, "spTgt"), function (s) { s.setAttribute("spid", "__SPID__"); });
-      out.push({ xml: ser.serializeToString(c), start: nt === "withEffect" ? "with" : nt === "afterEffect" ? "after" : "click" });
-    });
-    return out;
-  }
-  // Puts captured effects on shapes. The first effect of each shape follows its job's start and
-  // delay. Later effects keep how they began.
   // ---------- Sets of animations ----------
   // A set: the effects of several shapes in sequence order, with their starts and delays. Shape k
   // is the k-th shape to appear in the sequence. Pasting maps it to target k (round again when
@@ -455,37 +443,33 @@
   function addSet(doc, set, targets) {
     if (!set || !set.effects.length || !targets.length) return 0;
     var list = mainSeqList(doc, true), n = 0;
-    set.effects.forEach(function (fx) {
-      var t = targets[fx.src % targets.length];
-      var text = fx.xml.replace(/__SPID_\d+__/g, String(t.spid));
-      var parsed = new DOMParser().parseFromString(text, "application/xml").documentElement;
-      if (!parsed || parsed.localName !== "par") return;
-      var node = doc.importNode(parsed, true), ctn = kidP(node, "cTn"), grp = nextGrpId(doc, t.spid);
-      ctn.setAttribute("grpId", String(grp));
-      placeEffect(doc, list, node, fx.start);
-      if (t.hasText || fx.text) addBuild(doc, t.spid, grp, fx.text ? "p" : null);
-      n++;
+    set.effects.forEach(function (fx) { if (placeCopy(doc, list, fx, targets[fx.src % targets.length], fx.start, 0)) n++; });
+    renumber(doc);
+    return n;
+  }
+  // The effects on one shape, in play order, as a set of one shape
+  function capture(doc, spid) { return captureSet(doc, [spid]).effects; }
+  // Captured effects on each job's shape. The first effect of each shape follows its job's start and delay.
+  // Later effects keep how they began.
+  function addCaptured(doc, effects, jobs) {
+    var list = mainSeqList(doc, true), n = 0;
+    jobs.forEach(function (j) {
+      effects.forEach(function (fx, i) { if (placeCopy(doc, list, fx, j, i === 0 ? j.start : fx.start, i === 0 ? j.delay : 0)) n++; });
     });
     renumber(doc);
     return n;
   }
-  function addCaptured(doc, effects, jobs) {
-    var list = mainSeqList(doc, true), n = 0;
-    jobs.forEach(function (j) {
-      effects.forEach(function (fx, i) {
-        var text = fx.xml.replace(/__SPID__/g, String(j.spid));
-        var parsed = new DOMParser().parseFromString(text, "application/xml").documentElement;
-        if (!parsed || parsed.localName !== "par") return;
-        var node = doc.importNode(parsed, true), ctn = kidP(node, "cTn"), grp = nextGrpId(doc, j.spid);
-        ctn.setAttribute("grpId", String(grp));
-        if (i === 0) { var sc = kidP(ctn, "stCondLst"), c0 = sc && kidP(sc, "cond"); if (c0) c0.setAttribute("delay", String(Math.round((+c0.getAttribute("delay") || 0) + (j.delay || 0)))); }
-        placeEffect(doc, list, node, i === 0 ? j.start : fx.start);
-        if (j.hasText) addBuild(doc, j.spid, grp);
-        n++;
-      });
-    });
-    renumber(doc);
-    return n;
+  // A copied effect on target t ({ spid, hasText }), started by start, delay ms later than it was.
+  function placeCopy(doc, list, fx, t, start, delay) {
+    // Presets captured before 4.25.2 use __SPID__ and have no text flag
+    var parsed = new DOMParser().parseFromString(fx.xml.replace(/__SPID(_\d+)?__/g, String(t.spid)), "application/xml").documentElement;
+    if (!parsed || parsed.localName !== "par") return false;
+    var node = doc.importNode(parsed, true), ctn = kidP(node, "cTn"), grp = nextGrpId(doc, t.spid), text = fx.text !== undefined ? !!fx.text : /txEl/.test(fx.xml);
+    ctn.setAttribute("grpId", String(grp));
+    if (delay) { var sc = kidP(ctn, "stCondLst"), c0 = sc && kidP(sc, "cond"); if (c0) c0.setAttribute("delay", String(Math.round((+c0.getAttribute("delay") || 0) + delay))); }
+    placeEffect(doc, list, node, start);
+    if (t.hasText || text) addBuild(doc, t.spid, grp, text ? "p" : null);
+    return true;
   }
 
   // The slide size in points, from ppt/presentation.xml in an export, or 13.333 x 7.5 in
