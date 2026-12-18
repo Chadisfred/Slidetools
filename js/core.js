@@ -83,7 +83,6 @@
     // top (optional): saved as KEY_TOP in the same round trip
     save: function (key, value, top) {
       tagCache[key] = Promise.resolve(value);
-      if (top) tops[key] = top;
       var text = JSON.stringify(value), parts = [];
       for (var i = 0; i < text.length; i += TAG_PART) parts.push(text.slice(i, i + TAG_PART));
       return PowerPoint.run(function (context) {
