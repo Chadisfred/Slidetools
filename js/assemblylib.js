@@ -939,14 +939,14 @@
         text: "Air barrier membrane (vapor impermeable)"
       } : {}));
       if (A.sheath !== "none") L.push(Ly(A.sheath, {
-        t: A.sheath === "ply" ? 0.5 : 0.5
+        t: 0.5
       }));
-      L.push.apply(L, cavity(A).slice().concat(vbar(A).slice(), finish(A)));
+      L.push.apply(L, cavity(A).concat(vbar(A), finish(A)));
     } else if (A.kind === "int") {
       var f = finish(A);
       L.push.apply(L, f.map(function (x) {
         return Object.assign({}, x);
-      }).slice().concat(cavity(A).slice(), f.map(function (x) {
+      }).concat(cavity(A), f.map(function (x) {
         return Object.assign({}, x, {
           text: ""
         });
@@ -977,13 +977,13 @@
         t: 0.625,
         text: "Roof deck sheathing"
       }));
-      L.push.apply(L, cavity(A).slice().concat(vbar(A).slice(), finish(A)));
+      L.push.apply(L, cavity(A).concat(vbar(A), finish(A)));
     } else if (A.floor === "slab") {
-      L.push.apply(L, [Ly("slab")].concat(vbar(A).slice(), [Ly(A.ci, {
+      L.push.apply(L, [Ly("slab")].concat(vbar(A), [Ly(A.ci, {
         t: +A.cit
       }), Ly("gravel")]));
     } else {
-      L.push.apply(L, [Ly("subfl")].concat((A.floor === "exposed" ? vbar(A) : []).slice(), cavity(A)));
+      L.push.apply(L, [Ly("subfl")].concat(A.floor === "exposed" ? vbar(A) : [], cavity(A)));
       if (units(A) && A.rc === "rc") L.push(Ly("rc"));
       if (A.floor === "exposed") {
         if (A.ci !== "none") L.push(Ly(A.ci, {

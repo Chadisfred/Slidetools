@@ -213,6 +213,28 @@ module.exports = [
     }
   },
   {
+    name: 'Tables stack repeats and the line check table',
+    async run(t) {
+      const p = await t.open({ panels: { v: 2, open: 'tables', noAutoOpen: true, levels: { tables: 2 } } });
+      const st = await p.evaluate(() => {
+        const v = __m.byId('tbl2').table.values, r = ST._tables.stackedValues(v, ['C', 'C', 'L', 'D'], ST._tables.defaultProps());
+        return { changed: r.changed, cols: r.values.map(row => row.slice(0, 2).join('/')) };
+      });
+      t.eq(st.cols, ['Year/Workstream', '2026/Marketing', '/', '/Product', '/', '2027/Marketing'], 'repeats blanked, a new year keeps its label');
+      t.eq(st.changed, 5, 'labels blanked');
+      // A check left unanswered (panel closed) is removed when the next one starts
+      const tests = () => p.evaluate(() => __m.slides[0].shapesArr.filter(x => x.name === 'Slide Tools line check').length);
+      await p.click('#tblCheckBtn'); await p.waitForTimeout(300);
+      t.eq(await tests(), 1, 'test table added');
+      await p.evaluate(() => document.getElementById('tblCheck').hidden = true);
+      await p.click('#tblCheckBtn'); await p.waitForTimeout(300);
+      t.eq(await tests(), 1, 'the earlier test table was removed');
+      await p.click('#tblCheck [data-ans=A]'); await p.waitForTimeout(300);
+      t.eq(await tests(), 0, 'answering removes the test table');
+      t.eq(await p.evaluate(() => localStorage.getItem('slideToolsLineCheckTable')), null, 'nothing left to remove');
+    }
+  },
+  {
     name: 'Colours fill and text',
     async run(t) {
       const p = await t.open({ panels: { v: 2, open: 'colours', noAutoOpen: true } });

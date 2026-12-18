@@ -72,7 +72,7 @@ if (window.__deck === "picture") (function(){
     font:function(id,start,len){ var s=M.byId(id); return R(s,start||0,len===undefined?s.chars.length:len).font; } };
   function coll(items){ return { items:items, load:function(){} }; }
   window.PowerPoint={ GeometricShapeType:{}, run:function(task){ var ctx={ presentation:{ tags:tagsColl(presTags),
-      slides:{ get items(){return slides;}, load:function(){}, getItem:function(id){ return slides.filter(function(x){return x.id===id;})[0]; } },
+      slides:{ get items(){return slides;}, load:function(){}, getItem:function(id){ return slides.filter(function(x){return x.id===id;})[0]; }, getItemOrNullObject:function(id){ return slides.filter(function(x){return x.id===id;})[0] || { isNullObject:true, load:function(){} }; } },
       getSelectedShapes:function(){ return coll(M.sel.shapes.map(M.byId)); },
       getSelectedSlides:function(){ return coll([slides.filter(function(x){return x.id===(M.selSlide||"s1");})[0]]); },
       setSelectedSlides:function(ids){ M.selSlide=ids[0]; },
