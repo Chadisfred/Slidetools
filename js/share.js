@@ -76,6 +76,7 @@
   //   out(item)   what goes in the code for one item
   //   make(item, id, ctx)    a new item from the code, with its new id (ctx.idMap is shared)
   //   update(have, item, ctx) changes an item with the same name, or leave out to skip matches
+  //   nextId(list)  optional: the id for a new item in list, 0 when full (ST.library gives one)
   //   same(a, b)  optional: when two items match (default: the same name, any case)
   var registered = [];
   ST.shareable = function (part) {
@@ -101,9 +102,7 @@
     var at = t.indexOf(PREFIX);
     if (at < 0) return null;
     try {
-      var bin = atob(t.slice(at + PREFIX.length)), bytes = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      var data = JSON.parse(new TextDecoder().decode(bytes));
+      var data = JSON.parse(new TextDecoder().decode(ST.zip.b64ToBytes(t.slice(at + PREFIX.length))));
       return data && data.v === 1 ? data : null;
     } catch (e) { return null; }
   }
@@ -113,7 +112,9 @@
     return encode(data);
   };
 
-  // Merges or replaces each chosen part, in order. Resolves a summary per part.
+  // Merges or replaces each chosen part, in order. Resolves a summary per part. Replace works
+  // like merge, so an item with the same name keeps its id (shapes and text link by id), then
+  // drops the items the code doesn't have.
   function importData(data, which, replace) {
     return ensureAll().then(function () { return importNow(data, which, replace); });
   }
@@ -122,13 +123,22 @@
     registered.forEach(function (p) {
       if (which.indexOf(p.id) < 0 || !data[p.id]) return;
       var same = p.same || function (a, b) { return key(a.name) === key(b.name); };
-      var list = replace ? [] : p.list().map(clone), added = 0, updated = 0;
+      var list = p.list().map(clone), kept = [], added = 0, updated = 0, full = 0;
       data[p.id].forEach(function (item) {
         var hit = list.filter(function (x) { return same(x, item); })[0];
-        if (hit) { if (p.update) { p.update(hit, item, ctx); updated++; } }
-        else { list.push(p.make(item, nextId(list), ctx)); added++; }
+        if (hit) {
+          if (p.update) { p.update(hit, item, ctx); updated++; }
+          else if (replace) { var n = p.make(item, hit.id, ctx); list[list.indexOf(hit)] = n; hit = n; }
+          kept.push(hit);
+          return;
+        }
+        var id = p.nextId ? p.nextId(list) : nextId(list);
+        if (!id) { full++; return; }
+        var made = p.make(item, id, ctx);
+        list.push(made); kept.push(made); added++;
       });
-      jobs.push(p.put(list)); summary.push([p.label, { added: added, updated: updated }]);
+      if (replace) list = list.filter(function (x) { return kept.indexOf(x) >= 0; });
+      jobs.push(p.put(list)); summary.push([p.label, { added: added, updated: updated, full: full }]);
     });
     return Promise.all(jobs).then(function () { return summary; });
   }
@@ -201,7 +211,7 @@
         $("shareGo").disabled = true;
         importData(data, which, mode === "replace").then(function (summary) {
           sheet.close();
-          ST.toast("Imported " + summary.map(function (s) { var r = s[1]; return s[0].toLowerCase() + " (" + r.added + " new" + (r.updated ? ", " + r.updated + " updated" : "") + ")"; }).join(", ") + ".");
+          ST.toast("Imported " + summary.map(function (s) { var r = s[1]; return s[0].toLowerCase() + " (" + r.added + " new" + (r.updated ? ", " + r.updated + " updated" : "") + (r.full ? ", " + r.full + " left out, the list is full" : "") + ")"; }).join(", ") + ".", summary.some(function (s) { return s[1].full; }));
         }, function (e) { $("shareGo").disabled = false; ST.toast("Couldn't import: " + ST.reason(e), true); });
       });
     });

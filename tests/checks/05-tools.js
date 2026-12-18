@@ -138,12 +138,14 @@ module.exports = [
         return {
           g: cases.map(c => round(ST.evaluate(c[0], vars, c[1], { plain: 0.25, lengths: L }))),
           inch: cases.map(c => round(ST.evaluate(c[0], vars, c[1]))),
-          pt: round(ST.evaluatePt('12pt+1in')), count: ST.evaluate('3', null, null)
+          pt: round(ST.evaluatePt('12pt+1in')), count: ST.evaluate('3', null, null),
+          mixed: ['1 1/2', '3 1/2"', '1-1/2', '2 * 3/4', '1 1/2+w'].map(x => round(ST.evaluate(x, vars, null))), mixedPt: round(ST.evaluatePt('10 1/2pt'))
         };
       });
       t.eq(r.g, [0.375, 2.125, 2.25, 4, 3, 0.75, 1.5, 1.5, 0.1667, 0.875, -0.25, 0.5, 0.7874, null], 'plain numbers are steps of g');
       t.eq(r.inch, [1.5, 2.5, 3, 4, 3, 3, 1.5, 1.5, 0.1667, 0.5, -1, 2, 0.7874, null], 'without the setting, plain numbers are inches');
       t.eq([r.pt, r.count], [84, 3], 'points boxes and plain counts unchanged');
+      t.eq([r.mixed, r.mixedPt], [[1.5, 3.5, 0.5, 1.5, 3.5], 10.5], 'whole numbers with a fraction, such as 1 1/2');
     }
   },
   {

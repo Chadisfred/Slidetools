@@ -48,8 +48,9 @@ module.exports = [
       }, font);
       t.eq(r.inCode, ['animPresets', 'chartStyles', 'colours', 'presets', 'shapeStyles', 'tableStyles', 'textStyles', 'v'], 'parts in the code');
       t.eq(r.summary, ['Text styles 1/0', 'Shape styles 1/0', 'Chart styles 1/1', 'Colours 0/0', 'Animation presets 1/0'], 'summary');
-      t.eq(r.text, ['1 Other', '2 Body'], 'text styles');
-      t.eq(r.shapeLink, 2, 'shape style points at the imported text style');
+      // Id 5 was used earlier in this panel, so the imported Body takes the next one up
+      t.eq(r.text, ['1 Other', '6 Body'], 'text styles');
+      t.eq(r.shapeLink, 6, 'shape style points at the imported text style');
       t.eq(r.charts, ['House 50', 'Bold 20'], 'chart styles');
       t.eq(r.anim, ['Rise enter'], 'animation presets');
       t.eq(r.colours, ['#123456 Mine'], 'colours');
