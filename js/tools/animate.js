@@ -342,7 +342,7 @@
     share: {
       id: "animPresets", label: "Animation presets", order: 7,
       out: function (p) { return ST.deepCopy(p); },
-      make: function (p, id, ctx) { var n = ST.deepCopy(p); n.id = "u" + ctx.stamp + "_" + id; return n; },
+      make: function (p, id, ctx) { var n = ST.deepCopy(p); n.id = "u" + ctx.stamp + "_" + (ctx.n = (ctx.n || 0) + 1); return n; }, // a count of its own: string ids make the id passed in always 1
       update: ST.shareable.copyFields
     }
   });

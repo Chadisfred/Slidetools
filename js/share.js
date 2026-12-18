@@ -123,21 +123,20 @@
     registered.forEach(function (p) {
       if (which.indexOf(p.id) < 0 || !data[p.id]) return;
       var same = p.same || function (a, b) { return key(a.name) === key(b.name); };
-      var list = p.list().map(clone), kept = [], added = 0, updated = 0, full = 0;
+      var list = p.list().map(clone), added = 0, updated = 0, full = 0;
+      // Replace drops the old items first, so they don't hold ids the new ones need
+      if (replace) list = list.filter(function (x) { return data[p.id].some(function (item) { return same(x, item); }); });
       data[p.id].forEach(function (item) {
         var hit = list.filter(function (x) { return same(x, item); })[0];
         if (hit) {
           if (p.update) { p.update(hit, item, ctx); updated++; }
-          else if (replace) { var n = p.make(item, hit.id, ctx); list[list.indexOf(hit)] = n; hit = n; }
-          kept.push(hit);
+          else if (replace) { list[list.indexOf(hit)] = p.make(item, hit.id, ctx); updated++; }
           return;
         }
         var id = p.nextId ? p.nextId(list) : nextId(list);
         if (!id) { full++; return; }
-        var made = p.make(item, id, ctx);
-        list.push(made); kept.push(made); added++;
+        list.push(p.make(item, id, ctx)); added++;
       });
-      if (replace) list = list.filter(function (x) { return kept.indexOf(x) >= 0; });
       jobs.push(p.put(list)); summary.push([p.label, { added: added, updated: updated, full: full }]);
     });
     return Promise.all(jobs).then(function () { return summary; });

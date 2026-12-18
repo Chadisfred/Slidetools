@@ -269,7 +269,7 @@
     list: function () { return ST.state.customPresets || []; },
     put: function (list) { ST.state.customPresets = list; ST.changed(); ST.emit("reset"); return Promise.resolve(); },
     out: function (p) { return ST.deepCopy(p); },
-    make: function (p, id, ctx) { var n = ST.deepCopy(p); n.id = "u" + ctx.stamp + "_" + id; n.user = true; return n; },
+    make: function (p, id, ctx) { var n = ST.deepCopy(p); n.id = "u" + ctx.stamp + "_" + (ctx.n = (ctx.n || 0) + 1); n.user = true; return n; }, // a count of its own: string ids make the id passed in always 1
     update: ST.shareable.copyFields
   });
 

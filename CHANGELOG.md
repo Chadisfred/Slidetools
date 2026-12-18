@@ -7,10 +7,11 @@ All notable changes to Slide Tools are listed here, newest first. Version number
 ### Fixed
 
 1. Styles: a new style never takes the id of a deleted one, so shapes and text that used the deleted style no longer count as linked to the new style in Update all. The highest id used is saved with each list.
-2. Share settings: Replace keeps the id of a style with the same name, so shapes and text that use it stay linked, and removes the rest.
+2. Share settings: Replace keeps the id of a style with the same name, so shapes and text that use it stay linked, and removes the rest first, so a full list of text styles has room for the new ones.
 3. Share settings: an import stops at 63 text styles and says how many it left out, instead of giving styles ids their colour code can't hold.
 4. Length boxes: a whole number with a fraction, such as 1 1/2 or 3 1/2", reads as 1.5 or 3.5 instead of 5.5 or 15.5.
 5. Slide changes with no slide selected say to click a slide, instead of "PowerPoint said: No slide."
+6. Share settings: animation and Layout presets added by one import each get their own id, so deleting one no longer deletes the others.
 
 ## [4.25.0] 2026-12-17
 

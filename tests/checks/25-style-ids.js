@@ -62,5 +62,34 @@ module.exports = [
       }, font);
       t.eq(r, { ids: [62, 63], count: 63, summary: { added: 1, updated: 0, full: 2 } });
     }
+  },
+  {
+    name: 'Replace near 63 text styles makes room by dropping the old ones first',
+    async run(t) {
+      const p = await t.open();
+      const r = await p.evaluate(async (font) => {
+        await Promise.all(ST._share.parts().map(x => x.part.ensure && x.part.ensure()));
+        const have = []; for (let i = 1; i <= 63; i++) have.push({ id: i, name: 'S' + i, font, applied: font });
+        await ST._styles.put(have);
+        const data = { v: 1, textStyles: ['A', 'B', 'C'].map((n, i) => ({ id: i + 1, name: n, font })) };
+        const summary = await ST._share.importData(data, ['textStyles'], true);
+        return { names: ST._styles.get().map(s => s.name), summary: summary[0][1] };
+      }, font);
+      t.eq(r, { names: ['A', 'B', 'C'], summary: { added: 3, updated: 0, full: 0 } });
+    }
+  },
+  {
+    name: 'presets added by one import get ids of their own',
+    async run(t) {
+      const p = await t.open();
+      const ids = await p.evaluate(async () => {
+        await Promise.all(ST._share.parts().map(x => x.part.ensure && x.part.ensure()));
+        ST._animate.setPresets([]);
+        const data = { v: 1, animPresets: [{ id: 'u1', name: 'Rise', s: { anKind: 'enter' } }, { id: 'u2', name: 'Fall', s: { anKind: 'exit' } }] };
+        await ST._share.importData(data, ['animPresets'], false);
+        return ST._animate.presets().map(x => x.id);
+      });
+      t.eq(new Set(ids).size, 2, 'two different ids');
+    }
   }
 ];
