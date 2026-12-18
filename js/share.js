@@ -66,7 +66,6 @@
   // ---------- Settings code ----------
   var clone = ST.deepCopy;
   function key(name) { return String(name || "").trim().toLowerCase(); }
-  function nextId(list) { return list.reduce(function (m, s) { return Math.max(m, +s.id || 0); }, 0) + 1; }
 
   // The parts a settings code can carry. Each list registers itself, so a new saved list is
   // shareable without changes here. A part:
@@ -133,7 +132,7 @@
           else if (replace) { list[list.indexOf(hit)] = p.make(item, hit.id, ctx); updated++; }
           return;
         }
-        var id = p.nextId ? p.nextId(list) : nextId(list);
+        var id = p.nextId ? p.nextId(list) : 1; // parts without nextId make their own ids
         if (!id) { full++; return; }
         list.push(p.make(item, id, ctx)); added++;
       });
