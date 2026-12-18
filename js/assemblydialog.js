@@ -9,7 +9,7 @@
   var STORE = "slideToolsAssembly", SHUT = "slideToolsAssemblyShelf";
   var SLIDE = { w: 960, h: 540, m: 36 };
   var SEGS = ["asLabels", "asUnits", "asView", "asSide", "asOut", "asPt"];
-  // Line icons in the panel's set: one 16px box, 1.5 stroke
+  // Line icons for the layer rows, drawn in currentColor like the panel icons
   var ICON = {
     grip: '<svg viewBox="0 0 10 16" width="10" height="16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="4" r="1.2"/><circle cx="7" cy="4" r="1.2"/><circle cx="3" cy="8" r="1.2"/><circle cx="7" cy="8" r="1.2"/><circle cx="3" cy="12" r="1.2"/><circle cx="7" cy="12" r="1.2"/></svg>',
     up: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg>',
