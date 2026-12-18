@@ -298,5 +298,29 @@ module.exports = [
         stag: '2 true'
       }, 'the guided defaults and starters follow the envelope review');
     }
+  },
+  {
+    name: 'Assembly builder polish: studs greyed in Section, icon row buttons, shortcut keys in the hint',
+    async run(t) {
+      const p = await t.open({ width: 1175, height: 676 });
+      await p.goto(t.base + 'assembly.html');
+      await p.waitForSelector('#asShelf details', { state: 'attached' });
+      await p.click('#asMode [data-v="edit"]');
+      await p.click('#asView [data-v="section"]');
+      const sec = await p.evaluate(() => document.getElementById('asStuds').disabled);
+      await p.click('#asView [data-v="plan"]');
+      const r = await p.evaluate(() => {
+        var btns = document.querySelectorAll('.as-row .as-grip, .as-row [data-mv], .as-row .as-x');
+        return {
+          plan: document.getElementById('asStuds').disabled,
+          shown: getComputedStyle(document.getElementById('asStudsBox')).visibility,
+          icons: btns.length > 0 && Array.prototype.every.call(btns, b => !!b.querySelector('svg') && !/[\u22ee\u25b2\u25bc\u00d7]/.test(b.textContent)),
+          named: Array.prototype.every.call(document.querySelectorAll('.as-row .as-x'), b => !!b.getAttribute('aria-label')),
+          keys: document.querySelectorAll('#asHint kbd').length > 0
+        };
+      });
+      t.eq({ sec: sec, plan: r.plan, shown: r.shown, icons: r.icons, named: r.named, keys: r.keys },
+        { sec: true, plan: false, shown: 'visible', icons: true, named: true, keys: true }, 'Studs greys in Section, row controls are named icons, the hint shows keys');
+    }
   }
 ];

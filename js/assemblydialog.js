@@ -9,6 +9,13 @@
   var STORE = "slideToolsAssembly", SHUT = "slideToolsAssemblyShelf";
   var SLIDE = { w: 960, h: 540, m: 36 };
   var SEGS = ["asLabels", "asUnits", "asView", "asSide", "asOut", "asPt"];
+  // Line icons in the panel's set: one 16px box, 1.5 stroke
+  var ICON = {
+    grip: '<svg viewBox="0 0 10 16" width="10" height="16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="4" r="1.2"/><circle cx="7" cy="4" r="1.2"/><circle cx="3" cy="8" r="1.2"/><circle cx="7" cy="8" r="1.2"/><circle cx="3" cy="12" r="1.2"/><circle cx="7" cy="12" r="1.2"/></svg>',
+    up: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg>',
+    down: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>',
+    x: '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>'
+  };
   var KEYS = { asLabels: "labels", asUnits: "units", asView: "view", asSide: "side", asOut: "out", asPt: "pt", asStuds: "studs" };
 
   // A starter by its index, or -1 for New: the framing alone, ready for layers from the shelf
@@ -90,16 +97,18 @@
   function empty() { return '<div class="as-empty">Nothing here yet. Click the heading, then pick a layer from the shelf.</div>'; }
   function render() {
     markSeg("asMode", S.mode);
-    $("asHint").textContent = S.mode === "guide" ? "Pick an answer, or press 1 to 9. Enter goes to the next question and Backspace goes back. Starter assemblies follow the ROCKWOOL detail drawings and must be checked for each project." :
-      "Click a layer in the drawing or the list to select it. Drag rows, use the arrows, or press Alt+Up or Alt+Down to reorder. With the cavity selected, insulation from the shelf fills it. Ctrl+Z undoes. Starter assemblies follow the ROCKWOOL detail drawings and must be checked for each project.";
+    var k = function (t) { return "<kbd>" + t + "</kbd>"; };
+    $("asHint").innerHTML = (S.mode === "guide" ? "<span>" + k("1") + "to" + k("9") + "pick</span><span>" + k("Enter") + "next</span><span>" + k("Backspace") + "back</span>" :
+      "<span>Click a layer to select it</span><span>" + k("Alt+Up") + k("Alt+Down") + "reorder</span><span>" + k("Ctrl+Z") + "undo</span>") +
+      '<span class="as-note">Starters follow the ROCKWOOL details. Check each project.</span>';
     $("asGuide").hidden = S.mode !== "guide"; $("asEd").hidden = S.mode === "guide"; $("asType").hidden = S.mode === "guide";
     if (S.mode === "guide") $("asGuide").innerHTML = guideHtml();
     S.view = S.view || "section"; S.out = S.out || "slide"; S.pt = S.pt || "14"; S.side = S.side || "right";
     markSeg("asType", S.type);
     SEGS.forEach(function (id) { markSeg(id, S[KEYS[id]] || ""); });
     $("asStuds").value = String(S.studs || 4);
-    // Kept in place when not used, so switching views never moves the toolbar
-    $("asStudsBox").style.visibility = S.view !== "plan" || S.type === "roof" ? "hidden" : "";
+    // Kept in place and greyed when not used, so switching views never moves the toolbar
+    $("asStuds").disabled = S.view !== "plan" || S.type === "roof";
     $("asBrk").classList.toggle("on", !!S.brk); $("asBrk").setAttribute("aria-pressed", S.brk ? "true" : "false");
     $("asFast").classList.toggle("on", S.fast !== false); $("asFast").setAttribute("aria-pressed", S.fast !== false ? "true" : "false");
     $("asPt").hidden = S.out !== "slide";
@@ -120,12 +129,12 @@
       var m = L.M[l.m], thin = A.soft(m.k) && m.k !== "gap";
       var head = c0 < 0 ? "" : (i === 0 ? sec(nm[0], hint[0], 0) + (c0 === 0 ? empty() : "") : "") + (i === c0 ? sec(cav, S.type === "wall" ? "studs, size and spacing, insulation" : "framing and insulation", "c") : "") + (i === c1 + 1 ? sec(nm[1], hint[1], c1 + 1) : "");
       var on = i === S.sel ? " on" : "";
-      var row = '<div class="as-row' + on + '" data-i="' + i + '" draggable="true"><span class="as-grip" title="Drag to reorder">⋮⋮</span>' + A.swatch(l.m) +
+      var row = '<div class="as-row' + on + '" data-i="' + i + '" draggable="true"><span class="as-grip" title="Drag to reorder">' + ICON.grip + '</span>' + A.swatch(l.m) +
         '<input data-f="text" value="' + esc(l.text) + '" title="' + esc(l.text) + '" placeholder="' + (i > 0 ? "Shares the callout above" : "Label") + '" aria-label="Label for layer ' + (i + 1) + '">' +
         '<input class="as-th" data-f="t" value="' + (thin ? "" : esc(A.inch(l.t).replace('"', ""))) + '" ' + (thin ? 'disabled placeholder="line"' : "") + ' aria-label="Thickness in inches or mm">' +
-        '<span class="as-mv"><button data-mv="-1" title="Move this layer up" aria-label="Move layer ' + (i + 1) + ' up"' + (i === 0 ? " disabled" : "") + '>▲</button>' +
-        '<button data-mv="1" title="Move this layer down" aria-label="Move layer ' + (i + 1) + ' down"' + (i === S.layers.length - 1 ? " disabled" : "") + '>▼</button></span>' +
-        '<button class="as-x" data-del title="Remove this layer">×</button></div>';
+        '<span class="as-mv"><button data-mv="-1" title="Move this layer up" aria-label="Move layer ' + (i + 1) + ' up"' + (i === 0 ? " disabled" : "") + '>' + ICON.up + '</button>' +
+        '<button data-mv="1" title="Move this layer down" aria-label="Move layer ' + (i + 1) + ' down"' + (i === S.layers.length - 1 ? " disabled" : "") + '>' + ICON.down + '</button></span>' +
+        '<button class="as-x" data-del title="Remove this layer" aria-label="Remove layer ' + (i + 1) + '">' + ICON.x + '</button></div>';
       var frame = l.frame !== undefined || (i === cf && m.k !== "joist") ? '<div class="as-row as-sub' + on + '" data-i="' + i + '"><span></span><span></span><input data-f="frame" value="' + esc(l.frame || "") + '" aria-label="Framing for layer ' + (i + 1) + '" placeholder="' +
         (S.type === "wall" ? "Studs, size and spacing, e.g. 2x6 wood studs @ 16&quot; o.c." : "Framing, e.g. 2x10 joists @ 16&quot; o.c.") + '"><span></span><span></span><span></span></div>' + picksHtml(l, i) : spHtml(l, i);
       return head + row + frame;

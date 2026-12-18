@@ -2,6 +2,17 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.25.3] 2026-12-18
+
+### Changed
+
+1. Assembly: the selected toolbar option is a raised white tab in dark text, so Place on slide is the only blue button in the header.
+2. Assembly: the Studs picker greys out in Section view instead of hiding.
+3. Assembly: layer list headings use sentence case, and the drag, move and remove controls are line icons. The selected row has a softer outline.
+4. Assembly: starter buttons have square corners like the other buttons, and a selected starter shows a light tint.
+5. Assembly: the hint under the builder is one row of shortcut keys, with the ROCKWOOL note on the right.
+6. Assembly: spacing follows a 4px grid, with fewer font sizes and weights.
+
 ## [4.25.2] 2026-12-18
 
 ### Fixed
