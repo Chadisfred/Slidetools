@@ -389,7 +389,7 @@
   // replace: a shape's earlier effect of the same kind is swapped for the new one in its
   // place in the sequence, so a new entrance still plays before the emphasis and exit.
   function addEffects(doc, spec, jobs, replace) {
-    var list = mainSeqList(doc, true), prev = null;
+    var list = mainSeqList(doc, true), lead = null;
     jobs.forEach(function (j) {
       var old = replace ? ownEffects(doc, j.spid).filter(function (p) { return kidP(p, "cTn").getAttribute("presetClass") === spec.kind; }) : [];
       var grp = old.length ? +kidP(old[0], "cTn").getAttribute("grpId") || 0 : nextGrpId(doc, j.spid);
@@ -398,11 +398,11 @@
         kidP(e.node, "cTn").setAttribute("nodeType", kidP(old[0], "cTn").getAttribute("nodeType"));
         old[0].parentNode.replaceChild(e.node, old[0]);
         old.slice(1).forEach(function (p) { p.parentNode.removeChild(p); });
-      } else if (j.start === "with" && prev) {
-        // Beside the shape before it, which may have kept the place of its old effect
-        prev.parentNode.insertBefore(e.node, prev.nextSibling); kidP(e.node, "cTn").setAttribute("nodeType", "withEffect");
+      } else if (j.start === "with" && lead) {
+        // In the first shape's step, which may be where its old effect was
+        lead.parentNode.appendChild(e.node); kidP(e.node, "cTn").setAttribute("nodeType", "withEffect");
       } else placeEffect(doc, list, e.node, j.start);
-      prev = e.node;
+      lead = lead || e.node;
       if (j.hasText) addBuild(doc, j.spid, grp);
     });
     if (replace) dropEmptySteps(doc);
@@ -447,8 +447,8 @@
     renumber(doc);
     return n;
   }
-  // The effects on one shape, in play order, as a set of one shape
-  function capture(doc, spid) { return captureSet(doc, [spid]).effects; }
+  // The effects on one shape, in play order. Saved with __SPID__, which panels before 4.25.2 also read.
+  function capture(doc, spid) { return captureSet(doc, [spid]).effects.map(function (fx) { fx.xml = fx.xml.replace(/__SPID_0__/g, "__SPID__"); return fx; }); }
   // Captured effects on each job's shape. The first effect of each shape follows its job's start and delay.
   // Later effects keep how they began.
   function addCaptured(doc, effects, jobs) {

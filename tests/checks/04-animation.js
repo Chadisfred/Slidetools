@@ -43,6 +43,12 @@ module.exports = [
         A.addEffects(d, spec, [{ spid: '9', start: 'click', delay: 0 }], true);
         A.addEffects(d, spec, [{ spid: '2', start: 'click', delay: 0 }, { spid: '3', start: 'with', delay: 80 }], true);
         out.replaced = groups(d);
+        // B has an entrance on click 1 and Z one on click 2. A (new), B and C: C plays with A, the first shape
+        d = blank();
+        A.addEffects(d, spec, [{ spid: '3', start: 'click', delay: 0 }], true);
+        A.addEffects(d, spec, [{ spid: '9', start: 'click', delay: 0 }], true);
+        A.addEffects(d, spec, [{ spid: '2', start: 'click', delay: 0 }, { spid: '3', start: 'with', delay: 80 }, { spid: '4', start: 'with', delay: 160 }], true);
+        out.firstNew = groups(d);
         // A set copied from two shapes and pasted on three: shape k of the set goes to target k
         d = blank();
         A.addEffects(d, spec, [{ spid: '2', start: 'click', delay: 0 }, { spid: '3', start: 'with', delay: 80 }], false);
@@ -53,8 +59,9 @@ module.exports = [
         d = blank();
         A.addEffects(d, spec, [{ spid: '4', start: 'click', delay: 0 }], false);
         const fx = A.capture(d, '4')[0];
+        out.placeholder = /__SPID__/.test(fx.xml) && !/__SPID_0__/.test(fx.xml);
         A.removeFor(d, ['4']);
-        const old = { xml: fx.xml.replace(/__SPID_0__/g, '__SPID__').replace('<p:spTgt spid="__SPID__"/>', '<p:spTgt spid="__SPID__"><p:txEl><p:pRg st="0" end="0"/></p:txEl></p:spTgt>'), start: 'click' };
+        const old = { xml: fx.xml.replace('<p:spTgt spid="__SPID__"/>', '<p:spTgt spid="__SPID__"><p:txEl><p:pRg st="0" end="0"/></p:txEl></p:spTgt>'), start: 'click' };
         A.addCaptured(d, [old], [{ spid: '8', start: 'click', delay: 200, hasText: true }]);
         out.captured = groups(d);
         const bld = d.getElementsByTagNameNS(NS, 'bldP')[0];
@@ -64,6 +71,8 @@ module.exports = [
         return out;
       });
       t.eq(r.replaced, '2 click, 3 with | 9 click', 'B plays with A, not with Z');
+      t.eq(r.firstNew, '3 click | 9 click | 2 click, 4 with', 'C plays with A, the first shape, when A is new');
+      t.ok(r.placeholder, 'captured presets keep the placeholder older panels read');
       t.eq(r.pasted, '2 click, 3 with | 5 click, 6 with', 'pasted set keeps its shapes and starts');
       t.eq(r.captured, '8 click', 'old captured preset applies');
       t.eq(r.build, '8 p', 'paragraph effects build by paragraph');
