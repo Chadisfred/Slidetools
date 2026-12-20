@@ -203,6 +203,24 @@ module.exports = [
     }
   },
   {
+    name: 'Assembly Colour: Illustrator fills on the switch, the PDF look by default',
+    async run(t) {
+      const p = await t.open({ width: 1175, height: 676 });
+      await p.goto(t.base + 'assembly.html');
+      await p.waitForSelector('#asShelf details', { state: 'attached' });
+      const r = await p.evaluate(() => {
+        var L = ST.assemblyLib, st = { type: 'wall', labels: 'text', units: 'both', sel: -1, side: 'right', view: 'plan', layers: L.build(L.settle({ kind: 'ext' })) };
+        var has = function (svg) { return ['#E1E3C6', '#DDDDC1', '#BCBC83', '#E6CC8D', '#6E6257'].filter(c => svg.indexOf('"' + c + '"') >= 0); };
+        return { pdf: has(ST.assembly.draw(st, false)), colour: has(ST.assembly.draw(Object.assign({}, st, { colour: true }), false)), after: has(ST.assembly.draw(st, false)) };
+      });
+      t.eq(r, { pdf: ['#E1E3C6'], colour: ['#DDDDC1', '#BCBC83', '#E6CC8D', '#6E6257'], after: ['#E1E3C6'] }, 'batt, board, wood and siding take their colours only with the switch on');
+      await p.click('#asMode [data-v="edit"]');
+      t.eq(await p.evaluate(() => [ST._assemblyDialog.state().colour, document.getElementById('asColour').getAttribute('aria-pressed')]), [undefined, 'false'], 'off by default');
+      await p.click('#asColour');
+      t.eq(await p.evaluate(() => [ST._assemblyDialog.state().colour, document.getElementById('asColour').getAttribute('aria-pressed'), document.getElementById('asShelf').innerHTML.indexOf('#BCBC83') >= 0]), [true, 'true', true], 'the switch colours the drawing and the shelf swatches');
+    }
+  },
+  {
     name: 'Assembly New: wall type, headings as insert points, insulation fills the cavity',
     async run(t) {
       const p = await t.open({ width: 1175, height: 676 });

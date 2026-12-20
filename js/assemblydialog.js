@@ -25,8 +25,9 @@
     return { type: type, start: i, layers: s ? s.L() : L.blank(type, int), interior: int, labels: "text", units: "both", sel: s ? -1 : 0 };
   }
   // Settings that stay when the type or the starter changes
-  function keep(o) { return Object.assign(o, { labels: S.labels, units: S.units, view: S.view, side: S.side, out: S.out, pt: S.pt, brk: S.brk, fast: S.fast, font: S.font, studs: S.studs, mode: "edit", A: S.A, step: S.step }); }
+  function keep(o) { return Object.assign(o, { labels: S.labels, units: S.units, view: S.view, side: S.side, out: S.out, pt: S.pt, brk: S.brk, fast: S.fast, colour: S.colour, font: S.font, studs: S.studs, mode: "edit", A: S.A, step: S.step }); }
 
+  var shelfColour = false;
   var opened = ST.readJson(localStorage.getItem(STORE), {});
   var S = opened.st && opened.st.layers ? Object.assign({ mode: "edit", A: {}, step: 0 }, opened.st) : Object.assign(fresh("wall", 0), { mode: "guide", A: {}, step: 0 });
   if (opened.pt) S.pt = String(opened.pt);
@@ -52,7 +53,7 @@
       var q = qs[st], qt = typeof q.q === "function" ? q.q(S.A) : q.q;
       body = '<div class="as-step">Question ' + (st + 1) + " of " + n + '</div><div class="as-q">' + esc(qt) + '</div><div class="as-opts">' +
         q.o(S.A).map(function (o, i) {
-          return '<button class="as-opt' + (S.A[q.k] === o.v ? " on" : "") + '" data-pick="' + esc(o.v) + '">' + (o.m ? A.swatch(o.m) : "<span></span>") + "<span><b>" + esc(o.n) + "</b>" + (o.d ? "<small>" + esc(o.d) + "</small>" : "") + "</span><kbd>" + (i + 1) + "</kbd></button>";
+          return '<button class="as-opt' + (S.A[q.k] === o.v ? " on" : "") + '" data-pick="' + esc(o.v) + '">' + (o.m ? A.swatch(o.m, S.colour) : "<span></span>") + "<span><b>" + esc(o.n) + "</b>" + (o.d ? "<small>" + esc(o.d) + "</small>" : "") + "</span><kbd>" + (i + 1) + "</kbd></button>";
         }).join("") + "</div>" +
         '<div class="as-nav">' + (st ? '<button class="btn" data-nav="back">Back</button>' : "") + '<button class="btn" data-nav="next" title="Keep the highlighted answer">Next</button><span class="as-fill"></span><button class="btn" data-nav="edit">Skip to the editor</button></div>';
     }
@@ -111,6 +112,12 @@
     $("asStuds").disabled = S.view !== "plan" || S.type === "roof";
     $("asBrk").classList.toggle("on", !!S.brk); $("asBrk").setAttribute("aria-pressed", S.brk ? "true" : "false");
     $("asFast").classList.toggle("on", S.fast !== false); $("asFast").setAttribute("aria-pressed", S.fast !== false ? "true" : "false");
+    $("asColour").classList.toggle("on", !!S.colour); $("asColour").setAttribute("aria-pressed", S.colour ? "true" : "false");
+    // The shelf is drawn once: its swatches are redrawn only when the colour switch changes (undo included)
+    if (shelfColour !== !!S.colour) {
+      shelfColour = !!S.colour;
+      Array.prototype.forEach.call($("asShelf").querySelectorAll(".as-mat"), function (el) { el.querySelector(".as-sw").outerHTML = A.swatch(el.getAttribute("data-add"), S.colour); });
+    }
     $("asPt").hidden = S.out !== "slide";
     $("asView").hidden = S.type === "roof"; $("asView").querySelector('[data-v="plan"]').textContent = S.type === "floor" ? "Across joists" : "Plan";
     $("asWall").hidden = S.type !== "wall"; markSeg("asWall", S.interior ? "int" : "ext");
@@ -129,7 +136,7 @@
       var m = L.M[l.m], thin = A.soft(m.k) && m.k !== "gap";
       var head = c0 < 0 ? "" : (i === 0 ? sec(nm[0], hint[0], 0) + (c0 === 0 ? empty() : "") : "") + (i === c0 ? sec(cav, S.type === "wall" ? "studs, size and spacing, insulation" : "framing and insulation", "c") : "") + (i === c1 + 1 ? sec(nm[1], hint[1], c1 + 1) : "");
       var on = i === S.sel ? " on" : "";
-      var row = '<div class="as-row' + on + '" data-i="' + i + '" draggable="true"><span class="as-grip" title="Drag to reorder">' + ICON.grip + '</span>' + A.swatch(l.m) +
+      var row = '<div class="as-row' + on + '" data-i="' + i + '" draggable="true"><span class="as-grip" title="Drag to reorder">' + ICON.grip + '</span>' + A.swatch(l.m, S.colour) +
         '<input data-f="text" value="' + esc(l.text) + '" title="' + esc(l.text) + '" placeholder="' + (i > 0 ? "Shares the callout above" : "Label") + '" aria-label="Label for layer ' + (i + 1) + '">' +
         '<input class="as-th" data-f="t" value="' + (thin ? "" : esc(A.inch(l.t).replace('"', ""))) + '" ' + (thin ? 'disabled placeholder="line"' : "") + ' aria-label="Thickness in inches or mm">' +
         '<span class="as-mv"><button data-mv="-1" title="Move this layer up" aria-label="Move layer ' + (i + 1) + ' up"' + (i === 0 ? " disabled" : "") + '>' + ICON.up + '</button>' +
@@ -202,7 +209,7 @@
     $("asShelf").innerHTML = '<div class="as-grp"><h2>Add below the selected layer or the clicked heading</h2></div>' + groups.map(function (g) {
       var n = L.LIB.filter(function (m) { return m.g === g; });
       return '<details class="as-grp" data-g="' + esc(g) + '"' + (shut.indexOf(g) < 0 ? " open" : "") + '><summary>' + esc(g) + ' <small>' + n.length + '</small></summary><div class="as-shelf">' + n.map(function (m) {
-        return '<button class="as-mat" data-add="' + m.id + '" title="Add ' + esc(m.n) + '">' + A.swatch(m.id) + "<span>" + esc(m.n) + "</span></button>";
+        return '<button class="as-mat" data-add="' + m.id + '" title="Add ' + esc(m.n) + '">' + A.swatch(m.id, S.colour) + "<span>" + esc(m.n) + "</span></button>";
       }).join("") + "</div></details>";
     }).join("");
     $("asShelf").addEventListener("toggle", function () {
@@ -216,6 +223,7 @@
     $("asStuds").addEventListener("change", function () { save(true); S.studs = $("asStuds").value; render(); });
     $("asBrk").addEventListener("click", function () { save(true); S.brk = !S.brk; render(); });
     $("asFast").addEventListener("click", function () { save(true); S.fast = S.fast === false; render(); });
+    $("asColour").addEventListener("click", function () { save(true); S.colour = !S.colour; render(); });
     $("asStarts").addEventListener("click", function (e) { var i = picked(e, "data-s"); if (i === null) return; save(true); S = keep(fresh(S.type, +i)); render(); });
     // A layer goes below the selected one, or where a heading was clicked. Insulation picked with the framed cavity
     // selected goes between the studs or joists instead
