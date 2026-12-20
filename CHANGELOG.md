@@ -2,6 +2,12 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.26.0] 2026-12-20
+
+### Added
+
+1. Assembly builder: a Colour button in the Drawing settings fills the materials with the colours of the Illustrator details: olive boards and CAVITYROCK, pale batts, tan wood framing, strapping and sheathing, and brown lap siding. It is off by default, so drawings keep the PDF look. The material swatches follow the switch, and the choice is saved with the assembly.
+
 ## [4.25.4] 2026-12-18
 
 ### Fixed

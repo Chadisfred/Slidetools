@@ -16,7 +16,10 @@
     fine: 0.24,
     brk: 2.2
   }; // line weights measured from the PDFs; break lines from the Illustrator details
-  var GREEN = "#E1E3C6";
+  // Fills: the PDF look (insulation tinted, everything else white), or the colours of the Illustrator details (st.colour)
+  var PDF = { batt: "#E1E3C6", board: "#E1E3C6", wood: "#fff", ply: "", clad: "#fff" };
+  var COLOUR = { batt: "#DDDDC1", board: "#BCBC83", wood: "#E6CC8D", ply: "#E6CC8D", clad: "#6E6257" };
+  var C = PDF;
   var FONT = "Arial, 'Liberation Sans', Helvetica, sans-serif",
     FS = 9.43,
     LEAD = 10.8;
@@ -184,7 +187,8 @@
       return '<g clip-path="url(#' + clip + ')">' + s + "</g>";
     };
     ctx.defs.push('<clipPath id="' + clip + '">' + rect(u0, u0 + w, 0, Lv, "") + "</clipPath>");
-    if (k === "board" || k === "cavity" || k === "batt" && !/^optional/i.test(l.text || "") || k === "foam") o.push(rect(u0, u0 + w, 0, Lv, 'fill="' + (k === "foam" ? "#fff" : GREEN) + '"'));
+    if (k === "board" || k === "cavity" || k === "batt" && !/^optional/i.test(l.text || "") || k === "foam") o.push(rect(u0, u0 + w, 0, Lv, 'fill="' + (k === "foam" ? "#fff" : k === "batt" ? C.batt : C.board) + '"'));
+    if (k === "ply" && C.ply) o.push(rect(u0, u0 + w, 0, Lv, 'fill="' + C.ply + '"'));
     if (k === "board") {
       // Rigid board: one zigzag at 45 degrees from face to face
       var pts = [];
@@ -195,7 +199,7 @@
     if (k === "foam") o.push(rect(u0, u0 + w, 0, Lv, 'fill="url(#h31)"'));
     if (k === "egyp") o.push(rect(u0, u0 + w, 0, Lv, 'fill="url(#h31g)"'));
     if (k === "batt" || k === "joist" && l.fill !== "" && (l.fill || m.fill)) {
-      if (k === "joist" && !ctx.roof) o.push(rect(u0, u0 + w, 0, Lv, 'fill="' + GREEN + '"'));
+      if (k === "joist" && !ctx.roof) o.push(rect(u0, u0 + w, 0, Lv, 'fill="' + C.batt + '"'));
       // Batt: touching half circles on both faces, a zigzag between their joints. Loop size is a quarter of the depth, as measured in every detail.
       var D = w / 4,
         r = D / 2,
@@ -240,7 +244,7 @@
         sp = (l.sp || m.sp || 16) * S18;
       // As many joists as fit, centred, so the cut ends show the same space on both sides
       for (var _v2 = joistStart(Lv, sp, face); _v2 < Lv - face / 2; _v2 += sp) {
-        o.push(rect(u0, u0 + w, _v2 - face / 2, _v2 + face / 2, 'fill="#fff" stroke="#000" stroke-width="' + W.heavy + '"'));
+        o.push(rect(u0, u0 + w, _v2 - face / 2, _v2 + face / 2, 'fill="' + C.wood + '" stroke="#000" stroke-width="' + W.heavy + '"'));
         o.push(line(u0, _v2 - face / 2, u0 + w, _v2 + face / 2, W.sym) + line(u0, _v2 + face / 2, u0 + w, _v2 - face / 2, W.sym));
       }
     }
@@ -337,7 +341,7 @@
     var fu = function (x) {
       return ctx.flip ? 2 * u0 + w - x : x;
     };
-    if (k === "lap" && ctx.plan) o.push(rect(fu(u0 + w * 0.26), fu(u0 + w * 0.69), 0, Lv, 'fill="#fff" stroke="#000" stroke-width="' + W.heavy + '"'));
+    if (k === "lap" && ctx.plan) o.push(rect(fu(u0 + w * 0.26), fu(u0 + w * 0.69), 0, Lv, 'fill="' + C.clad + '" stroke="#000" stroke-width="' + W.heavy + '"'));
     if (k === "lap" && !ctx.plan) {
       // Lap siding, measured from the details: leaning boards 1.19 exposures long, 6" exposure, tops against the strapping
       var exp = 6 * S18,
@@ -346,7 +350,7 @@
         var _pts = [[u0 + w * 0.943, _v6], [u0 + w * 0.523, _v6], [u0, _v6 + len], [u0 + w * 0.432, _v6 + len]].map(function (p) {
           return [fu(p[0]), p[1]];
         });
-        o.push(inClip(path(_pts.concat([_pts[0]]), 'fill="#fff" stroke="#000" stroke-width="' + W.heavy + '" stroke-linejoin="miter"')));
+        o.push(inClip(path(_pts.concat([_pts[0]]), 'fill="' + C.clad + '" stroke="#000" stroke-width="' + W.heavy + '" stroke-linejoin="miter"')));
       }
     }
     if (k === "profile" && ctx.plan) {
@@ -499,12 +503,12 @@
       var a = b.u0,
         c = b.u0 + b.w;
       if (type === "floor") {
-        o.push(poly([[a, 0], [c, 0], [c, Lv], [a, Lv]], 'fill="#fff" stroke="#000" stroke-width="' + W.heavy + '"'));
+        o.push(poly([[a, 0], [c, 0], [c, Lv], [a, Lv]], 'fill="' + C.wood + '" stroke="#000" stroke-width="' + W.heavy + '"'));
         continue;
       }
       for (var _n3 = 0; _n3 < (fr.n || 4); _n3++) {
         var _v9 = (0.25 + _n3) * sp - sw / 2;
-        o.push(poly([[a, _v9], [c, _v9], [c, _v9 + sw], [a, _v9 + sw]], 'fill="#fff" stroke="#000" stroke-width="' + W.heavy + '"') + line(a, _v9, c, _v9 + sw) + line(a, _v9 + sw, c, _v9));
+        o.push(poly([[a, _v9], [c, _v9], [c, _v9 + sw], [a, _v9 + sw]], 'fill="' + C.wood + '" stroke="#000" stroke-width="' + W.heavy + '"') + line(a, _v9, c, _v9 + sw) + line(a, _v9 + sw, c, _v9));
       }
     }
     return o.join("");
@@ -557,9 +561,9 @@
         q = P(b, d);
       return '<path d="M' + f(p[0]) + "," + f(p[1]) + "L" + f(q[0]) + "," + f(q[1]) + '" stroke="#000" stroke-width="' + wt + '"/>';
     };
-    // A cut wood member: white, heavy outline, a light cross corner to corner
+    // A cut wood member: white (or wood colour), heavy outline, a light cross corner to corner
     var wood = function (a, b, v, fw) {
-      o.push(poly([[a, v], [b, v], [b, v + fw], [a, v + fw]], 'fill="#fff" stroke="#000" stroke-width="' + W.heavy + '"'));
+      o.push(poly([[a, v], [b, v], [b, v + fw], [a, v + fw]], 'fill="' + C.wood + '" stroke="#000" stroke-width="' + W.heavy + '"'));
       o.push(line(a, v, b, v + fw, W.sym) + line(a, v + fw, b, v, W.sym));
     };
     var t15 = 1.5 * S18,
@@ -585,7 +589,7 @@
           _vw = v + t15 / 2 - fw / 2;
         wood(u0, u0 + t15, _vw, fw);
         wood(u0 + D - t15, u0 + D, _vw, fw);
-        o.push(poly([[u0 + t15, _vw + fw / 2 - web / 2], [u0 + D - t15, _vw + fw / 2 - web / 2], [u0 + D - t15, _vw + fw / 2 + web / 2], [u0 + t15, _vw + fw / 2 + web / 2]], 'fill="#fff" stroke="#000" stroke-width="' + W.heavy + '"'));
+        o.push(poly([[u0 + t15, _vw + fw / 2 - web / 2], [u0 + D - t15, _vw + fw / 2 - web / 2], [u0 + D - t15, _vw + fw / 2 + web / 2], [u0 + t15, _vw + fw / 2 + web / 2]], 'fill="' + (C.ply || "#fff") + '" stroke="#000" stroke-width="' + W.heavy + '"'));
       } else if (fr.ft === "stag") {
         // Staggered: 2x4 studs at the spacing on each face, offset half a bay
         wood(u0, u0 + t35, v, t15);
@@ -599,6 +603,7 @@
   }
   function draw(st, preview) {
     units = st.units || "both";
+    C = st.colour ? COLOUR : PDF;
     textFace = st.font ? "'" + String(st.font).replace(/['"<>&]/g, "") + "', " + FONT : FONT;
     var type = st.type,
       plan = st.view === "plan" && type !== "roof";
@@ -1161,7 +1166,8 @@
   }
   // A small swatch of a material, drawn with the same code. The material fills a 3:1 box (membranes keep their
   // own width), the pattern keeps its real scale, and line weights are scaled so every icon reads alike.
-  function swatch(id) {
+  function swatch(id, colour) {
+    C = colour ? COLOUR : PDF;
     var m = mat(id),
       thin = soft(m.k) && m.k !== "gap";
     var L = {
