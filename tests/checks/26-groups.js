@@ -21,6 +21,9 @@ module.exports = [
       t.eq((await groupNow(p)).tabs, ['style'], 'a selection does not switch the group back');
       await p.evaluate(() => ST.openTool('tables'));
       t.eq((await groupNow(p)).tabs, ['insert'], 'a tool opened from code shows its group');
+      await p.click('#launchTabs [data-v=arrange]');
+      await p.evaluate(() => ST.openTool('tables'));
+      t.eq((await groupNow(p)).tabs, ['insert'], 'opening the open tool again shows its group');
       const cut = await p.evaluate(() => [...document.querySelectorAll('#launchTabs button')].flatMap(tab => { tab.click(); return [...document.querySelectorAll('.launch-btn')].filter(b => b.offsetWidth && b.scrollWidth > b.clientWidth + 1).map(b => b.dataset.tool); }));
       t.eq(cut, [], 'names that do not fit their button');
     }
@@ -90,6 +93,11 @@ module.exports = [
       t.eq(await count(), n, 'no layer was removed');
       await p.press(name, 'Enter');
       t.eq(await p.evaluate(() => document.activeElement.getAttribute('data-f')), null, 'Enter ends the edit');
+      await p.selectOption('#asStarts', '1');
+      await p.hover(name);
+      await p.click(name);
+      await p.type(name, 'x');
+      t.eq(await p.evaluate(() => [document.getElementById('asStarts').value, document.getElementById('asSheet').classList.contains('focus'), document.querySelectorAll('#asSheet .lit').length > 0]), ['', true, true], 'an edited starter can be picked again, and the layer stays picked out while its name is typed');
       await p.selectOption('#asStarts', '1');
       t.eq(await p.evaluate(() => [ST._assemblyDialog.state().start, document.querySelector('#asStarts option[value=""]')]), [1, null], 'a starter is picked from the menu');
     }

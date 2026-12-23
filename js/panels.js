@@ -258,6 +258,7 @@
     } else if (!layout.pinned[id]) {
       layout.open = id;
     }
+    group = groupOf(id);
     saveLayout(); applyAll();
     scrollToCard(id);
     return true;

@@ -128,11 +128,7 @@
     $("asView").hidden = S.type === "roof"; $("asView").querySelector('[data-v="plan"]').textContent = S.type === "floor" ? "Across joists" : "Plan";
     $("asWall").hidden = S.type !== "wall"; markSeg("asWall", S.interior ? "int" : "ext");
     $("asSide").hidden = S.type !== "wall"; $("asSideLabel").textContent = S.interior ? "Side 1" : "Exterior";
-    // An edited assembly is no starter, so every starter, New included, can be picked again
-    var isNew = S.start === -1 && !S.layers.some(function (l) { return l.m !== "gap"; });
-    $("asStarts").innerHTML = (S.start === -1 && !isNew ? '<option value="" selected>Your own assembly</option>' : "") +
-      '<option value="-1"' + (isNew ? " selected" : "") + ">New, framing only</option>" +
-      L.STARTS[S.type].map(function (s, i) { return '<option value="' + i + '"' + (i === S.start ? " selected" : "") + ">" + esc(s.n) + "</option>"; }).join("");
+    drawStarts();
     // The list reads in three parts: one side back to the framing, the framed cavity, the other side
     var cr = A.coreRange(S.layers), c0 = cr[0], c1 = cr[1], cf = cr[2];
     var nm = S.type === "wall" ? (S.interior ? ["Side 1", "Side 2"] : ["Exterior", "Interior"]) : S.type === "floor" ? ["Top", "Bottom"] : ["Exterior", "Interior"];
@@ -160,7 +156,7 @@
       if (el) { el.focus(); try { el.setSelectionRange(focus[2], focus[2]); } catch (e) { /* not a text field */ } }
     }
     $("asSheet").classList.add("full");
-    $("asSheet").innerHTML = sheetHtml();
+    drawSheet();
   }
   // Rows that were moved travel from their old place to the new one
   function glide(i, to) {
@@ -170,8 +166,18 @@
     var dy = a.getBoundingClientRect().top - b.getBoundingClientRect().top;
     [[b, dy], [a, -dy]].forEach(function (p) { p[0].animate([{ transform: "translateY(" + p[1] + "px)" }, { transform: "none" }], { duration: 280, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }); });
   }
-  // Pointing at a layer picks it out in the drawing
+  function drawStarts() {
+    // An edited assembly is no starter, so every starter, New included, can be picked again
+    var isNew = S.start === -1 && !S.layers.some(function (l) { return l.m !== "gap"; });
+    $("asStarts").innerHTML = (S.start === -1 && !isNew ? '<option value="" selected>Your own assembly</option>' : "") +
+      '<option value="-1"' + (isNew ? " selected" : "") + ">New, framing only</option>" +
+      L.STARTS[S.type].map(function (s, i) { return '<option value="' + i + '"' + (i === S.start ? " selected" : "") + ">" + esc(s.n) + "</option>"; }).join("");
+  }
+  function drawSheet() { $("asSheet").innerHTML = sheetHtml(); light(lit); }
+  // Pointing at a layer picks it out in the drawing, and it stays so when the drawing changes
+  var lit = null;
   function light(i) {
+    lit = i;
     var sheet = $("asSheet");
     sheet.classList.toggle("focus", i !== null && !!sheet.querySelector('[data-i="' + i + '"]'));
     Array.prototype.forEach.call(sheet.querySelectorAll("[data-i]"), function (p) { p.classList.toggle("lit", p.getAttribute("data-i") === i); });
@@ -304,7 +310,7 @@
         if (/[\r\n]/.test(e.target.value)) e.target.value = e.target.value.replace(/\s*[\r\n]+\s*/g, " ");
         save(); S.layers[i].text = e.target.value;
       }
-      S.sel = i; S.start = -1; $("asSheet").innerHTML = sheetHtml();
+      S.sel = i; S.start = -1; drawStarts(); drawSheet();
       Array.prototype.forEach.call(rows.children, function (r) { r.classList.toggle("on", +r.getAttribute("data-i") === i); });
     });
     rows.addEventListener("focusin", function (e) {
@@ -314,7 +320,7 @@
       if (!r || +r.getAttribute("data-i") === S.sel) return;
       S.sel = +r.getAttribute("data-i");
       Array.prototype.forEach.call(rows.children, function (x) { x.classList.toggle("on", +x.getAttribute("data-i") === S.sel); });
-      $("asSheet").innerHTML = sheetHtml();
+      drawSheet();
     });
     rows.addEventListener("focusout", function (e) { if (e.target.getAttribute("data-f") === "t") setTimeout(function () { if (!rows.contains(document.activeElement)) render(); }, 0); });
     document.addEventListener("pointerover", function (e) {
