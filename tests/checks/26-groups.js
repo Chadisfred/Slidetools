@@ -71,6 +71,17 @@ module.exports = [
     }
   },
   {
+    name: 'on a small screen the settings menu scrolls to its last entry, and tool names fit',
+    async run(t) {
+      const p = await t.open({ width: 300, height: 700 });
+      const cut = await p.evaluate(() => [...document.querySelectorAll('section.tool')].map(s => { ST.openTool(s.dataset.tool); const e = s.querySelector('.tool-title'); return e.scrollWidth > e.clientWidth ? e.textContent : ''; }).filter(Boolean));
+      t.eq(cut, [], 'names that are cut off');
+      await p.click('#settingsBtn');
+      const r = await p.evaluate(() => { const m = document.querySelector('.menu'); m.scrollTop = m.scrollHeight; const b = m.getBoundingClientRect(), l = m.querySelector('button:last-child').getBoundingClientRect(); return [b.top >= 0, l.bottom <= window.innerHeight]; });
+      t.eq(r, [true, true], 'the menu and its last entry are on the screen');
+    }
+  },
+  {
     name: 'every tool starts when the panel opens with it',
     async run(t) {
       const p = await t.open({ height: 3000, panels: { v: 3, stacked: true, folded: {}, noAutoOpen: true } });

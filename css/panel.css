@@ -138,7 +138,7 @@ svg { display: block; }
 .banner[hidden] { display: none; }
 
 /* ---------- Menus ---------- */
-.menu { position: fixed; z-index: 50; min-width: 180px; background: var(--card); padding: 4px; border: 0; border-radius: 12px; box-shadow: var(--float); animation: rise .18s var(--ease); }
+.menu { position: fixed; z-index: 50; min-width: 180px; max-height: calc(100vh - 16px); overflow-y: auto; background: var(--card); padding: 4px; border: 0; border-radius: 12px; box-shadow: var(--float); animation: rise .18s var(--ease); }
 .menu[hidden] { display: none; }
 .menu button, .menu label { display: flex; align-items: center; gap: 8px; width: 100%; border: none; background: transparent; text-align: left; cursor: pointer; padding: 8px; font-size: 12px; border-radius: 8px; }
 .menu button:hover, .menu label:hover { background: var(--hover); }
@@ -605,6 +605,7 @@ input[type=text]:disabled { opacity: 0.6; }
   .level-btn .level-name { display: none; }
   .level-btn { padding: 0 6px; }
 }
+@media (max-width: 330px) { .tool-title { font-size: 14px; padding: 4px 0; } }
 
 /* ---------- Typography font row ---------- */
 .ty-styles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
