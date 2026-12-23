@@ -605,7 +605,7 @@ input[type=text]:disabled { opacity: 0.6; }
   .level-btn .level-name { display: none; }
   .level-btn { padding: 0 6px; }
 }
-@media (max-width: 330px) { .tool-title { font-size: 14px; padding: 4px 0; } }
+@media (max-width: 330px) { .tool-title { font-size: 14px; padding: 4px 0; } .tool-head { gap: 0; } }
 
 /* ---------- Typography font row ---------- */
 .ty-styles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
