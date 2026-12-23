@@ -51,15 +51,29 @@ const ends = list => list.flatMap(([x, y, z, w, h, d]) => {
   if (Math.min(w, h, d) < 0.7) return [];
   return along === h ? [y, Y].flatMap(q => [x, q, z, X, q, Z, x, q, Z, X, q, z]) : along === w ? [x, X].flatMap(q => [q, y, z, q, Y, Z, q, y, Z, q, Y, z]) : [];
 });
-// Batt loops: a row of rounded loops from a to b, across a depth of c to d, with the slant that joins each to the next
-function loops(a, b, c, d, put) {
-  const n = Math.max(1, Math.round((b - a) / 1.7)), step = (b - a) / n, r = Math.min(step, Math.abs(d - c)) / 2, s = Math.sign(d - c), out = [], line = pts => pts.slice(1).forEach((p, i) => out.push(...put(...pts[i]), ...put(...p)));
-  for (let i = 0; i < n; i++) {
-    const m = a + step * (i + 0.5), arc = (mid, way) => Array.from({ length: 9 }, (_, k) => { const t = Math.PI * k / 8; return [m - way * r * Math.cos(t), mid + way * s * r * Math.sin(t)]; });
-    line([...arc(d - s * r, 1), ...arc(c + s * r, -1), [m - r, d - s * r]]);
-    line([[m - r, c + s * r], [m + r, d - s * r]]);
+// The insulation patterns of the 2D drawing (layerSvg in js/assembly.js) on a cut a to b long and D deep, as runs of [v, u, v2, u2]:
+// v along the cut, u into the depth. up = 1 or -1 keeps the hatches leaning right on the page. fit = a whole number of loops
+function pattern2d(kind, a, b, D, up, fit) {
+  const out = [], line = (...p) => p.slice(1).forEach((q, i) => out.push([...p[i], ...q]));
+  if (kind === "batt") {
+    const step = fit ? (b - a) / Math.max(1, Math.round((b - a) / (D / 4))) : D / 4, r = D / 8;
+    const arc = (v, u, way) => line(...Array.from({ length: 9 }, (_, k) => { const t = Math.PI * k / 8; return [v + step / 2 - step / 2 * Math.cos(t), u + way * r * Math.sin(t)]; }));
+    for (let v = a - step; v < b + step; v += step) { arc(v, r, -1); arc(v + step / 2, D - r, 1); line([v, r], [v + step / 2, D - r], [v + step, r]); }
   }
-  return out;
+  if (kind === "board") for (let v = a - D, i = 0; v < b + D; v += D, i++) line([v, i % 2 ? D : 0], [v + D, i % 2 ? 0 : D]);
+  if (kind === "cavity" || kind === "foam") {
+    const gap = (kind === "foam" ? 0.375 : 0.5) * Math.SQRT2, at = (n, u) => [a + n * gap + (up > 0 ? u - D : -u), u];
+    for (let n = 0; n * gap < b - a + D; n++) {
+      if (kind === "foam" || n % 2 === 0) line(at(n, 0), at(n, D));
+      else for (let u = 0; u < D; u += 0.75 / Math.SQRT2) line(at(n, u), at(n, Math.min(D, u + 0.5 / Math.SQRT2)));
+    }
+  }
+  return out.flatMap(([v, u, v2, u2]) => { // cut at both ends
+    let s = 0, e = 1; const d = v2 - v;
+    if (!d) return v < a || v > b ? [] : [[v, u, v2, u2]];
+    const p = (a - v) / d, q = (b - v) / d; s = Math.max(s, Math.min(p, q)); e = Math.min(e, Math.max(p, q));
+    return s < e ? [[v + d * s, u + (u2 - u) * s, v + d * e, u + (u2 - u) * e]] : [];
+  });
 }
 // The guide's membrane line, long dash then dot, round the edge of a sheet
 function dashDot(w, h) {
@@ -68,10 +82,10 @@ function dashDot(w, h) {
   return out;
 }
 
-// The parts of layer l, w by h: a list of { look, geo, soft, many, ink }. before = the depth of the cavity in front of l.
+// The parts of layer l, w by h: a list of { look, geo, soft, many, plain, ink }. before = the depth of the cavity in front of l.
 // near is given for the guide's style only, which also gets the lines above
 export function partsOf(l, w, h, flat, before, near) {
-  const parts = shapes(l, w, h, flat, before, near).filter(p => p.geo); // nothing when no member falls in the width
+  const k = L.M[l.m].k, parts = shapes(l, w, h, flat, before, near).filter(p => p.geo); // nothing when no member falls in the width
   if (near === undefined) return parts;
   const posts = parts.find(p => p.look === "wood" || p.look === "metal")?.geo.userData.list || [], stops = [...posts.filter(p => p[4] === h && p[3] > 1).map(p => [p[0], p[0] + p[3]]), [w, w]].sort((a, b) => a[0] - b[0]);
   for (const p of parts) {
@@ -79,9 +93,13 @@ export function partsOf(l, w, h, flat, before, near) {
     p.many = /siding|shingle|brick/.test(p.look);
     if (p.look === "wood") p.ink = [[0.42, ends(list)]];
     if (isLine(l)) p.ink = [[0.84, dashDot(w, h)]];
-    if (p.look === "batt") {
-      const [x, y, z, bw, bh, bd] = list[0], X = x + bw + 0.02, bays = stops.map((s, i) => [i ? stops[i - 1][1] : x, Math.min(s[0], X)]).filter(([a, b]) => b - a > 1.2);
-      p.ink = [[0.42, [...loops(y, y + bh, z, z - bd, (v, u) => [X, v, u]), ...[y - 0.02, y + bh + 0.02].flatMap(e => bays.flatMap(([a, b]) => loops(a, b, z, z - bd, (v, u) => [v, e, u])))]]];
+    const kind = p.look === "batt" ? "batt" : /^(board|cavity|foam)$/.test(k) && k;
+    if (kind) {
+      const [x, y, z, bw, bh, bd] = list[0], X = x + bw, bays = kind === "batt" ? stops.map((s, i) => [i ? stops[i - 1][1] : x, Math.min(s[0], X)]).filter(([a, b]) => b - a > 0.5) : [[x, X]];
+      const side = pattern2d(kind, y, y + bh, bd, 1).flatMap(([v, u, v2, u2]) => [X + 0.02, v, z - u, X + 0.02, v2, z - u2]);
+      const end = bays.flatMap(([a, b]) => pattern2d(kind, a, b, bd, -1, true)), ends2 = [y - 0.02, y + bh + 0.02].flatMap(e => end.flatMap(([v, u, v2, u2]) => [v, e, z - u, v2, e, z - u2]));
+      p.ink = [[0.36, side.concat(ends2)]];
+      p.plain = k === "joist" && flat === "roof" || /^optional/i.test(l.text || ""); // left white, as in the 2D drawing
     }
   }
   return parts;

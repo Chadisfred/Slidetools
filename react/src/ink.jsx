@@ -8,7 +8,7 @@ import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import { dice } from "./parts.js";
 
-const SMALL = 560, scaleOf = width => width < SMALL ? 1.1 : 1.6, HOT = "#FFE0A3", TINT = { batt: "#E0E3C5", board: "#E0E3C5" }, HATCH = { membrane: 9, poly: 9, abi: 3.6 }; // hatch spacing in points
+const SMALL = 560, scaleOf = width => width < SMALL ? 1.1 : 1.6, HOT = "#FFE0A3", TINT = { batt: "#E1E3C6", board: "#E1E3C6" }, HATCH = { membrane: 9, poly: 9, abi: 3.6 }; // hatch spacing in points
 const pens = {}, pen = px => pens[px] ??= new LineMaterial({ color: 0, linewidth: px });
 
 // Light grey marks on white, one tile being 24 inches
@@ -23,7 +23,7 @@ marks.stone = g => { // pebbles, two rows out of step so the tile repeats
     for (const X of [x, x - 512]) { g.beginPath(); g.ellipse(X, y, a, b, turn, 0, 7); g.stroke(); }
   }
 };
-marks.concrete = marks.stucco; marks.foam = marks.sheath;
+marks.concrete = marks.stucco;
 const tiles = {};
 function tile(look) {
   if (!marks[look]) return null;
@@ -60,7 +60,7 @@ export function Ink({ part, hot }) {
   useEffect(() => () => lines.forEach(o => o.geometry.dispose()), [lines]);
   useEffect(() => () => mat.dispose(), [mat]);
   useFrame(() => { if (mat.userData.px) mat.userData.px.value = scale * dpr; });
-  return <mesh geometry={part.geo}><primitive object={mat} attach="material" color={hot ? HOT : TINT[part.look] || "#fff"} />{lines.map(o => <primitive key={o.uuid} object={o} />)}</mesh>;
+  return <mesh geometry={part.geo}><primitive object={mat} attach="material" color={hot ? HOT : !part.plain && TINT[part.look] || "#fff"} />{lines.map(o => <primitive key={o.uuid} object={o} />)}</mesh>;
 }
 
 // ---------- Leaders ----------

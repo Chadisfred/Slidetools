@@ -18,10 +18,10 @@ const ST = window.ST, A = ST.assembly;
 const APART = 7; // inches
 const AMBER = "#FFB52E", VIEW = { wall: [0.62, 0.32, 1], floor: [0.55, 0.62, 1], roof: [0.75, 0.4, 1] };
 
-const INK = { wall: { size: [50, 58], eye: [1, 0.2, 1], fov: 42, back: 1.72 }, floor: { size: [54, 42], eye: [0.75, 0.62, 1], fov: 34, back: 2.2 }, roof: { size: [54, 42], eye: [0.85, 0.3, 1], fov: 34, back: 2.25 } };
+const INK = { wall: { size: [50, 58], eye: [1.45, 0.24, 1], fov: 42, back: 1.72 }, floor: { size: [54, 42], eye: [0.75, 0.62, 1], fov: 34, back: 2.2 }, roof: { size: [54, 42], eye: [0.85, 0.3, 1], fov: 34, back: 2.25 } };
 
 export default function Scene({ b, light }) {
-  const { S } = b, ink = !S.colour, [gap, setGap] = useState(ink ? 0 : 0.35), groups = useRef({}), box = useRef(null), [W, H] = ink ? INK[S.type].size : [64, 48], [lit, setLit] = useState(null), flat = S.type !== "wall", n = S.layers.length;
+  const { S } = b, ink = !S.colour, [gap, setGap] = useState(ink ? 0 : 0.35), groups = useRef({}), box = useRef(null), [W, H] = ink ? INK[S.type].size : [64, 48], [lit, setLit] = useState(null), flat = S.type !== "wall" && S.type, n = S.layers.length;
   useEffect(() => { const f = e => setLit(e.detail === null ? null : +e.detail); addEventListener("lit", f); return () => removeEventListener("lit", f); }, []);
   // The cavity and its air space stay together, as the framing runs through both
   const [c0, c1] = A.coreRange(S.layers), stay = i => i >= c0 && i < c1;
