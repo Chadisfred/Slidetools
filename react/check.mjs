@@ -19,8 +19,55 @@ const browser = await chromium.launch();
 // The page has Copy SVG where the add-in has Place on slide, the only difference the checks may see
 const module = { exports: [] };
 new Function("module", "require", readFileSync(join(repo, "tests/checks/24-assembly.js"), "utf8").replaceAll("asPlace", "asCopy"))(module, require);
+// What only this window does
+const edit = async (t, o) => { const p = await t.open({ width: 1280, height: 760, ...o }); await p.goto(t.base + "assembly.html"); await p.click('#asMode [data-v="edit"]'); return p; };
+const layers = p => p.evaluate(() => ST._assemblyDialog.state().layers.map(l => l.m));
+const own = [
+  { name: "Drag a layer by its grip, one undo puts it back", async run(t) {
+    const p = await edit(t), was = await layers(p), from = await p.locator(".as-row .as-grip").nth(0).boundingBox(), to = await p.locator(".as-row").nth(2).boundingBox();
+    await p.mouse.move(from.x + 5, from.y + 9); await p.mouse.down(); await p.mouse.move(from.x + 5, to.y + to.height, { steps: 25 }); await p.waitForTimeout(300); await p.mouse.up();
+    const now = await layers(p);
+    t.eq([now.indexOf(was[0]) > 0, now.length], [true, was.length], "the first layer moved down");
+    await p.evaluate(() => document.activeElement.blur()); await p.keyboard.press("Control+z");
+    t.eq(await layers(p), was, "one undo");
+  } },
+  { name: "Search adds a layer and changes a setting, Undo in the message puts a removed layer back", async run(t) {
+    const p = await edit(t), was = await layers(p);
+    await p.click("#asFind"); await p.keyboard.type("exterior gyp"); await p.keyboard.press("Enter");
+    t.eq((await layers(p)).length, was.length + 1, "added");
+    await p.keyboard.press("Control+k"); await p.keyboard.type("material colours"); await p.keyboard.press("Enter");
+    t.eq(await p.getAttribute("#asColour", "aria-pressed"), "true", "setting changed");
+    await p.hover(".as-row"); await p.locator("[data-del]").first().click();
+    t.eq((await layers(p)).length, was.length, "removed");
+    await p.click("[data-sonner-toast] button");
+    t.eq((await layers(p)).length, was.length + 1, "back");
+  } },
+  { name: "Gallery opens a starter of another type, the slider sets a thickness, the total follows", async run(t) {
+    const p = await edit(t);
+    await p.click("#asBrowse"); await p.click("text=Slab on grade");
+    t.eq(await p.evaluate(() => ST._assemblyDialog.state().type), "floor", "a floor");
+    await p.locator(".as-row").first().click(); await p.locator('#asRows [role="slider"]').focus(); await p.keyboard.press("ArrowRight"); await p.waitForTimeout(900);
+    t.eq([await p.evaluate(() => ST._assemblyDialog.state().layers[0].t), (await p.textContent("#asTotal")).slice(0, 4)], [4.125, "12⅝\""], "an eighth more");
+  } },
+  { name: "3D shows every solid layer and picks one, the magnifier follows the pointer", async run(t) {
+    const p = await edit(t);
+    await p.click("#asZoom"); await p.hover("#asSheet", { position: { x: 300, y: 150 } });
+    t.eq(await p.locator('[aria-label="Magnified drawing"] .sheet').count(), 2, "the glass");
+    await p.click('#asLook [data-v="solid"]'); await p.waitForTimeout(800);
+    t.eq(await p.locator("#asScene [data-i]").count(), (await layers(p)).length, "one slab a layer");
+    await p.mouse.click(590, 400);
+    t.eq(await p.evaluate(() => ST._assemblyDialog.state().sel), 0, "picked");
+    t.eq(await p.locator("#asRows > .lit").getAttribute("data-i"), "0", "and picked out in the list");
+  } },
+  { name: "Phone: settings in a pull up panel, nothing wider than the screen", async run(t) {
+    const p = await edit(t, { width: 390, height: 844 });
+    t.eq(await p.evaluate(() => document.documentElement.scrollWidth), 390, "width");
+    await p.click("text=Drawing settings"); await p.waitForTimeout(600); await p.click('#asView [data-v="plan"]');
+    t.eq(await p.evaluate(() => ST._assemblyDialog.state().view), "plan", "plan");
+  } }
+];
 let failed = 0;
-for (const c of module.exports.filter(c => /assembly\.html/.test(c.run))) {
+for (const c of [...module.exports.filter(c => /assembly\.html/.test(c.run)), ...own]) {
   const errors = [], pages = [];
   const t = {
     base,

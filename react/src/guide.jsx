@@ -1,6 +1,6 @@
 // Guided mode: one question at a time, then a summary
 import { useRef } from "react";
-import { motion } from "motion/react";
+import { AnimatedCircularProgressBar, BlurFade } from "./magic.jsx";
 import { Btn, Kbd, Swatch } from "./ui.jsx";
 
 const L = window.ST.assemblyLib;
@@ -15,9 +15,9 @@ export function Guide({ b }) {
     <div className="mb-4 flex flex-wrap gap-1">
       {qs.slice(0, st).map((x, i) => <button key={x.k} data-jump={i} title="Change this answer" onClick={() => go(i)} className="cursor-pointer rounded-lg border border-line bg-card px-2 py-1 text-xs hover:bg-field max-phone:min-h-10">{nameOf(x, S.A)}</button>)}
     </div>
-    <motion.div key={st} initial={{ opacity: 0, x: 14 * seen.current[1] }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}>
+    <BlurFade key={st} direction={seen.current[1] > 0 ? "left" : "right"} offset={14} duration={0.26} blur="3px">
       {q ? <>
-        <p className="mb-1 text-xs text-muted tabular-nums">Question {st + 1} of {n}</p>
+        <p className="mb-2 flex items-center gap-2 text-xs text-muted tabular-nums"><AnimatedCircularProgressBar value={st + 1} max={n} gaugePrimaryColor="var(--accent)" gaugeSecondaryColor="var(--field-line)" className="size-5" />Question {st + 1} of {n}</p>
         <h2 className="mb-4 font-display text-2xl">{typeof q.q === "function" ? q.q(S.A) : q.q}</h2>
         <div className="grid gap-2">
           {q.o(S.A).map((o, i) => {
@@ -43,6 +43,6 @@ export function Guide({ b }) {
           <Btn data-nav="restart" onClick={() => go("restart")}>Start over</Btn>
         </div>
       </div>}
-    </motion.div>
+    </BlurFade>
   </div>;
 }

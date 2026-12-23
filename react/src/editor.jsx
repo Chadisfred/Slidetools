@@ -1,15 +1,20 @@
 // The layer editor: starters, the layer list and the material shelf
 import { Fragment, memo, useEffect, useRef, useState } from "react";
 import { motion, Reorder, useDragControls } from "motion/react";
+import { toast } from "sonner";
 import { ChevronDown, ChevronUp, GripVertical, X } from "./icons.jsx";
 import { MATERIALS } from "./state.js";
+import { Gallery } from "./extras.jsx";
+import { Range } from "./scene.jsx";
 import { Seg, Select, Swatch } from "./ui.jsx";
 
 const ST = window.ST, A = ST.assembly, L = ST.assemblyLib;
 const SHUT = "slideToolsAssemblyShelf";
 const GLIDE = { duration: 0.28, ease: [0.22, 1, 0.36, 1] };
 const FIELD = "w-full min-w-0 rounded-lg border border-transparent bg-transparent text-[13px] text-ink hover:border-line focus:border-accent focus:bg-card focus:outline-none ";
-const COLS = "grid items-center gap-1 grid-cols-[12px_40px_minmax(0,1fr)_56px_24px_28px] max-phone:grid-cols-[24px_40px_minmax(0,1fr)_64px_32px_36px] ";
+const COLS = "grid items-center gap-1 grid-cols-[12px_40px_minmax(0,1fr)_56px_24px_28px] ";
+// On a phone the row in use makes room for its buttons
+const PHONE = on => on ? "max-phone:grid-cols-[24px_40px_minmax(0,1fr)_64px_32px_36px] " : "max-phone:grid-cols-[24px_40px_minmax(0,1fr)_64px] ";
 
 const PARTS = {
   wall: { ends: ["Exterior", "Interior"], hints: ["everything back to the studs", "from the studs into the room"], cavity: ["Stud cavity", "studs, size and spacing, insulation"] },
@@ -33,11 +38,11 @@ export function Editor({ b }) {
 
   return <div id="asEd">
     <label htmlFor="asStarts" className="mb-2 block text-xs font-medium text-muted">Start from</label>
-    <Select id="asStarts" className="mb-6 h-9 w-full px-2 text-[13px]" value={S.start === -1 && !isNew ? "" : S.start} onChange={e => b.start(+e.target.value)}>
+    <div className="mb-6 flex gap-2"><Select id="asStarts" className="h-9 flex-1 px-2 text-[13px]" value={S.start === -1 && !isNew ? "" : S.start} onChange={e => b.start(+e.target.value)}>
       {S.start === -1 && !isNew && <option value="">Your own assembly</option>}
       <option value="-1">New, framing only</option>
       {L.STARTS[S.type].map((s, i) => <option key={i} value={i}>{s.n}</option>)}
-    </Select>
+    </Select><Gallery b={b} /></div>
     <h2 className="mb-2 text-xs font-medium text-muted">Layers</h2>
     {S.type === "wall" && <Seg id="asWall" label="Wall type" options={[["ext", "Exterior wall"], ["int", "Interior wall"]]} value={S.interior ? "int" : "ext"} onPick={b.setWall} />}
     {plain && <p className="px-1 py-0.5 text-xs text-muted">{parts.ends[0]}</p>}
@@ -70,11 +75,11 @@ function Layer({ b, l, i, framed, last, fresh }) {
     requestAnimationFrame(() => { const c = box.querySelector(`[data-mv="${by}"]`); (c.disabled ? box.querySelector(":not([disabled])") : c)?.focus(); });
   };
   const mv = "grid h-4 w-6 cursor-pointer place-items-center rounded text-muted hover:bg-field hover:text-ink disabled:cursor-default disabled:opacity-30 max-phone:h-5 max-phone:w-8";
-  const tools = on ? "" : " opacity-0 group-hover:opacity-100 group-focus-within:opacity-100";
+  const tools = on ? "" : " opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 max-phone:!hidden";
   return <Reorder.Item as="div" value={l.key} layout="position" transition={GLIDE} dragListener={false} dragControls={drag} initial={fresh && { opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }}
     whileDrag={{ zIndex: 5, boxShadow: "var(--float)" }} data-i={i} onClick={() => select(i)} onFocus={() => select(i)}
     className={"group relative rounded-[10px] bg-card " + (on ? "shadow-chosen" : "hover:bg-field")}>
-    <div data-i={i} className={"as-row min-h-11 py-1 pr-2 pl-1 " + COLS + (on ? "on" : "")}>
+    <div data-i={i} className={"as-row min-h-11 py-1 pr-2 pl-1 " + COLS + PHONE(on) + (on ? "on" : "")}>
       <span className="as-grip grid h-9 cursor-grab touch-none place-items-center text-muted" title="Drag to reorder" onPointerDown={e => { select(i); b.change(() => {}); drag.start(e); }}><GripVertical /></span>
       <Swatch id={l.m} colour={S.colour} className="h-[26px] w-10" />
       <textarea rows={1} data-f="text" value={l.text || ""} title={l.text} placeholder={i > 0 ? "Shares the callout above" : "Label"} aria-label={`Label for layer ${i + 1}`}
@@ -91,8 +96,9 @@ function Layer({ b, l, i, framed, last, fresh }) {
         <button data-mv="-1" className={mv} disabled={i === 0} title="Move this layer up" aria-label={`Move layer ${i + 1} up`} onClick={e => { e.stopPropagation(); move(e, -1); }}><ChevronUp /></button>
         <button data-mv="1" className={mv} disabled={last} title="Move this layer down" aria-label={`Move layer ${i + 1} down`} onClick={e => { e.stopPropagation(); move(e, 1); }}><ChevronDown /></button>
       </span>
-      <button data-del="" className={"as-x grid size-7 cursor-pointer place-items-center rounded-md text-muted hover:bg-field hover:text-ink max-phone:size-9" + tools} title="Remove this layer" aria-label={`Remove layer ${i + 1}`} onClick={e => { e.stopPropagation(); b.remove(i); }}><X /></button>
+      <button data-del="" className={"as-x grid size-7 cursor-pointer place-items-center rounded-md text-muted hover:bg-field hover:text-ink max-phone:size-9" + tools} title="Remove this layer" aria-label={`Remove layer ${i + 1}`} onClick={e => { e.stopPropagation(); b.remove(i); toast(`Removed ${l.text || m.n}`, { action: { label: "Undo", onClick: b.undo } }); }}><X /></button>
     </div>
+    {on && !thin && !(framed || l.fx) && m.k !== "joist" && <div className="pr-3 pl-16 max-phone:pl-[72px]"><Range label={`Thickness of layer ${i + 1}`} min={0.125} max={Math.max(8, l.t)} step={0.125} value={l.t} onStart={() => b.change(() => {})} onChange={v => edit(s => { s.layers[i].t = v; }, "no")} /></div>}
     {l.frame !== undefined || (framed && m.k !== "joist") ? <>
       <input data-f="frame" value={l.frame || ""} aria-label={`Framing for layer ${i + 1}`} placeholder={S.type === "wall" ? 'Studs, size and spacing, e.g. 2x6 wood studs @ 16" o.c.' : 'Framing, e.g. 2x10 joists @ 16" o.c.'}
         onChange={e => { const v = e.target.value; typing(x => { x.frame = v; if (x.fx) x.fx = { ...x.fx, ...A.parseFrame(v) }; delete x.fa; }); }}

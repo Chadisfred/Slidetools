@@ -2,57 +2,81 @@
 import { Activity, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { motion, MotionConfig } from "motion/react";
+import { toast, Toaster } from "sonner";
 import { Editor } from "./editor.jsx";
+import { Palette, Sheet, useWide } from "./extras.jsx";
 import { Guide } from "./guide.jsx";
+import { Scene } from "./scene.jsx";
+import { Lens, NumberTicker } from "./magic.jsx";
 import { sheetSvg, useBuilder } from "./state.js";
 import { Btn, Kbd, Seg, Select, Switch } from "./ui.jsx";
 
 const ST = window.ST, A = ST.assembly, L = ST.assemblyLib;
 
-function App() {
-  const b = useBuilder(), { S } = b, guide = S.mode === "guide", sheet = useRef(null), lit = useRef(null);
+function App({ before }) {
+  const b = useBuilder(before), { S } = b, guide = S.mode === "guide", sheet = useRef(null), lit = useRef(null);
+  const wide = useWide(), [solid, setSolid] = useState(false), [find, setFind] = useState(false), [zoom, setZoom] = useState(false);
   const svg = useMemo(() => sheetSvg(S), [S]);
 
-  // Pointing at a layer picks it out in the drawing, and it stays so when the drawing changes
+  useEffect(() => { window.claude?.hot?.snapshot(() => b.live.current); }, []);
+
+  // Pointing at a layer picks it out in the drawing, the list and the 3D view, and it stays so when the drawing changes
   const light = i => {
     lit.current = i;
-    const parts = [...sheet.current.querySelectorAll("[data-i]")];
-    parts.forEach(p => p.classList.toggle("lit", p.dataset.i === i));
-    sheet.current.classList.toggle("focus", parts.some(p => p.dataset.i === i));
+    document.querySelectorAll("#asRows > [data-i], .sheet [data-i], #asScene [data-i]").forEach(p => p.classList.toggle("lit", p.dataset.i === i));
+    sheet.current?.classList.toggle("focus", !!sheet.current.querySelector(".lit"));
   };
-  useLayoutEffect(() => light(lit.current), [svg]);
+  useLayoutEffect(() => light(lit.current), [svg, solid, zoom]);
 
   ST._assemblyDialog = { state: () => b.live.current }; // for the checks
 
   const keys = useRef(null);
-  keys.current = e => onKey(e, b);
+  keys.current = e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setFind(!find); }
+    else if (!document.querySelector("[role=dialog]")) onKey(e, b);
+  };
+  const copy = () => navigator.clipboard.writeText(A.flatten(svg)).then(() => toast("SVG copied"), () => toast("Copy was blocked"));
+  const flip = (k, on, off) => [S[k] ? off : on, () => b.change(s => { s[k] = !s[k]; })];
+  const actions = [["Undo", b.undo, "Ctrl+Z"], ["Redo", b.redo, "Ctrl+Y"], [solid ? "Show the drawing" : "Show the layers in 3D", () => setSolid(!solid)], ["Copy SVG", copy],
+    ...(S.type === "roof" ? [] : [[S.view === "plan" ? "Show the section" : "Show the plan", () => b.change(s => { s.view = s.view === "plan" ? "section" : "plan"; })]]),
+    flip("colour", "Turn on material colours", "Turn off material colours"), flip("fast", "Show fasteners", "Hide fasteners"), flip("brk", "Show break lines", "Hide break lines"),
+    [S.labels === "text" ? "Number the callouts" : "Label the callouts", () => b.change(s => { s.labels = s.labels === "text" ? "numbers" : "text"; })]];
   useEffect(() => { const f = e => keys.current(e); addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
 
+  const paper = <div id="asSheet" ref={sheet} className="sheet aspect-video w-full max-w-[1000px] overflow-hidden rounded-lg bg-white shadow-lift" onClick={e => { const p = e.target.closest("[data-i]"); b.select(p ? +p.dataset.i : -1); }} dangerouslySetInnerHTML={{ __html: svg }} />;
+
   return <MotionConfig reducedMotion="user">
-    <Header b={b} svg={svg} />
+    <Header b={b} copy={copy} find={() => setFind(true)} />
+    <Palette b={b} open={find} setOpen={setFind} actions={actions} />
+    <Toaster position="bottom-center" />
     <main className="as-main grid min-h-0 flex-1 grid-cols-[clamp(320px,30vw,400px)_minmax(0,1fr)_clamp(224px,18vw,256px)] max-phone:flex max-phone:flex-col"
-      onPointerOver={e => { if (e.pointerType !== "touch") light(e.target.closest("#asRows [data-i], #asSheet [data-i]")?.dataset.i ?? null); }} onPointerLeave={() => light(null)}>
+      onPointerOver={e => { if (e.pointerType !== "touch") light(e.target.closest("#asRows [data-i], #asSheet [data-i], #asScene [data-i]")?.dataset.i ?? null); }} onPointerLeave={() => light(null)}>
       <motion.aside layoutScroll className="overflow-y-auto border-r border-line bg-card px-4 pt-4 pb-6 max-phone:overflow-visible max-phone:border-0 max-phone:px-3">{guide && <Guide b={b} />}
         <Activity mode={guide ? "hidden" : "visible"}><Editor b={b} /></Activity></motion.aside>
-      <div className="as-stage relative grid place-items-center overflow-auto bg-canvas px-6 pt-6 pb-12 max-phone:sticky max-phone:top-0 max-phone:-order-1 max-phone:z-10 max-phone:border-b max-phone:border-line max-phone:p-3">
-        <div id="asSheet" ref={sheet} className="aspect-video w-full max-w-[1000px] overflow-hidden rounded-lg bg-white shadow-lift" onClick={e => { const p = e.target.closest("[data-i]"); b.select(p ? +p.dataset.i : -1); }} dangerouslySetInnerHTML={{ __html: svg }} />
-        <Hint guide={guide} />
+      <div className="as-stage relative grid place-items-center overflow-auto bg-canvas px-6 pt-16 pb-12 max-phone:sticky max-phone:top-0 max-phone:-order-1 max-phone:z-10 max-phone:border-b max-phone:border-line max-phone:p-3">
+        <div className="absolute inset-x-6 top-4 z-10 flex items-center max-phone:static max-phone:mb-2 max-phone:w-full"><Seg id="asLook" label="Look" options={[["flat", "Drawing"], ["solid", "3D"]]} value={solid ? "solid" : "flat"} onPick={v => setSolid(v === "solid")} />{!solid && <Btn id="asZoom" aria-pressed={zoom} title="Magnify the drawing under the pointer" className={"ml-2 !h-8 max-phone:!h-10 " + (zoom ? "!border-transparent shadow-chosen" : "")} onClick={() => setZoom(!zoom)}>Magnify</Btn>}<Total layers={S.layers} /></div>
+        {solid ? <div className="h-full w-full min-w-0 max-phone:aspect-video"><Scene b={b} /></div>
+          : zoom ? <Lens view={<div className="sheet aspect-video" dangerouslySetInnerHTML={{ __html: svg }} />} zoomFactor={2.2} lensSize={wide ? 220 : 150} ariaLabel="Magnified drawing">{paper}</Lens> : paper}
+        {!solid && <Hint guide={guide} />}
       </div>
-      <Settings b={b} />
+      {wide ? <Settings b={b} /> : <Sheet><Settings b={b} /></Sheet>}
     </main>
   </MotionConfig>;
 }
 
-function Header({ b, svg }) {
-  const { S } = b, [msg, setMsg] = useState("");
-  useEffect(() => { if (msg) { const t = setTimeout(() => setMsg(""), 3000); return () => clearTimeout(t); } }, [msg]);
-  const copy = () => navigator.clipboard.writeText(A.flatten(svg)).then(() => setMsg("SVG copied"), () => setMsg("Copy was blocked"));
+// The whole thickness, membranes left out as they are drawn as lines
+function Total({ layers }) {
+  const t = layers.reduce((n, l) => n + (A.soft(L.M[l.m].k) && L.M[l.m].k !== "gap" ? 0 : l.t), 0);
+  return <span id="asTotal" className="ml-auto text-sm whitespace-nowrap tabular-nums"><NumberTicker value={t} startValue={t} format={A.inch} /> <span className="text-muted">(<NumberTicker value={Math.round(t * 25.4)} startValue={Math.round(t * 25.4)} /> mm)<span className="max-phone:hidden"> thick</span></span></span>;
+}
+
+function Header({ b, copy, find }) {
+  const { S } = b;
   return <header className="as-head flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-card px-4 py-3 max-phone:px-3 max-phone:py-2">
     <h1 className="mr-2 font-display text-base font-medium max-phone:hidden">Assembly builder</h1>
     <Seg id="asMode" label="Mode" title="Guided questions or the full editor" options={[["guide", "Guided"], ["edit", "Editor"]]} value={S.mode} onPick={b.setMode} />
     {S.mode === "edit" && <Seg id="asType" label="Assembly type" options={[["wall", "Wall"], ["floor", "Floor"], ["roof", "Roof"]]} value={S.type} onPick={b.setType} />}
-    <span id="asMsg" role="status" className="ml-auto text-xs text-ok">{msg}</span>
-    <span className="text-xs text-muted">React trial</span>
+    <Btn id="asFind" className="ml-auto flex items-center gap-2" onClick={find}>Search<span className="max-phone:hidden"><Kbd>Ctrl+K</Kbd></span></Btn>
     <Btn primary id="asCopy" title="Copy the drawing as SVG" onClick={copy}>Copy SVG</Btn>
   </header>;
 }
@@ -106,4 +130,6 @@ function onKey(e, b) {
 }
 
 document.body.insertAdjacentHTML("afterbegin", `<svg width="0" height="0" style="position:absolute"><defs>${A.defs(0)}</defs></svg>`);
-createRoot(document.getElementById("root")).render(<App />);
+const start = before => createRoot(document.getElementById("root")).render(<App before={before} />);
+const hot = window.claude?.hot;
+if (hot?.ready) hot.ready(start); else start(hot?.data);

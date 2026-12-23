@@ -7,8 +7,7 @@ const SLIDE = { w: 960, h: 540, m: 36 };
 const DEFAULTS = { labels: "text", units: "both", view: "section", side: "right", out: "slide", pt: "14", fast: true, studs: "4", font: "" };
 
 // Layers get a key once, so React and Motion can follow a layer as it moves
-let nextKey = 1;
-function keyed(S) { S.layers.forEach(l => { l.key = l.key || "k" + nextKey++; }); return S; }
+function keyed(S) { S.layers.forEach(l => { l.key = l.key || "k" + Math.random().toString(36).slice(2); }); return S; }
 
 // A starter by its index, or -1 for New: the framing alone
 function starter(type, i) {
@@ -23,8 +22,9 @@ function first() {
   return keyed(S);
 }
 
-export function useBuilder() {
-  const [S, set] = useState(first);
+// before: the state of the page this one replaces, when a new version is published while it is open
+export function useBuilder(before) {
+  const [S, set] = useState(() => before && before.layers ? before : first());
   const live = useRef(S), past = useRef([]), future = useRef([]), lastPush = useRef(0);
   const show = next => { live.current = next; set(next); };
 
@@ -44,7 +44,7 @@ export function useBuilder() {
     undo: () => step(past, future),
     redo: () => step(future, past),
     setType: v => { if (v !== live.current.type) change(s => Object.assign(s, starter(v, 0))); },
-    start: i => change(s => Object.assign(s, starter(s.type, i))),
+    start: (i, type) => change(s => Object.assign(s, starter(type || s.type, i), { mode: "edit" })),
     setMode: v => { if (v !== live.current.mode) change(s => { s.mode = v; if (v === "guide") { s.A = L.settle(s.A); answer(s); } }); },
     setWall: v => { if ((v === "int") !== live.current.interior) edit(s => {
       s.interior = v === "int";
