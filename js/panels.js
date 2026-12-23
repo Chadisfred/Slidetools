@@ -230,7 +230,7 @@
   function scrollToCard(id) {
     var card = cards[id];
     if (!card || card.hidden) return;
-    var top = card.getBoundingClientRect().top, bar = document.querySelector(".topbar").offsetHeight + 8; // the bar stays on top
+    var top = card.offsetTop - window.scrollY, bar = document.querySelector(".topbar").offsetHeight + 8; // the bar stays on top, and offsetTop leaves out the opening's shift
     if (top < bar || top > window.innerHeight - 80) window.scrollTo(0, Math.max(0, top + window.scrollY - bar));
   }
   // A launcher click: opens the tool, or closes it when it's already the open one.

@@ -679,7 +679,7 @@ There is no build step. GitHub Pages serves the files as they are.
 
 5. Add a manual page `manual/<id>.html` named after the tool's `id`, so How to use in the tool's menu opens it. Follow the other tool pages: overview, annotated panel with a reference row (`data-control`) for every control, how it works, recipes, limits, messages and related tools. Link it from `manual.html` and the sidebar on every page.
 
-New tools appear at the end of the tool buttons for anyone who already has a saved arrangement. To give a tool a place in the first order, add its `id` to `DEFAULT_ORDER` in `js/panels.js`.
+New tools appear at the end of their group for anyone who already has a saved arrangement. Add its `id` to a group in `GROUPS` in `js/panels.js`.
 
 ### Writing panel text
 

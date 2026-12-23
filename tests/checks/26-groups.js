@@ -63,6 +63,14 @@ module.exports = [
     }
   },
   {
+    name: 'a tool that opens below pinned ones scrolls to a gap under the bar',
+    async run(t) {
+      const p = await t.open({ height: 600, panels: { v: 3, open: null, pinned: { resize: true, arrange: true }, noAutoOpen: true } });
+      const gap = await p.evaluate(async () => { ST.openTool('typography'); await new Promise(r => setTimeout(r, 500)); return Math.round(document.querySelector('section.tool[data-tool=typography]').getBoundingClientRect().top - document.querySelector('.topbar').getBoundingClientRect().bottom); });
+      t.eq(gap, 8, 'gap under the bar');
+    }
+  },
+  {
     name: 'every tool starts when the panel opens with it',
     async run(t) {
       const p = await t.open({ height: 3000, panels: { v: 3, stacked: true, folded: {}, noAutoOpen: true } });
