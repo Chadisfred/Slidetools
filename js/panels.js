@@ -136,7 +136,10 @@
     if (shown(t.id) && !(layout.stacked && layout.folded[t.id])) { ensureBuilt(t.id); ST.catchUp(t.id); }
     card.setAttribute("data-level", lv);
     card.classList.toggle("folded", layout.stacked && !!layout.folded[t.id]);
+    // Played from code: a CSS animation starts again each time a tool is moved in the page
+    var opens = card.hidden && shown(t.id) && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     card.hidden = !shown(t.id);
+    if (opens) card.animate([{ opacity: 0, transform: "translateY(8px)" }, {}], { duration: 300, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
     var pinned = !layout.stacked && !!layout.pinned[t.id];
     card.classList.toggle("pinned", pinned);
     var pin = card.querySelector(".pin-btn");
@@ -171,7 +174,6 @@
     var stack = ST.$("stack");
     document.body.classList.toggle("stacked", !!layout.stacked);
     var order = displayOrder().filter(function (id) { return cards[id]; });
-    // Only a tool that is out of place is put back, as every tool put back plays its opening again
     order.forEach(function (id, i) { if (stack.children[i] !== cards[id]) stack.insertBefore(cards[id], stack.children[i] || null); try { applyCard(tool(id)); } catch (e) { if (window.console) console.error(e); } });
     var anyTool = layout.order.some(function (id) { return !layout.hidden[id]; });
     var anyShown = layout.order.some(shown);
@@ -228,8 +230,8 @@
   function scrollToCard(id) {
     var card = cards[id];
     if (!card || card.hidden) return;
-    var top = card.getBoundingClientRect().top + window.scrollY - ST.$("launcher").getBoundingClientRect().height - 8;
-    if (card.getBoundingClientRect().top < 60 || card.getBoundingClientRect().top > window.innerHeight - 80) window.scrollTo(0, Math.max(0, top));
+    var top = card.getBoundingClientRect().top, bar = document.querySelector(".topbar").offsetHeight + 8; // the bar stays on top
+    if (top < bar || top > window.innerHeight - 80) window.scrollTo(0, Math.max(0, top + window.scrollY - bar));
   }
   // A launcher click: opens the tool, or closes it when it's already the open one.
   function pick(id) {

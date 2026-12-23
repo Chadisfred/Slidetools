@@ -88,7 +88,7 @@ button { font: inherit; color: inherit; }
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: 0; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 svg { display: block; }
-/* A card or menu rises once as it opens. Tool groups and guided questions arrive from the side */
+/* A menu rises once as it opens, as a tool does from panels.js. Tool groups and guided questions arrive from the side */
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes slide-in { from { opacity: 0; transform: translateX(var(--from, 14px)); } }
 
@@ -174,8 +174,8 @@ body:not(.stacked) .fold-btn .chev { display: none; }
 body:not(.stacked) .fold-btn .close-x { display: block; }
 
 /* ---------- Tool panels ---------- */
-.tool { background: var(--card); overflow: hidden; border: 0; border-radius: 16px; box-shadow: var(--lift); animation: rise .3s var(--ease); }
-.tool.dragging { opacity: 0.85; box-shadow: 0 10px 24px var(--shadow); position: relative; z-index: 10; animation: none; }
+.tool { background: var(--card); overflow: hidden; border: 0; border-radius: 16px; box-shadow: var(--lift); }
+.tool.dragging { opacity: 0.85; box-shadow: 0 10px 24px var(--shadow); position: relative; z-index: 10; }
 
 .tool-head { display: flex; align-items: center; gap: 4px; user-select: none; padding: 12px 12px 8px 8px; border-bottom: 0; margin-bottom: 0; }
 .tool.folded .tool-head { border-bottom-color: transparent; margin-bottom: 0; }
