@@ -162,7 +162,7 @@ svg { display: block; }
 .launch-name { font-size: 12px; line-height: 14px; text-align: center; }
 .launch-btn.on { box-shadow: var(--chosen); }
 .launch-btn.pinned::after { content: ""; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-.launch-btn.suggest:not(.on):not(.pinned), .seg button.suggest:not(.on) { outline: 1px dashed var(--accent); outline-offset: -1px; }
+.launch-btn.suggest:not(.on):not(.pinned):not(:focus-visible), .seg button.suggest:not(.on):not(:focus-visible) { outline: 1px dashed var(--accent); outline-offset: -1px; }
 
 /* Pin: only in the launcher view */
 .pin-btn { display: none; }
