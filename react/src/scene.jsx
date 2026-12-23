@@ -12,25 +12,27 @@ import { EdgesGeometry, MathUtils } from "three";
 import { GridPattern } from "./magic.jsx";
 import { Ink, Leaders, room } from "./ink.jsx";
 import { depthOf, isLine, LOOKS, partsOf, pattern } from "./parts.js";
-import { Range } from "./ui.jsx";
+import { Range, Seg } from "./ui.jsx";
 
 const ST = window.ST, A = ST.assembly;
-const APART = 7; // inches
+const APART = 7, SLOPE = 0.8; // inches, and how far a diagonal cut leans
 const AMBER = "#FFB52E", VIEW = { wall: [0.62, 0.32, 1], floor: [0.55, 0.62, 1], roof: [0.75, 0.4, 1] };
 
 const INK = { wall: { size: [50, 58], eye: [1.45, 0.24, 1], fov: 42, back: 1.72 }, floor: { size: [54, 42], eye: [0.75, 0.62, 1], fov: 34, back: 2.2 }, roof: { size: [54, 42], eye: [0.85, 0.3, 1], fov: 34, back: 2.25 } };
 
 export default function Scene({ b, light }) {
-  const { S } = b, ink = !S.colour, [gap, setGap] = useState(ink ? 0 : 0.35), groups = useRef({}), box = useRef(null), [W, H] = ink ? INK[S.type].size : [64, 48], [lit, setLit] = useState(null), flat = S.type !== "wall" && S.type, n = S.layers.length;
+  const { S } = b, ink = !S.colour, [gap, setGap] = useState(ink ? 0 : 0.35), [slope, setSlope] = useState(0), groups = useRef({}), box = useRef(null), [W, H] = ink ? INK[S.type].size : [64, 48], [lit, setLit] = useState(null), flat = S.type !== "wall" && S.type, n = S.layers.length;
   useEffect(() => { const f = e => setLit(e.detail === null ? null : +e.detail); addEventListener("lit", f); return () => removeEventListener("lit", f); }, []);
   // The cavity and its air space stay together, as the framing runs through both
   const [c0, c1] = A.coreRange(S.layers), stay = i => i >= c0 && i < c1;
   // How far each layer runs past the one in front. In the guide's style the cavity gets the most, to show its framing
   const run = S.layers.map((l, i) => !ink ? (i ? 0.6 / (n - 1) : n > 1 ? 0.4 : 1) : i === c0 ? 3.4 : ST.assemblyLib.M[l.m].k === "gap" ? 0 : i ? 1 : 2.2), whole = run.reduce((a, b) => a + b, 0);
-  let z = 0, cavity = 0, w = 0;
+  // A diagonal cut leans back up the wall. c is where each one meets the bottom, spread so every layer still shows
+  let z = 0, cavity = 0, to = 0;
+  const span = W + slope * H;
   const layers = S.layers.map((l, i) => {
-    const from = w; w += run[i] / whole * W;
-    const it = { l, i, z, w, from, h: ink ? H : H * (0.82 + 0.18 * (n > 1 ? i / (n - 1) : 1)), before: i > c0 && i <= c1 ? cavity : 0 };
+    const from = to; to += run[i] / whole * span;
+    const w = Math.min(W, to), it = { l, i, z, w, from, to, slope, near: ink ? Math.min(W - 3, Math.max(0, memberAt(from, to) - slope * H / 2)) : undefined, h: ink ? H : H * (0.82 + 0.18 * (n > 1 ? i / (n - 1) : 1)), before: i > c0 && i <= c1 ? cavity : 0 };
     if (i >= c0 && i <= c1) cavity += depthOf(l);
     z -= depthOf(l) + (stay(i) || i === n - 1 ? 0 : gap * APART);
     return it;
@@ -39,8 +41,12 @@ export default function Scene({ b, light }) {
   const ground = S.type === "wall" ? -H / 2 : S.type === "floor" ? z / 2 : -H / 2;
 
   // What to name and where to point: on the part of each layer left showing, outermost lowest, framing on its member
-  const names = !ink ? [] : layers.flatMap(({ l, i, w, from }) => [[l.text, from + (w - from) * (l.frame ? 0.8 : 0.5)], [l.frame, memberAt(from, w) + 0.7]].filter(q => String(q[0] || "").trim()).map(([text, x]) => ({ text, x, i, key: l.key })));
-  names.forEach((q, k) => { q.y = H * (0.1 + 0.8 * (names.length > 1 ? k / (names.length - 1) : 0.5)); });
+  const names = !ink ? [] : layers.flatMap(({ l, i, from, to, near }) => [[l.text, from + (to - from) * (l.frame ? 0.8 : 0.5)], [l.frame, memberAt(from, to) + 0.7, near + 0.7]].filter(q => String(q[0] || "").trim()).map(([text, p, x]) => ({ text, p, x, i, key: l.key })));
+  names.forEach((q, k) => {
+    const y = H * (0.1 + 0.8 * (names.length > 1 ? k / (names.length - 1) : 0.5)), low = Math.max(0, (q.p - W) / SLOPE), high = Math.min(H, q.p / SLOPE);
+    q.y = !slope ? y : q.x !== undefined ? (q.p - q.x) / slope : low + (high - low) * (0.15 + 0.7 * y / H);
+    q.x = q.p - slope * q.y;
+  });
 
   return <div id="asScene" className="relative grid h-full w-full grid-rows-[minmax(0,1fr)_auto] select-none">
     {!ink && <GridPattern width={24} height={24} className="stroke-line" />}
@@ -54,7 +60,7 @@ export default function Scene({ b, light }) {
         <Environment frames={1} resolution={64}><Lightformer intensity={2.2} position={[0, 6, 4]} scale={[12, 4, 1]} /><Lightformer intensity={0.9} position={[-6, 1, 2]} scale={[4, 8, 1]} /></Environment>
         <Eye type={S.type} ink={ink} />
         <group rotation-x={tilt}><group position={[-W / 2, -H / 2, -z / 2]}>
-          {layers.map(({ l, i, from, ...at }) => <Layer key={l.key} l={l} {...at} near={ink ? memberAt(from, at.w) : undefined} groups={groups} flat={flat} on={i === S.sel} lit={i === lit} onPick={() => b.select(i)} onPoint={v => light(v ? String(i) : null)} />)}
+          {layers.map(({ l, i, from, ...at }) => <Layer key={l.key} l={l} {...at} groups={groups} flat={flat} on={i === S.sel} lit={i === lit} onPick={() => b.select(i)} onPoint={v => light(v ? String(i) : null)} />)}
         </group></group>
         {ink && <Leaders names={names} groups={groups} box={box} />}
         {!ink && <mesh rotation-x={-Math.PI / 2} position-y={ground - 0.5} receiveShadow><planeGeometry args={[400, 400]} /><shadowMaterial opacity={0.16} /></mesh>}
@@ -64,8 +70,9 @@ export default function Scene({ b, light }) {
         {names.map((q, k) => <button key={k} type="button" className={"pointer-events-auto absolute top-0 left-0 w-[calc(36%-6px)] cursor-pointer text-left text-[10px] leading-[1.15] min-[761px]:w-52 min-[761px]:text-[13px] " + (q.i === S.sel || q.i === lit ? "bg-[#FFE0A3]" : "")} onClick={() => b.select(q.i)} onPointerOver={() => light(String(q.i))} onPointerOut={() => light(null)}>{q.text}</button>)}
       </div>}
     </div>
-    <div className="z-10 mx-auto flex w-full max-w-sm items-center gap-3 px-4 pb-2 text-xs text-muted">Together
-      <Range label="Pull the layers apart" min={0} max={1} step={0.01} value={gap} onChange={setGap} />Apart</div>
+    <div className="z-10 mx-auto flex w-full max-w-lg items-center gap-3 px-4 pt-1 pb-2 text-xs text-muted max-phone:px-0">
+      <Seg id="asCut" label="Cut" title="How the layers are cut back" small options={[["straight", "Straight cut"], ["diagonal", "Diagonal cut"]]} value={slope ? "diagonal" : "straight"} onPick={v => setSlope(v === "diagonal" ? SLOPE : 0)} />
+      <span className="ml-auto max-phone:hidden">Together</span><Range label="Pull the layers apart" min={0} max={1} step={0.01} value={gap} onChange={setGap} />Apart</div>
   </div>;
 }
 
@@ -88,10 +95,10 @@ function Eye({ type, ink }) {
   return <OrbitControls makeDefault enablePan={false} minDistance={70} maxDistance={420} />;
 }
 
-function Layer({ l, z, w, h, before, near, groups, flat, on, lit, onPick, onPoint }) {
+function Layer({ l, z, w, h, before, near, to, slope, groups, flat, on, lit, onPick, onPoint }) {
   const at = useRef(null), ink = near !== undefined, { key, text, ...made } = l;
   // Rebuilt only when something that changes the parts does, and the old parts freed
-  const parts = useMemo(() => partsOf(l, w, h, flat, before, near).map(p => ({ ...p, edges: ink || p.soft ? null : new EdgesGeometry(p.geo, 20) })), [JSON.stringify(made), /i-?joist/i.test(text || ""), w, h, flat, before, near]);
+  const parts = useMemo(() => partsOf(l, w, h, flat, before, near, slope ? { slope, c: to } : null).map(p => ({ ...p, edges: ink || p.soft ? null : new EdgesGeometry(p.geo, 20) })), [JSON.stringify(made), /i-?joist/i.test(text || ""), w, h, flat, before, near, slope, to]);
   useEffect(() => { const all = groups.current; all[l.key] = at.current; return () => { delete all[l.key]; }; }, [l.key]);
   useEffect(() => () => parts.forEach(p => { p.geo.dispose(); p.edges?.dispose(); }), [parts]);
   // Slides to its place, and asks for frames only while it is moving

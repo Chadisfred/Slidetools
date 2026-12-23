@@ -75,6 +75,8 @@ const own = [
     t.eq((await p.getAttribute("#asNames path", "d")).split("M").length - 1, await p.locator("#asNames button").count(), "an arrow each");
     await p.click("#asNames button >> text=Gypsum board");
     t.eq(await p.evaluate(() => { const S = ST._assemblyDialog.state(); return S.layers[S.sel].text; }), "Gypsum board", "picked");
+    await p.click('#asCut [data-v="diagonal"]'); await p.waitForTimeout(500);
+    t.eq((await p.getAttribute("#asNames path", "d")).includes("NaN"), false, "arrows on a diagonal cut");
     await p.click("#asColour"); await p.waitForTimeout(500);
     t.eq([await p.locator("#asNames").count(), await p.locator("#asScene canvas").count()], [0, 1], "real materials");
   } },
