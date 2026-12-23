@@ -47,4 +47,3 @@
 /* Pointing at a layer dims the rest of the drawing */
 #asSheet.focus [data-i]:not(.lit) { fill: rgba(255, 255, 255, 0.72); }
 #asRows > .lit:not(.shadow-chosen) { background: var(--field); }
-#asScene .lit > div { outline: 2px solid var(--amber) !important; }

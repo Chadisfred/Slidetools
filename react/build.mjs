@@ -1,16 +1,18 @@
-// Builds dist/assembly.html: one page with everything inside, from the add-in's drawing code and this React window.
+// Builds dist/: assembly.html and its scripts, from the add-in's drawing code and this React window.
 // Usage: node build.mjs
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url)), repo = join(here, ".."), dist = join(here, "dist");
 const read = p => readFileSync(join(repo, p), "utf8");
+rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
 
-const js = (await build({ entryPoints: [join(here, "src/app.jsx")], bundle: true, minify: true, write: false, jsx: "automatic", target: "es2022", define: { "process.env.NODE_ENV": '"production"' }, legalComments: "none" })).outputFiles[0].text;
+// Split in two or more files, so three.js is fetched only when 3D is opened
+const { metafile } = await build({ entryPoints: [join(here, "src/app.jsx")], outdir: dist, bundle: true, splitting: true, format: "esm", minify: true, metafile: true, jsx: "automatic", target: "es2022", define: { "process.env.NODE_ENV": '"production"' }, legalComments: "none" });
 const css = execFileSync(join(here, "node_modules/.bin/tailwindcss"), ["-i", join(here, "src/style.css"), "--minify"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], cwd: here });
 // The colours stay in one place: the :root blocks at the top of the add-in's stylesheet
 const tokens = read("css/panel.css").split("* { box-sizing")[0];
@@ -33,9 +35,9 @@ const page = `<!DOCTYPE html>
 ${script(esc)}
 ${script(read("js/assemblylib.js"))}
 ${script(read("js/assembly.js"))}
-${script(js)}
+<script type="module" src="app.js"></script>
 </body>
 </html>
 `;
 writeFileSync(join(dist, "assembly.html"), page);
-console.log("dist/assembly.html", page.length, "bytes, window code", js.length, "styles", css.length);
+console.log("page", page.length, Object.entries(metafile.outputs).map(([f, o]) => f.split("/").pop() + " " + o.bytes).join(", "));

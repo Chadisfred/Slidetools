@@ -14,7 +14,7 @@ const server = http.createServer((q, r) => {
 });
 await new Promise(r => server.listen(0, "127.0.0.1", r));
 const root = `http://127.0.0.1:${server.address().port}/`, base = root + "react/dist/";
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 
 // The page has Copy SVG where the add-in has Place on slide, the only difference the checks may see
 const module = { exports: [] };
@@ -49,15 +49,25 @@ const own = [
     await p.locator(".as-row").first().click(); await p.locator('#asRows [role="slider"]').focus(); await p.keyboard.press("ArrowRight"); await p.waitForTimeout(900);
     t.eq([await p.evaluate(() => ST._assemblyDialog.state().layers[0].t), (await p.textContent("#asTotal")).slice(0, 4)], [4.125, "12⅝\""], "an eighth more");
   } },
-  { name: "3D shows every solid layer and picks one, the magnifier follows the pointer", async run(t) {
-    const p = await edit(t);
+  { name: "Magnifier follows the pointer, three.js loads only for 3D, a layer picked in 3D is picked in the list", async run(t) {
+    const p = await edit(t), scripts = () => p.evaluate(() => performance.getEntriesByType("resource").filter(r => /scene/.test(r.name)).length);
     await p.click("#asZoom"); await p.hover("#asSheet", { position: { x: 300, y: 150 } });
     t.eq(await p.locator('[aria-label="Magnified drawing"] .sheet').count(), 2, "the glass");
-    await p.click('#asLook [data-v="solid"]'); await p.waitForTimeout(800);
-    t.eq(await p.locator("#asScene [data-i]").count(), (await layers(p)).length, "one slab a layer");
-    await p.mouse.click(590, 400);
-    t.eq(await p.evaluate(() => ST._assemblyDialog.state().sel), 0, "picked");
-    t.eq(await p.locator("#asRows > .lit").getAttribute("data-i"), "0", "and picked out in the list");
+    t.eq(await scripts(), 0, "not loaded yet");
+    await p.click('#asLook [data-v="solid"]'); await p.waitForSelector("#asScene canvas"); await p.waitForTimeout(2500);
+    t.eq(await scripts(), 1, "loaded once");
+    await p.mouse.click(570, 420); await p.waitForTimeout(300);
+    t.eq(await p.evaluate(() => ST._assemblyDialog.state().sel), 0, "the siding");
+    t.eq(await p.locator("#asRows > .lit").getAttribute("data-i"), "0", "and in the list");
+  } },
+  { name: "Every material, starter and kind of framing can be built in 3D", async run(t) {
+    const p = await edit(t); p.setDefaultTimeout(15000);
+    await p.click('#asLook [data-v="solid"]'); await p.waitForSelector("#asScene canvas");
+    for (const type of ["roof", "floor", "wall"]) { await p.click(`#asType [data-v="${type}"]`); for (const v of await p.$$eval("#asStarts option", os => os.map(o => o.value))) if (v) await p.selectOption("#asStarts", v); }
+    await p.selectOption("#asStarts", "0");
+    for (const v of ["dbl", "stag", "std"]) { await p.selectOption('[data-pick="ftype"]', v); await p.waitForTimeout(100); }
+    await p.evaluate(() => document.querySelectorAll("#asShelf [data-add]").forEach(b => b.click())); await p.waitForTimeout(1500);
+    t.eq(await p.locator("#asScene canvas").count(), 1, "still drawing");
   } },
   { name: "Phone: settings in a pull up panel, nothing wider than the screen", async run(t) {
     const p = await edit(t, { width: 390, height: 844 });

@@ -1,17 +1,19 @@
 // The assembly builder window: guide or editor on the left, the drawing, its settings on the right
-import { Activity, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Activity, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { motion, MotionConfig } from "motion/react";
 import { toast, Toaster } from "sonner";
 import { Editor } from "./editor.jsx";
 import { Palette, Sheet, useWide } from "./extras.jsx";
 import { Guide } from "./guide.jsx";
-import { Scene } from "./scene.jsx";
 import { Lens, NumberTicker } from "./magic.jsx";
 import { sheetSvg, useBuilder } from "./state.js";
 import { Btn, Kbd, Seg, Select, Switch } from "./ui.jsx";
 
 const ST = window.ST, A = ST.assembly, L = ST.assemblyLib;
+
+// three.js is fetched the first time 3D is opened, so the window opens without it
+const Scene = lazy(() => import("./scene.jsx"));
 
 function App({ before }) {
   const b = useBuilder(before), { S } = b, guide = S.mode === "guide", sheet = useRef(null), lit = useRef(null);
@@ -23,7 +25,8 @@ function App({ before }) {
   // Pointing at a layer picks it out in the drawing, the list and the 3D view, and it stays so when the drawing changes
   const light = i => {
     lit.current = i;
-    document.querySelectorAll("#asRows > [data-i], .sheet [data-i], #asScene [data-i]").forEach(p => p.classList.toggle("lit", p.dataset.i === i));
+    document.querySelectorAll("#asRows > [data-i], .sheet [data-i]").forEach(p => p.classList.toggle("lit", p.dataset.i === i));
+    dispatchEvent(new CustomEvent("lit", { detail: i }));
     sheet.current?.classList.toggle("focus", !!sheet.current.querySelector(".lit"));
   };
   useLayoutEffect(() => light(lit.current), [svg, solid, zoom]);
@@ -50,12 +53,12 @@ function App({ before }) {
     <Palette b={b} open={find} setOpen={setFind} actions={actions} />
     <Toaster position="bottom-center" />
     <main className="as-main grid min-h-0 flex-1 grid-cols-[clamp(320px,30vw,400px)_minmax(0,1fr)_clamp(224px,18vw,256px)] max-phone:flex max-phone:flex-col"
-      onPointerOver={e => { if (e.pointerType !== "touch") light(e.target.closest("#asRows [data-i], #asSheet [data-i], #asScene [data-i]")?.dataset.i ?? null); }} onPointerLeave={() => light(null)}>
+      onPointerOver={e => { if (e.pointerType !== "touch") light(e.target.closest("#asRows [data-i], #asSheet [data-i]")?.dataset.i ?? null); }} onPointerLeave={() => light(null)}>
       <motion.aside layoutScroll className="overflow-y-auto border-r border-line bg-card px-4 pt-4 pb-6 max-phone:overflow-visible max-phone:border-0 max-phone:px-3">{guide && <Guide b={b} />}
         <Activity mode={guide ? "hidden" : "visible"}><Editor b={b} /></Activity></motion.aside>
       <div className="as-stage relative grid place-items-center overflow-auto bg-canvas px-6 pt-16 pb-12 max-phone:sticky max-phone:top-0 max-phone:-order-1 max-phone:z-10 max-phone:border-b max-phone:border-line max-phone:p-3">
         <div className="absolute inset-x-6 top-4 z-10 flex items-center max-phone:static max-phone:mb-2 max-phone:w-full"><Seg id="asLook" label="Look" options={[["flat", "Drawing"], ["solid", "3D"]]} value={solid ? "solid" : "flat"} onPick={v => setSolid(v === "solid")} />{!solid && <Btn id="asZoom" aria-pressed={zoom} title="Magnify the drawing under the pointer" className={"ml-2 !h-8 max-phone:!h-10 " + (zoom ? "!border-transparent shadow-chosen" : "")} onClick={() => setZoom(!zoom)}>Magnify</Btn>}<Total layers={S.layers} /></div>
-        {solid ? <div className="h-full w-full min-w-0 max-phone:aspect-video"><Scene b={b} /></div>
+        {solid ? <div className="h-full w-full min-w-0 max-phone:aspect-[4/3]"><Suspense fallback={<p className="p-6 text-sm text-muted">Loading the 3D view</p>}><Scene b={b} light={light} /></Suspense></div>
           : zoom ? <Lens view={<div className="sheet aspect-video" dangerouslySetInnerHTML={{ __html: svg }} />} zoomFactor={2.2} lensSize={wide ? 220 : 150} ariaLabel="Magnified drawing">{paper}</Lens> : paper}
         {!solid && <Hint guide={guide} />}
       </div>

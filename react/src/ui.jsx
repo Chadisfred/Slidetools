@@ -1,6 +1,7 @@
 // Small parts shared by the guide, the editor and the settings
 import { memo, useId } from "react";
 import { motion } from "motion/react";
+import { Slider } from "radix-ui";
 
 const A = window.ST.assembly;
 
@@ -31,3 +32,8 @@ export function Seg({ id, label, title, options, value, onPick, small, attr = "d
 export const Switch = ({ id, on, title, onChange, children }) => <button id={id} aria-pressed={on} title={title} onClick={onChange} className="flex min-h-8 cursor-pointer items-center justify-between text-[13px] max-phone:min-h-10">
   {children}<span className={"flex h-5 w-9 rounded-full p-0.5 transition-colors " + (on ? "justify-end bg-accent" : "bg-off")}><motion.span layout className="size-4 rounded-full bg-card" /></span>
 </button>;
+
+export const Range = ({ label, value, onChange, onStart, ...p }) => <Slider.Root {...p} value={[value]} onPointerDown={onStart} onValueChange={([v]) => onChange(v)} className="relative flex h-8 flex-1 touch-none items-center">
+  <Slider.Track className="relative h-1 grow rounded-full bg-field-line"><Slider.Range className="absolute h-full rounded-full bg-accent" /></Slider.Track>
+  <Slider.Thumb aria-label={label} className="block size-5 cursor-grab rounded-full border-2 border-accent bg-card transition-transform hover:scale-110 active:scale-95 active:cursor-grabbing" />
+</Slider.Root>;

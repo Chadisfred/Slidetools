@@ -5,8 +5,7 @@ import { toast } from "sonner";
 import { ChevronDown, ChevronUp, GripVertical, X } from "./icons.jsx";
 import { MATERIALS } from "./state.js";
 import { Gallery } from "./extras.jsx";
-import { Range } from "./scene.jsx";
-import { Seg, Select, Swatch } from "./ui.jsx";
+import { Range, Seg, Select, Swatch } from "./ui.jsx";
 
 const ST = window.ST, A = ST.assembly, L = ST.assemblyLib;
 const SHUT = "slideToolsAssemblyShelf";
