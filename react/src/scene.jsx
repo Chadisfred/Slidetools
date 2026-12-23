@@ -32,7 +32,7 @@ export default function Scene({ b, light }) {
   const span = W + slope * H;
   const layers = S.layers.map((l, i) => {
     const from = to; to += run[i] / whole * span;
-    const w = Math.min(W, to), it = { l, i, z, w, from, to, slope, near: ink ? Math.min(W - 3, Math.max(0, memberAt(from, to) - slope * H / 2)) : undefined, h: ink ? H : H * (0.82 + 0.18 * (n > 1 ? i / (n - 1) : 1)), before: i > c0 && i <= c1 ? cavity : 0 };
+    const w = Math.min(W, to), it = { l, i, z, w, from, to, slope, near: ink ? Math.min(slope ? W * 0.7 : W - 3, Math.max(0, memberAt(from, to) - slope * H / 2)) : undefined, h: ink ? H : H * (0.82 + 0.18 * (n > 1 ? i / (n - 1) : 1)), before: i > c0 && i <= c1 ? cavity : 0 };
     if (i >= c0 && i <= c1) cavity += depthOf(l);
     z -= depthOf(l) + (stay(i) || i === n - 1 ? 0 : gap * APART);
     return it;

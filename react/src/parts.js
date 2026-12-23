@@ -13,11 +13,14 @@ export function dice(seed) { return () => { seed = (seed * 16807) % 2147483647; 
 function outline([x, y, , w, h], cut) {
   const all = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
   if (!cut) return all;
-  const past = ([X, Y]) => X + cut.slope * Y - cut.c;
-  return all.flatMap((p, i) => {
+  const long = w > h ? 0 : 1, thin = Math.max(w, h) > 12 * Math.min(w, h), past = ([X, Y]) => X + cut.slope * Y - cut.c;
+  const left = all.flatMap((p, i) => {
     const q = all[(i + 1) % 4], a = past(p), b = past(q), t = a / (a - b);
     return [...(a <= 0 ? [p] : []), ...(a * b < 0 ? [[p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]] : [])];
   });
+  // The last few inches of a stud, strap or rib would be a loose splinter, so it is left out
+  const along = left.map(p => p[long]);
+  return thin && Math.max(...along) - Math.min(...along) < 5 ? [] : left;
 }
 
 // One mesh from many boxes [x, y, z, w, h, d, tilt], x y z the low left front corner. The pattern runs on across boxes
@@ -67,7 +70,7 @@ const sides = (box, cut) => outline(box, cut).map((a, i, all) => [a, all[(i + 1)
 const ends = (list, cut) => list.flatMap(box => {
   const [, , z, w, h, d] = box, Z = z - d, along = Math.max(w, h, d), way = along === h ? 0 : along === w ? 1 : -1;
   if (Math.min(w, h, d) < 0.7 || way < 0) return [];
-  return sides(box, cut).filter(([a, b]) => Math.abs(a[way] - b[way]) > 0.05).flatMap(([a, b]) => [...a, z, ...b, Z, ...a, Z, ...b, z]);
+  return sides(box, cut).filter(([a, b]) => Math.abs(a[way] - b[way]) > 0.7).flatMap(([a, b]) => [...a, z, ...b, Z, ...a, Z, ...b, z]);
 });
 // The insulation patterns of the 2D drawing (layerSvg in js/assembly.js) on a cut a to b long and D deep, as runs of [v, u, v2, u2]:
 // v along the cut, u into the depth. up = 1 or -1 keeps the hatches leaning right on the page. fit = a whole number of loops
@@ -105,7 +108,7 @@ const dashDot = edges => edges.flatMap(([p, q]) => {
 export function partsOf(l, w, h, flat, before, near, cut) {
   const k = L.M[l.m].k, parts = shapes(l, w, h, flat, before, near, cut), posts = parts.find(p => p.look === "wood" || p.look === "metal")?.list.filter(p => p[4] === h && p[3] > 1) || [];
   for (const p of parts) {
-    const { list } = p, own = cut && /batt|mortar/.test(p.look) ? { ...cut, c: cut.c - 0.4 } : cut; // batts and mortar stop just short, so the framing and bricks are cut in front of them
+    const { list } = p, own = cut && /batt|mortar/.test(p.look) ? { ...cut, c: cut.c - 0.03 } : cut; // batts and mortar run through the framing and bricks, a hair short so those show in the cut
     p.geo ??= boxes(list, own);
     if (near === undefined) continue;
     p.many = /siding|shingle|brick/.test(p.look);
@@ -171,7 +174,9 @@ export function pattern(look) {
   if (!draw) return null;
   if (made[look]) return made[look];
   const c = document.createElement("canvas"); c.width = c.height = 256;
-  const g = c.getContext("2d"); g.fillStyle = colour; g.fillRect(0, 0, 256, 256); draw(g, dice(look.length * 991 + 17));
+  const g = c.getContext("2d"); g.fillStyle = colour; g.fillRect(0, 0, 256, 256); 
+  // Drawn over each edge as well, so the tiles join without a seam
+  for (const x of [-256, 0, 256]) for (const y of [-256, 0, 256]) { g.save(); g.translate(x, y); draw(g, dice(look.length * 991 + 17)); g.restore(); }
   const t = new CanvasTexture(c); t.wrapS = t.wrapT = RepeatWrapping; t.colorSpace = SRGBColorSpace; t.anisotropy = 8;
   return made[look] = t;
 }
