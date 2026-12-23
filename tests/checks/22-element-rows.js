@@ -11,7 +11,7 @@ module.exports = [
     name: 'Stat tiles and Number stack use rows, saved as the old text',
     async run(t) {
       const old = { elKind: 'tiles', elTiles: '40 | sites\n\n120+ | markets | extra', elSkItems: 'Growth | 2-4% |\nInvest | 650 | M' };
-      const p = await t.open({ panels: { v: 2, open: 'elements', noAutoOpen: true }, storage: { slideToolsSettings: JSON.stringify(old) } });
+      const p = await t.open({ panels: { v: 3, open: 'elements', noAutoOpen: true }, storage: { slideToolsSettings: JSON.stringify(old) } });
       t.eq(await rowsOf(p, 'elTiles'), [['40', 'sites'], ['120+', 'markets | extra']], 'saved tiles load as rows, the empty line dropped');
       t.eq(await rowsOf(p, 'elSkItems'), [['Growth', '2-4%', ''], ['Invest', '650', 'M']], 'saved stack loads as rows');
       t.eq(await p.$$eval('#elTiles .rows-head span', s => s.map(x => x.textContent)), ['Number', 'Label'], 'column labels');

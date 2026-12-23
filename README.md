@@ -58,20 +58,21 @@ Ask IT to deploy `slidetools-manifest.xml` from the Microsoft 365 admin center u
 
 ## Using the panel
 
-Under the title, a ruler shows the selected shape's size in inches and in steps of g, such as `2.778 × 1.389 in` and `≈6.61g × ≈3.31g`, over tick marks spaced at g. With several shapes selected it shows how many.
+Under the title, a dark ruler shows the selected shape's size in inches and in steps of g, such as `2.778 × 1.389 in` and `≈6.61g × ≈3.31g`, over tick marks spaced at g. The numbers count to the new size when a shape changes. With several shapes selected it shows how many.
 
-With no tool open, the tool buttons are shown with their names, under a heading for each job. Once a tool is open, they shrink to two even rows of icons, with each name in its tooltip. Every tool shows at once, with no scrolling, and the tool starts near the top of the panel. The icons come from Lucide (see THIRD-PARTY-NOTICES.md):
+The tools sit in four groups. Pick a group, then a tool. Opening a tool any other way shows its group. The icons come from Lucide (see THIRD-PARTY-NOTICES.md):
 
 | Group | Tools |
 | --- | --- |
-| Placing shapes | Grid, Position, Size, Copies, Animation, Elements |
-| Text and colour | Typography, Colours, Text styles, Shape styles |
-| Content | Images, Tables, Charts, Corners, Similar |
+| Arrange | Size, Snap, Position, Grid, Copies |
+| Style | Typography, Colours, Text styles, Shape styles, Corners |
+| Insert | Elements, Images, Tables, Charts, Assembly |
+| Finish | Animation, Similar, Deck check |
 
 Click a button to open that tool. The other tools close, so there is little scrolling. Click the open tool's button again to close it.
 
 1. Pin a tool with the pin in its header to keep it open while you open another, for example Size and Position together. Pinned tools show first and have a dot on their button.
-2. The panel follows the selection. Selecting a picture opens Images, a table opens Tables, a chart opens Charts, and clicking into text opens Typography. Selecting shapes never changes what is open. The matching button gets a dashed outline either way, and Open tools with the selection in the settings menu turns the opening off.
+2. The panel follows the selection. Selecting a picture opens Images, a table opens Tables, a chart opens Charts, and clicking into text opens Typography. Selecting shapes never changes what is open. The matching button, or its group, gets a dashed outline either way, and Open tools with the selection in the settings menu turns the opening off.
 3. Show all tools in one list, in the settings menu, brings back the stacked view, where each tool folds and unfolds on its own.
 4. Plain numbers are steps of g, in the settings menu, makes a plain number in Size, Position and Copies mean steps of g instead of inches, so `1.5` is `1.5g` and `w+1` is the width plus one step. Numbers that multiply stay plain (`w*2` doubles), typed units such as `1in` or `12pt` always win, and the readouts and ruler show g first with inches in their tooltips.
 5. Measure to the outline, in the settings menu, makes Size, Snap and Grid Fit work with the box you see. PowerPoint centres an outline on the edge, so a 1 pt outline shows 0.5 pt outside each side. With this on, a typed size and a snapped edge include the outline. Grid's Draw on slide makes shapes without outlines unless Draw without outlines is turned off.
@@ -80,12 +81,12 @@ Every tool header has the same controls:
 
 | Control | What it does |
 | --- | --- |
-| Dotted grip on the left | Drag to change the tool's place in the button grid, or in the list |
+| Dotted grip on the left | Drag to change the order of the pinned tools, or of the list |
 | Tool name or the cross on the right | Close the tool. In the one list view it is an arrow that folds the tool |
 | Pin | Keep the tool open when you open another |
 | Detail button (Basic, More, Full) | Click to cycle how much of the tool is shown |
 | i icon | Hover or tab to it for a short guide to the tool |
-| Three dots | Move earlier, move later, reset the tool to its defaults, or hide it |
+| Three dots | Move earlier or later in its group, reset the tool to its defaults, or hide it |
 
 The sliders button at the top right shows the versions and updates, and lists every tool so you can show or hide each one. It also has Show all tools in one list, Open tools with the selection, Plain numbers are steps of g, Unpin all (or Unfold all and Fold all in the one list view), Share settings, Keyboard shortcuts, Ask before replacing a slide again and Reset panel arrangement.
 
@@ -109,12 +110,12 @@ The panel remembers your values, tool order, the open and pinned tools, detail l
 
 ### Grid
 
-Works out an evenly spaced grid and draws it on the slide, fits selected shapes into it, and snaps shapes onto it or onto your template's guides.
+Works out an evenly spaced grid, draws it on the slide, and fits selected shapes into it.
 
 | Level | Shows |
 | --- | --- |
-| Basic | Presets, columns and rows, Draw on slide, Fit selection, Snap with a choice of Guides, Columns or Steps |
-| More | Preview, cell size, grid spacing, area width and height, Use selection as area, gap sizes, ratios, snap options, template guide report |
+| Basic | Presets, columns and rows, Draw on slide, Fit selection |
+| More | Preview, cell size, grid spacing, area width and height, Use selection as area, gap sizes, ratios |
 | Full | Gap and grid tiles, left and top position, draw with rounded corners, group after drawing, save your own presets |
 
 Tips:
@@ -126,24 +127,15 @@ Tips:
 5. After drawing, the new shapes are selected. With Group shapes after drawing on, they're grouped first. Both need a recent version of PowerPoint.
 6. Choose None for a gap to put cells edge to edge.
 7. Column ratio and Row ratio make unequal columns and rows. Type `2:1:1` for a first column twice as wide as the other two. The number of parts sets Columns or Rows, and changing the count by hand clears the ratio.
-8. Snap moves each shape's top left corner to the nearest line, and a line under the buttons says what the chosen mode will do:
-   1. Guides: the guides you see on the slide. That covers presentation guides (the ones you can drag on any slide, which a template usually brings with it) and guides in the current slide's layout and master. "Snap all four edges" also moves the right and bottom edges to the nearest guide.
-   2. Columns: the column and row corners of the grid. "Resize to the cells it covers" also sizes the shape to span whole cells.
-   3. Steps: every `g` from the grid area's top left. Can snap all four edges.
-9. With Guides chosen, the More level reports the guides: how many there are, their spacing, any that sit slightly off the pattern, for example "8.34722 in (1 pt right)", and where they were found. Use for grid sets the grid spacing and the grid area's left and top from the guides at full precision. Read again refreshes them after you move, add or remove guides.
-
-Guides from, at the More level, picks Presentation, Template or Both (the default). Presentation guides are read from a read only copy of the open file, so they're never changed, and only the parts of the copy that hold them are fetched. The guides found, presentation and template, are saved with the presentation, so the report shows them when you reopen the panel or the file, and snapping doesn't read the file again. Click Read again after moving guides. Template guides come from the same read, or from a copy of the slide when only Template is chosen, and are saved for each layout. If PowerPoint won't hand over the file, presentation guides can't be checked, and the report says so.
-
-If shapes drift a little further from the guides the further they are across the slide, the step size is slightly off. PowerPoint shows guide positions to two decimal places, so a 30 pt guide grid (0.41667 in) looks like 0.42. Use for grid, or typing `30pt` in Grid spacing, fixes it.
 
 ### Position
 
-Lines shapes up, spaces them exactly, nudges them by the grid step, snaps them to the grid or your template's guides, and copies one shape's position and size onto others.
+Lines shapes up, spaces them exactly, nudges them by the grid step, and copies one shape's position and size onto others.
 
 | Level | Shows |
 | --- | --- |
-| Basic | Align buttons (left, centre, right, top, middle, bottom), distribute across or down with a gap, Nudge by an amount, Snap with a choice of Guides, Columns or Steps, Copy and Paste with Position, Size or Both. Nudge has [keyboard shortcuts](#keyboard-shortcuts) |
-| More | Align to the selection, the grid area or the largest shape, gap result, even gaps, snap options, template guide report, Paste from (anchor point) |
+| Basic | Align buttons (left, centre, right, top, middle, bottom), distribute across or down with a gap, Nudge by an amount, Copy and Paste with Position, Size or Both. Nudge has [keyboard shortcuts](#keyboard-shortcuts) |
+| More | Align to the selection, the grid area or the largest shape, gap result, even gaps, Paste from (anchor point) |
 | Full | Swap two shapes |
 
 Tips:
@@ -151,18 +143,35 @@ Tips:
 1. The gap and nudge boxes take formulas, such as `g`, `0.5g` or `gap`, using the grid's values.
 2. Distribute keeps the first shape where it is and places the rest after it with the exact gap. Even gaps keeps the outer shapes still and shares the space between them equally.
 3. Aligning a single shape to the selection aligns it to the grid area instead.
-4. Snap is the same as in [Grid](#grid), and the two share their settings, so changing the mode in one changes it in the other.
-5. Copy position and size: select a shape and click Copy. The panel shows its position and size until it is closed. Go to another slide, select one or more shapes, choose Position, Size or Both, and click Paste.
+4. Copy position and size: select a shape and click Copy. The panel shows its position and size until it is closed. Go to another slide, select one or more shapes, choose Position, Size or Both, and click Paste.
 5. At More, Paste from chooses which point lines up when the sizes differ. Centre places shapes on the copied shape's centre, and with Size only, keeps each shape's own centre still while it is resized.
 
-### Size
+### Snap
 
-Sets the width and height of every selected shape, using plain numbers or formulas, snaps shapes to the grid or your template's guides, and matches sizes.
+Moves each selected shape's top left corner to the nearest line.
 
 | Level | Shows |
 | --- | --- |
-| Basic | Width, Height, Resize, Snap with a choice of Guides, Columns or Steps |
-| More | Live result, lock aspect ratio, reference point, Use selection, snap options, template guide report, match to largest or smallest |
+| Basic | Guides, Columns or Steps, and Snap |
+| More | Resize to the cells it covers, Snap all four edges, Guides from, the template guide report, Read again and Use for grid |
+
+1. Guides: the guides you see on the slide. That covers presentation guides (the ones you can drag on any slide, which a template usually brings with it) and guides in the current slide's layout and master. "Snap all four edges" also moves the right and bottom edges to the nearest guide.
+2. Columns: the column and row corners of the grid. "Resize to the cells it covers" also sizes the shape to span whole cells.
+3. Steps: every `g` from the grid area's top left. Can snap all four edges.
+4. With Guides chosen, the More level reports the guides: how many there are, their spacing, any that sit slightly off the pattern, for example "8.34722 in (1 pt right)", and where they were found. Use for grid sets the grid spacing and the grid area's left and top from the guides at full precision. Read again refreshes them after you move, add or remove guides.
+
+Guides from, at the More level, picks Presentation, Template or Both (the default). Presentation guides are read from a read only copy of the open file, so they're never changed, and only the parts of the copy that hold them are fetched. The guides found, presentation and template, are saved with the presentation, so the report shows them when you reopen the panel or the file, and snapping doesn't read the file again. Click Read again after moving guides. Template guides come from the same read, or from a copy of the slide when only Template is chosen, and are saved for each layout. If PowerPoint won't hand over the file, presentation guides can't be checked, and the report says so.
+
+If shapes drift a little further from the guides the further they are across the slide, the step size is slightly off. PowerPoint shows guide positions to two decimal places, so a 30 pt guide grid (0.41667 in) looks like 0.42. Use for grid, or typing `30pt` in Grid spacing, fixes it.
+
+### Size
+
+Sets the width and height of every selected shape, using plain numbers or formulas, and matches sizes.
+
+| Level | Shows |
+| --- | --- |
+| Basic | Width, Height, Resize |
+| More | Live result, lock aspect ratio, reference point, Use selection, match to largest or smallest |
 | Full | Recent formulas |
 
 Hover over the small i in the tool's header, or tab to it, to read how formulas work.
@@ -174,10 +183,9 @@ Tips:
 3. The reference point sets which point stays still: a corner, an edge or the centre. Copies and the size shortcuts use the same point.
 4. Match makes every selected shape the size of the largest or smallest one by area. Lines are matched to each other by length.
 5. Recent formulas keeps your last six. Click one to put it back in the boxes.
-6. At More, the line under the boxes shows the selected shape's size in inches and in steps of g, such as `6g x 2.5g`. Sizes that land on whole, half, quarter or eighth steps show exactly, such as `3.375g`, and others with ≈ in front, for example `≈3.33g`.
+6. At More, the line under the boxes shows what a formula works out to, the length of a selected line, or the first shape's size when several are selected, in inches and in steps of g, such as `6g x 2.5g`. Sizes that land on whole, half, quarter or eighth steps show exactly, such as `3.375g`, and others with ≈ in front, for example `≈3.33g`.
 7. Lines are resized by length, whichever box you type in. Horizontal, vertical and diagonal lines keep their direction.
-8. Snap is the same as in [Grid](#grid) and [Position](#position), and all three share their settings. Resize to the cells it covers and Snap all four edges size shapes to the grid as they snap.
-9. With Crop pictures to fit on (in Images), a picture whose frame changes shape is cropped to fill it instead of being stretched. PowerPoint add-ins can't crop directly, so the slide is swapped for an identical copy with the new crop. This happens in memory inside the panel and nothing is sent anywhere. Slide comments may not carry over, and Undo takes more than one step. Turn it off to keep pictures in proportion instead.
+8. With Crop pictures to fit on (in Images), a picture whose frame changes shape is cropped to fill it instead of being stretched. PowerPoint add-ins can't crop directly, so the slide is swapped for an identical copy with the new crop. This happens in memory inside the panel and nothing is sent anywhere. Slide comments may not carry over, and Undo takes more than one step. Turn it off to keep pictures in proportion instead.
 
 ### Copies
 
@@ -594,7 +602,7 @@ version.json             The current panel and install versions, read by the pan
 css/panel.css            All styling, light and dark themes, detail level rules
 js/core.js               Shared state, saved settings, formula evaluator, grid maths, PowerPoint helpers, saved lists, deck walk, shared controls
 js/panels.js             Panel framework: tool buttons, pins, following the selection, headers, detail levels, folding, drag to reorder, menus
-js/tools/snap.js         Snap, shown inside Grid (guides, columns, steps)
+js/tools/snap.js         Snap tool (guides, columns, steps)
 js/tools/layout.js       Grid tool (id layout)
 js/tools/resize.js       Size tool (id resize: resize, lines, crop, match size, shared reference point)
 js/tools/copies.js       Copies tool
@@ -671,7 +679,7 @@ There is no build step. GitHub Pages serves the files as they are.
 
 5. Add a manual page `manual/<id>.html` named after the tool's `id`, so How to use in the tool's menu opens it. Follow the other tool pages: overview, annotated panel with a reference row (`data-control`) for every control, how it works, recipes, limits, messages and related tools. Link it from `manual.html` and the sidebar on every page.
 
-New tools appear at the end of the tool buttons for anyone who already has a saved arrangement. To give a tool a place in the first order, add its `id` to `DEFAULT_ORDER` in `js/panels.js`.
+New tools appear at the end of their group for anyone who already has a saved arrangement. Add its `id` to a group in `GROUPS` in `js/panels.js`.
 
 ### Writing panel text
 

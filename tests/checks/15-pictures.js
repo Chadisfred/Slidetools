@@ -26,7 +26,7 @@ module.exports = [
   {
     name: 'huge pictures are made smaller to the resolution setting, and others are kept',
     async run(t) {
-      const p = await t.open({ deck: 'picture', panels: { v: 2, open: 'images', noAutoOpen: true, levels: { images: 2 } } });
+      const p = await t.open({ deck: 'picture', panels: { v: 3, open: 'images', noAutoOpen: true, levels: { images: 2 } } });
       await p.evaluate(MAKE_JPEG, [4000, 3000]);
       const r = await p.evaluate(async () => {
         const I = ST.picture, im = await I.imageOf(window.__pic), out = {};
@@ -53,7 +53,7 @@ module.exports = [
   {
     name: 'placing a huge picture puts the smaller copy in the slide, marked for compression',
     async run(t) {
-      const p = await t.open({ deck: 'picture', panels: { v: 2, open: 'images', noAutoOpen: true, levels: { images: 2 } } });
+      const p = await t.open({ deck: 'picture', panels: { v: 3, open: 'images', noAutoOpen: true, levels: { images: 2 } } });
       await p.evaluate(MAKE_JPEG, [4000, 3000]);
       await p.click('#imgPpi [data-v="330"]');
       await p.evaluate(() => { __m.sel = ['rect']; ST.refreshSelection(); }); await p.waitForTimeout(300);
@@ -77,7 +77,7 @@ module.exports = [
   {
     name: 'CMYK photos are kept as they are, since a smaller copy would wash out their colours',
     async run(t) {
-      const p = await t.open({ deck: 'picture', panels: { v: 2, open: 'images', noAutoOpen: true, levels: { images: 2 } } });
+      const p = await t.open({ deck: 'picture', panels: { v: 3, open: 'images', noAutoOpen: true, levels: { images: 2 } } });
       await p.evaluate(MAKE_JPEG, [4000, 3000]);
       const r = await p.evaluate(async (b64) => {
         const I = ST.picture, bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));

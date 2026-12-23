@@ -528,7 +528,7 @@
       var count = 0;
       Array.prototype.forEach.call(el.children, function (b) {
         var v = b.getAttribute("data-v");
-        b.hidden = !have[v]; b.classList.toggle("on", v === tab);
+        b.hidden = !have[v]; b.classList.toggle("on", v === tab); b.setAttribute("aria-pressed", String(v === tab));
         if (have[v]) count++;
       });
       el.style.gridTemplateColumns = "repeat(" + count + ", 1fr)";

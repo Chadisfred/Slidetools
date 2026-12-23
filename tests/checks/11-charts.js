@@ -148,7 +148,7 @@ module.exports = [
   {
     name: 'Charts panel: reads the selected chart once, formats it in one rebuild and saves its roles',
     async run(t) {
-      const p = await t.open({ deck: 'picture', before: CHARTS, panels: { v: 2, open: 'charts', noAutoOpen: true } });
+      const p = await t.open({ deck: 'picture', before: CHARTS, panels: { v: 3, open: 'charts', noAutoOpen: true } });
       const select = id => p.evaluate(id => { __m.sel = id ? [id] : []; ST.refreshSelection(); }, id);
       let c = await t.count(p, () => select(null));
       t.budget('Charts open, nothing selected: slide exports', c.exports, 0);
@@ -182,7 +182,7 @@ module.exports = [
       const c = await t.count(p, () => p.evaluate(() => { __m.sel = ['chart1']; ST.refreshSelection(); }), 900);
       t.budget('Charts closed, chart selected: slide exports', c.exports, 0);
       t.eq(await p.evaluate(() => ST.selection.kind), 'chart', 'selection kind');
-      const q = await t.open({ deck: 'picture', before: CHARTS, panels: { v: 2, open: 'layout' } });
+      const q = await t.open({ deck: 'picture', before: CHARTS, panels: { v: 3, open: 'layout' } });
       await q.evaluate(() => { __m.sel = ['chart1']; ST.refreshSelection(); });
       await q.waitForTimeout(900);
       t.ok(await q.evaluate(() => !!document.querySelector('section.tool[data-tool=charts]:not([hidden]) #chStatus')), 'Charts opened for the chart');
@@ -191,7 +191,7 @@ module.exports = [
   {
     name: 'Charts adds a title, unit line and side legend, and replaces them when formatting again',
     async run(t) {
-      const p = await t.open({ deck: 'picture', before: CHARTS, panels: { v: 2, open: 'charts', noAutoOpen: true } });
+      const p = await t.open({ deck: 'picture', before: CHARTS, panels: { v: 3, open: 'charts', noAutoOpen: true } });
       await p.evaluate(() => { __m.sel = ['chart1']; ST.refreshSelection(); });
       await p.waitForFunction(() => document.querySelectorAll('#chSeries .chart-series').length === 2, null, { timeout: 5000 });
       await p.fill('#chTitle', 'Investments'); await p.fill('#chUnit', '(MEUR)');

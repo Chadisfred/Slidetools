@@ -45,12 +45,12 @@ module.exports = [
       await p.evaluate(() => ST.openTool('resize'));
       await p.waitForTimeout(150);
       await p.evaluate(() => ST.openTool('layout'));
-      await p.evaluate(() => { __m.selSlide = 's1'; __m.sel = { shapes: ['100'], text: null }; ST.refreshSelection(); });
+      await p.evaluate(() => { __m.selSlide = 's1'; __m.sel = { shapes: ['100', '103'], text: null }; ST.refreshSelection(); });
       await p.waitForTimeout(400);
       await p.evaluate(() => ST.openTool('resize'));
       await p.waitForTimeout(200);
       const txt = await p.evaluate(() => document.querySelector('section.tool[data-tool=resize] .tool-body').textContent);
-      t.ok(/Selected: 2\.778 x 1\.389/.test(txt), 'Size shows the selected shape: ' + txt.slice(0, 200));
+      t.ok(/Selected: 2\.778 x 1\.389/.test(txt), 'Size shows the first selected shape: ' + txt.slice(0, 200));
     }
   },
   {

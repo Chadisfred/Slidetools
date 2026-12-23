@@ -20,7 +20,7 @@ module.exports = [
   {
     name: 'Elements shows template and saved colours while Colours is closed',
     async run(t) {
-      const p = await t.open({ before: tags, panels: { v: 2, open: 'elements', noAutoOpen: true } });
+      const p = await t.open({ before: tags, panels: { v: 3, open: 'elements', noAutoOpen: true } });
       await p.waitForTimeout(300);
       const r = await p.evaluate(() => ({
         built: ST.isBuilt('colours'),

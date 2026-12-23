@@ -2,6 +2,27 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.27.0] 2026-12-23
+
+### Added
+
+1. Snap is its own tool, with its guides, columns and steps in one place. It was a section inside Grid, Position and Size, and keeps its settings.
+2. The ruler counts to the new size when a shape changes, the outline of a chosen option glides to the next one, and moved assembly layers travel to their new place. All of it stays still when Windows is set to show fewer animations.
+3. Assembly builder: pointing at a layer picks it out in the drawing.
+
+### Changed
+
+1. The tools are in four groups, Arrange, Style, Insert and Finish, and every button shows its name. Pins, hidden tools, detail levels and the one list view work as before. The order of the tools goes back to the default once.
+2. A new look, light and dark: solid ink for actions, an ink outline for what is chosen, and amber for measurements only.
+3. Move earlier and Move later move a tool inside its group.
+4. Size no longer repeats the size of a single shape that the ruler shows.
+5. Assembly builder: the drawing and callout settings are in a panel right of the drawing, the starters are in a menu, and long layer names wrap instead of being cut off.
+
+### Fixed
+
+1. Grid shows its gap choices when it is opened after another tool. They stayed empty until a setting changed.
+2. Animation no longer says it couldn't start when the panel opens with it.
+
 ## [4.26.0] 2026-12-20
 
 ### Added

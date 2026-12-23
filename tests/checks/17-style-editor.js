@@ -17,7 +17,7 @@ const TOOLS = [
 
 async function openTool(t, tool) {
   const levels = {}; levels[tool.id] = 2;
-  const p = await t.open({ panels: { v: 2, open: tool.id, noAutoOpen: true, levels } });
+  const p = await t.open({ panels: { v: 3, open: tool.id, noAutoOpen: true, levels } });
   await p.evaluate(([tool, FONT, CARD]) => {
     const h = ST[tool.handle];
     return Promise.resolve(h.ensure()).then(() => {

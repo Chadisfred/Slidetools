@@ -1,11 +1,11 @@
-// Tool checks: Elements fade, Snap shared across tools, Tables roles, Colours apply.
+// Tool checks: Elements fade, Tables roles, Colours apply.
 const select = (p, ids, slide) => p.evaluate(([ids, slide]) => { __m.selSlide = slide || 's1'; __m.sel = { shapes: ids, text: null }; ST.refreshSelection(); }, [ids, slide]).then(() => p.waitForTimeout(350));
 
 module.exports = [
   {
     name: 'Elements fade angles and compass',
     async run(t) {
-      const p = await t.open({ deck: 'picture', panels: { v: 2, open: 'elements', noAutoOpen: true } });
+      const p = await t.open({ deck: 'picture', panels: { v: 3, open: 'elements', noAutoOpen: true } });
       const r = await p.evaluate(() => {
         var E = ST._elements, out = {};
         ['top', 'topright', 'right', 'bottomright', 'bottom', 'bottomleft', 'left', 'topleft'].forEach(function (k) {
@@ -30,7 +30,7 @@ module.exports = [
   {
     name: 'Elements are built with as few boxes as possible',
     async run(t) {
-      const p = await t.open({ deck: 'picture', panels: { v: 2, open: 'elements', noAutoOpen: true } });
+      const p = await t.open({ deck: 'picture', panels: { v: 3, open: 'elements', noAutoOpen: true } });
       const r = await p.evaluate(() => {
         var E = ST._elements, box = { x: 100, y: 50, w: 216 }, parse = x => new DOMParser().parseFromString(x, 'application/xml').documentElement;
         var kids = el => Array.prototype.filter.call(el.children, c => c.localName !== 'nvGrpSpPr' && c.localName !== 'grpSpPr');
@@ -69,7 +69,7 @@ module.exports = [
   {
     name: 'the newer elements are one table, or a small group for the ring',
     async run(t) {
-      const p = await t.open({ deck: 'picture', panels: { v: 2, open: 'elements', noAutoOpen: true } });
+      const p = await t.open({ deck: 'picture', panels: { v: 3, open: 'elements', noAutoOpen: true } });
       const r = await p.evaluate(() => {
         var E = ST._elements, box = { x: 100, y: 50, w: 300 }, A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
         var parse = x => new DOMParser().parseFromString(x, 'application/xml').documentElement, all = (el, n) => Array.prototype.slice.call(el.getElementsByTagNameNS(A, n));
@@ -113,7 +113,7 @@ module.exports = [
   {
     name: 'Placing a stat card adds one table and selects it',
     async run(t) {
-      const p = await t.open({ deck: 'picture', panels: { v: 2, open: 'elements', noAutoOpen: true } });
+      const p = await t.open({ deck: 'picture', panels: { v: 3, open: 'elements', noAutoOpen: true } });
       await p.click('.el-tile[data-kind=stat]'); await p.waitForTimeout(100);
       await p.click('#elPlace [data-v=size]'); await p.waitForTimeout(100);
       const c = await t.count(p, async () => { await p.click('#elPlaceBtn'); });
@@ -151,7 +151,7 @@ module.exports = [
   {
     name: 'the settings menu switches plain numbers to steps of g',
     async run(t) {
-      const p = await t.open({ panels: { v: 2, open: 'resize', noAutoOpen: true } });
+      const p = await t.open({ panels: { v: 3, open: 'resize', noAutoOpen: true } });
       const toggle = async () => {
         await p.click('#settingsBtn'); await p.waitForTimeout(100);
         await p.click('.menu button:has-text("Plain numbers are steps of g")'); await p.waitForTimeout(250);
@@ -161,8 +161,8 @@ module.exports = [
       const c = await t.count(p, toggle, 300);
       const g = await p.evaluate(() => ({ on: ST.state.unitG, spacing: ST.grid.spacing, calc: document.getElementById('calc').textContent, title: document.getElementById('calc').title,
         ruler: document.getElementById('ruler').textContent, rulerTip: (document.querySelector('#ruler .ruler-in') || {}).title, saved: JSON.parse(localStorage.getItem('slideToolsSettings') || '{}').unitG }));
-      t.ok(/ in /.test(before.calc) && / in/.test(before.ruler), 'inches first before: ' + before.calc + ' | ' + before.ruler);
-      t.ok(g.on && /^Selected: [\d.≈]+g x [\d.≈]+g$/.test(g.calc) && / in$/.test(g.title), 'Size readout in g with inches in the tooltip: ' + g.calc + ' | ' + g.title);
+      t.ok(before.calc === '' && / in/.test(before.ruler), 'inches first before, once: ' + before.calc + ' | ' + before.ruler);
+      t.ok(g.on && g.calc === '', 'Size leaves one shape\'s size to the ruler: ' + g.calc);
       t.ok(!/ in/.test(g.ruler) && / in$/.test(g.rulerTip), 'ruler in g: ' + g.ruler + ' | ' + g.rulerTip);
       t.eq(g.saved, true, 'setting saved');
       t.budget('switch plain numbers to g: PowerPoint runs', c.runs, 0);
@@ -188,22 +188,9 @@ module.exports = [
     }
   },
   {
-    name: 'Snap settings are shared by Grid, Position and Size',
-    async run(t) {
-      const p = await t.open({ panels: { stacked: true, v: 2, levels: { layout: 3, arrange: 3, resize: 3 } } });
-      const dupes = await p.evaluate(() => { var c = {}; document.querySelectorAll('[id]').forEach(e => { c[e.id] = (c[e.id] || 0) + 1; }); return Object.keys(c).filter(k => c[k] > 1); });
-      t.eq(dupes, [], 'duplicate ids');
-      const segs = () => p.evaluate(() => [...document.querySelectorAll('section.tool [data-snap=mode]')].map(s => [...s.children].filter(b => b.classList.contains('on')).map(b => b.dataset.v).join('')));
-      await p.click('section.tool[data-tool=resize] [data-snap=mode] [data-v=fine]'); await p.waitForTimeout(150);
-      t.ok((await segs()).every(v => v === 'fine'), 'Steps chosen in Size shows everywhere');
-      await p.click('section.tool[data-tool=layout] [data-snap=mode] [data-v=cells]'); await p.waitForTimeout(150);
-      t.ok((await segs()).every(v => v === 'cells'), 'Columns chosen in Grid shows everywhere');
-    }
-  },
-  {
     name: 'Tables column roles',
     async run(t) {
-      const p = await t.open({ panels: { v: 2, open: 'tables', noAutoOpen: true } });
+      const p = await t.open({ panels: { v: 3, open: 'tables', noAutoOpen: true } });
       const guess = await p.evaluate(() => ST._tables.guessRoles(__m.byId('tbl').table.values));
       t.eq(guess, ['C', 'C', 'L', 'D'], 'guessed roles');
       await select(p, ['tbl']);
@@ -215,7 +202,7 @@ module.exports = [
   {
     name: 'Tables stack repeats and the line check table',
     async run(t) {
-      const p = await t.open({ panels: { v: 2, open: 'tables', noAutoOpen: true, levels: { tables: 2 } } });
+      const p = await t.open({ panels: { v: 3, open: 'tables', noAutoOpen: true, levels: { tables: 2 } } });
       const st = await p.evaluate(() => {
         const v = __m.byId('tbl2').table.values, r = ST._tables.stackedValues(v, ['C', 'C', 'L', 'D'], ST._tables.defaultProps());
         return { changed: r.changed, cols: r.values.map(row => row.slice(0, 2).join('/')) };
@@ -237,7 +224,7 @@ module.exports = [
   {
     name: 'Colours fill and text',
     async run(t) {
-      const p = await t.open({ panels: { v: 2, open: 'colours', noAutoOpen: true } });
+      const p = await t.open({ panels: { v: 3, open: 'colours', noAutoOpen: true } });
       await select(p, ['104'], 's3');
       await p.click('#colTarget [data-v=fill]');
       await p.click('#colTheme .swatch:nth-child(5)');

@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 
-const STATES = { layout: [[3, 'guides'], [3, 'cells']], resize: [[3]], copies: [[3]], animate: [[2, 'entr'], [2, 'emph']], elements: [[1]], images: [[2]], typography: [[2]], corners: [[3]], arrange: [[3]], match: [[2]], deckcheck: [[1]], assembly: [[1]], styles: [[2, 'list'], [2, 'editor']], shapestyles: [[2, 'list'], [2, 'editor']], colours: [[2, 'theme'], [2, 'mine']], tables: [[2, 'sel'], [2, 'editor']], charts: [[2, 'chart'], [2, 'editor']] };
+const STATES = { layout: [[3]], snap: [[2, 'guides'], [2, 'cells']], resize: [[3]], copies: [[3]], animate: [[2, 'entr'], [2, 'emph']], elements: [[1]], images: [[2]], typography: [[2]], corners: [[3]], arrange: [[3]], match: [[2]], deckcheck: [[1]], assembly: [[1]], styles: [[2, 'list'], [2, 'editor']], shapestyles: [[2, 'list'], [2, 'editor']], colours: [[2, 'theme'], [2, 'mine']], tables: [[2, 'sel'], [2, 'editor']], charts: [[2, 'chart'], [2, 'editor']] };
 
 module.exports = [
   {
@@ -55,7 +55,7 @@ module.exports = [
         for (const [lv, mode] of STATES[id]) {
           const hidden = {}; t.IDS.forEach(x => { if (x !== id) hidden[x] = true; });
           const levels = {}; levels[id] = lv;
-          const p = await t.open({ deck: id === 'charts' ? 'picture' : undefined, before: id === 'charts' ? 'window.__fixture = window.__fx.charts;' : '', height: 3000, settle: 500, storage: { slideToolsLineMode: 'normal' }, panels: { stacked: true, v: 2, order: t.IDS, levels, folded: {}, hidden } });
+          const p = await t.open({ deck: id === 'charts' ? 'picture' : undefined, before: id === 'charts' ? 'window.__fixture = window.__fx.charts;' : '', height: 3000, settle: 500, storage: { slideToolsLineMode: 'normal' }, panels: { stacked: true, v: 3, order: t.IDS, levels, folded: {}, hidden } });
           await p.evaluate(id => {
             if (id === 'styles') { var f = Object.assign({}, __fx.font); ST._styles.set([{ id: 1, name: 'Body', font: f, applied: f }]); }
             if (id === 'shapestyles') { var a = { fillType: 'Solid', fillColor: '#0071E3', lineVisible: true, lineColor: '#000000', lineWeight: 1 }; ST._shapeStyles.set([{ id: 1, name: 'Card', props: a, applied: a }]); }
@@ -75,7 +75,7 @@ module.exports = [
             var card = document.querySelector('section.tool[data-tool=' + id + '] .tool-body');
             return [...card.querySelectorAll('button, input, select, .status-line, #tblDiag, #matchStatus, #posCopied, #arrGuideInfo')]
               .filter(e => !e.closest('.tip') && !e.closest('.info') && (e.offsetParent || e.type === 'checkbox'))
-              .map(e => { var st = e.getAttribute('data-step') || e.getAttribute('data-step-box'); var host = e.id ? e : e.closest('[id]'); if (!e.id && e.closest('.arr-snap-slot')) return 'snapbox'; if (!e.id && e.classList.contains('an-sec-head')) return 'anSecCustom'; return e.id || (st ? st.split(':')[0] : '') || (host ? host.id : '?'); });
+              .map(e => { var st = e.getAttribute('data-step') || e.getAttribute('data-step-box'); var host = e.id ? e : e.closest('[id]'); if (!e.id && e.classList.contains('an-sec-head')) return 'anSecCustom'; return e.id || (st ? st.split(':')[0] : '') || (host ? host.id : '?'); });
           }, id);
           found.forEach(k => { if (!keys.some(x => k === x || k.indexOf(x) === 0)) uncovered.add(k); });
           await p.close();
