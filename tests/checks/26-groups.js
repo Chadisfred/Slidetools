@@ -29,6 +29,21 @@ module.exports = [
     }
   },
   {
+    name: 'dragging a pinned tool leaves the groups alone',
+    async run(t) {
+      const p = await t.open({ height: 2600, panels: { v: 3, open: null, pinned: { resize: true, arrange: true }, noAutoOpen: true } });
+      const shown = () => p.evaluate(() => [...document.querySelectorAll('section.tool')].filter(s => s.offsetHeight).map(s => s.dataset.tool));
+      t.eq(await shown(), ['resize', 'arrange'], 'pinned tools show in the order they were pinned');
+      const grip = await p.locator('section.tool[data-tool=arrange] .grip').boundingBox(), top = await p.locator('section.tool[data-tool=resize]').boundingBox();
+      await p.mouse.move(grip.x + 4, grip.y + 4);
+      await p.mouse.down();
+      await p.mouse.move(grip.x + 4, top.y + 6, { steps: 5 });
+      await p.mouse.up();
+      t.eq(await shown(), ['arrange', 'resize'], 'the dragged tool comes first');
+      t.eq((await groupNow(p)).tools, ARRANGE, 'the buttons keep their places');
+    }
+  },
+  {
     name: 'every tool starts when the panel opens with it',
     async run(t) {
       const p = await t.open({ height: 3000, panels: { v: 3, stacked: true, folded: {}, noAutoOpen: true } });
@@ -86,6 +101,10 @@ module.exports = [
       await p.click('#asMode [data-v="edit"]');
       const cut = await p.evaluate(() => [...document.querySelectorAll('.as-row [data-f=text]')].filter(e => e.scrollHeight > e.clientHeight + 2).map(e => e.value));
       t.eq(cut, [], 'names that are cut off');
+      await p.click('#asType [data-v="roof"]');
+      const thick = await p.evaluate(() => [...document.querySelectorAll('#asStarts option')].flatMap(o => { const m = document.getElementById('asStarts'); m.value = o.value; m.dispatchEvent(new Event('change', { bubbles: true })); return [...document.querySelectorAll('.as-row .as-th')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.value); }));
+      t.eq(thick, [], 'thicknesses that are cut off');
+      await p.click('#asType [data-v="wall"]');
       const name = '.as-row[data-i="1"] [data-f="text"]', count = () => p.evaluate(() => ST._assemblyDialog.state().layers.length), n = await count();
       await p.fill(name, 'Air\nspace!');
       await p.press(name, 'Backspace');

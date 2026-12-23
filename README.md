@@ -81,7 +81,7 @@ Every tool header has the same controls:
 
 | Control | What it does |
 | --- | --- |
-| Dotted grip on the left | Drag to change the order of the open tools, or of the list |
+| Dotted grip on the left | Drag to change the order of the pinned tools, or of the list |
 | Tool name or the cross on the right | Close the tool. In the one list view it is an arrow that folds the tool |
 | Pin | Keep the tool open when you open another |
 | Detail button (Basic, More, Full) | Click to cycle how much of the tool is shown |

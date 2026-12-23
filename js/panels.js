@@ -162,7 +162,7 @@
   // tools first, then the open one.
   function displayOrder() {
     if (layout.stacked) return layout.order.slice();
-    var pinned = layout.order.filter(function (id) { return layout.pinned[id]; });
+    var pinned = Object.keys(layout.pinned).filter(function (id) { return layout.pinned[id] && layout.order.indexOf(id) >= 0; });
     var rest = layout.order.filter(function (id) { return !layout.pinned[id]; });
     if (layout.open && !layout.pinned[layout.open]) { rest.splice(rest.indexOf(layout.open), 1); pinned.push(layout.open); }
     return pinned.concat(rest);
@@ -431,9 +431,10 @@
       var dom = Array.prototype.map.call(ST.$("stack").children, function (c) { return c.getAttribute("data-tool"); });
       if (layout.stacked) layout.order = dom;
       else {
-        // Only the open and pinned tools were moved: put them back in their own slots, in the new order
-        var moved = dom.filter(shown), slots = moved.map(function (id) { return layout.order.indexOf(id); }).sort(function (a, b) { return a - b; });
-        slots.forEach(function (slot, k) { layout.order[slot] = moved[k]; });
+        // Pinned tools keep their own order, so the buttons in the groups stay where they are
+        var was = layout.pinned;
+        layout.pinned = {};
+        dom.forEach(function (id) { if (was[id]) layout.pinned[id] = true; });
       }
       saveLayout(); applyAll();
     }
