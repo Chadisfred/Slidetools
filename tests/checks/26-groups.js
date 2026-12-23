@@ -34,12 +34,18 @@ module.exports = [
       const p = await t.open({ height: 2600, panels: { v: 3, open: null, pinned: { resize: true, arrange: true }, noAutoOpen: true } });
       const shown = () => p.evaluate(() => [...document.querySelectorAll('section.tool')].filter(s => s.offsetHeight).map(s => s.dataset.tool));
       t.eq(await shown(), ['resize', 'arrange'], 'pinned tools show in the order they were pinned');
+      await p.waitForTimeout(400);
+      await p.evaluate(() => { window.__played = []; document.addEventListener('animationstart', e => { if (e.target.matches('section.tool')) __played.push(e.target.dataset.tool); }, true); ST.openTool('typography'); });
+      await p.waitForTimeout(400);
+      t.eq(await p.evaluate(() => __played), ['typography'], 'only the opened tool plays its opening');
+      await p.click('section.tool[data-tool=typography] .fold-btn');
       const grip = await p.locator('section.tool[data-tool=arrange] .grip').boundingBox(), top = await p.locator('section.tool[data-tool=resize]').boundingBox();
       await p.mouse.move(grip.x + 4, grip.y + 4);
       await p.mouse.down();
       await p.mouse.move(grip.x + 4, top.y + 6, { steps: 5 });
       await p.mouse.up();
       t.eq(await shown(), ['arrange', 'resize'], 'the dragged tool comes first');
+      await p.click('#launchTabs [data-v=arrange]');
       t.eq((await groupNow(p)).tools, ARRANGE, 'the buttons keep their places');
     }
   },
@@ -117,6 +123,8 @@ module.exports = [
       await p.click(name);
       await p.type(name, 'x');
       t.eq(await p.evaluate(() => [document.getElementById('asStarts').value, document.getElementById('asSheet').classList.contains('focus'), document.querySelectorAll('#asSheet .lit').length > 0]), ['', true, true], 'an edited starter can be picked again, and the layer stays picked out while its name is typed');
+      await p.evaluate(() => document.documentElement.dispatchEvent(new PointerEvent('pointerleave')));
+      t.eq(await p.evaluate(() => document.getElementById('asSheet').classList.contains('focus')), false, 'nothing is picked out once the mouse leaves the builder');
       await p.selectOption('#asStarts', '1');
       t.eq(await p.evaluate(() => [ST._assemblyDialog.state().start, document.querySelector('#asStarts option[value=""]')]), [1, null], 'a starter is picked from the menu');
     }

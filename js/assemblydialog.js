@@ -327,6 +327,7 @@
       if (e.pointerType === "touch") return;
       var h = e.target.closest && e.target.closest("#asRows [data-i], #asSheet [data-i]"); light(h ? h.getAttribute("data-i") : null);
     });
+    document.documentElement.addEventListener("pointerleave", function () { light(null); });
     var dragFrom = -1;
     rows.addEventListener("dragstart", function (e) { var r = e.target.closest(".as-row"); if (!r) return; dragFrom = +r.getAttribute("data-i"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", "" + dragFrom); });
     rows.addEventListener("dragover", function (e) { var r = e.target.closest(".as-row"); if (!r || dragFrom < 0) return; e.preventDefault(); Array.prototype.forEach.call(rows.children, function (x) { x.classList.toggle("drop", x === r); }); });

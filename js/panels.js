@@ -171,9 +171,8 @@
     var stack = ST.$("stack");
     document.body.classList.toggle("stacked", !!layout.stacked);
     var order = displayOrder().filter(function (id) { return cards[id]; });
-    var now = Array.prototype.map.call(stack.children, function (c) { return c.getAttribute("data-tool"); }).filter(function (id) { return cards[id]; });
-    var moved = order.join() !== now.join();
-    order.forEach(function (id) { if (moved) stack.appendChild(cards[id]); try { applyCard(tool(id)); } catch (e) { if (window.console) console.error(e); } });
+    // Only a tool that is out of place is put back, as every tool put back plays its opening again
+    order.forEach(function (id, i) { if (stack.children[i] !== cards[id]) stack.insertBefore(cards[id], stack.children[i] || null); try { applyCard(tool(id)); } catch (e) { if (window.console) console.error(e); } });
     var anyTool = layout.order.some(function (id) { return !layout.hidden[id]; });
     var anyShown = layout.order.some(shown);
     var note = ST.$("emptyNote");
