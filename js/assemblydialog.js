@@ -168,7 +168,7 @@
   }
   function drawStarts() {
     // An edited assembly is no starter, so every starter, New included, can be picked again
-    var isNew = S.start === -1 && !S.layers.some(function (l) { return l.m !== "gap"; });
+    var isNew = S.start === -1 && JSON.stringify(S.layers) === JSON.stringify(L.blank(S.type, S.interior));
     $("asStarts").innerHTML = (S.start === -1 && !isNew ? '<option value="" selected>Your own assembly</option>' : "") +
       '<option value="-1"' + (isNew ? " selected" : "") + ">New, framing only</option>" +
       L.STARTS[S.type].map(function (s, i) { return '<option value="' + i + '"' + (i === S.start ? " selected" : "") + ">" + esc(s.n) + "</option>"; }).join("");
@@ -349,6 +349,7 @@
     $("asCancel").addEventListener("click", function () { if (window.Office && Office.context && Office.context.ui && Office.context.ui.messageParent) Office.context.ui.messageParent(JSON.stringify({ type: "close" })); else window.close(); });
     window.addEventListener("keydown", function (e) {
       var inField = /INPUT|TEXTAREA/.test(document.activeElement.tagName), mod = e.ctrlKey || e.metaKey;
+      var inMenu = document.activeElement.tagName === "SELECT"; // Alt+Down opens a menu there
       if (S.mode === "guide" && !inField && !mod && !e.altKey) {
         var qs = L.active(S.A), q = qs[Math.min(S.step, qs.length)];
         if (q && /^[1-9]$/.test(e.key)) { var o = q.o(S.A)[+e.key - 1]; if (o) { e.preventDefault(); guidePick(o.v); } return; }
@@ -358,12 +359,12 @@
       if (mod && e.key.toLowerCase() === "z" && !inField) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
       if (mod && e.key.toLowerCase() === "y" && !inField) { e.preventDefault(); redo(); }
       // Alt+Up and Alt+Down move the selected layer, so the list can be reordered without dragging
-      if (e.altKey && !mod && (e.key === "ArrowUp" || e.key === "ArrowDown") && S.mode !== "guide" && S.sel >= 0) {
+      if (e.altKey && !mod && !inMenu && (e.key === "ArrowUp" || e.key === "ArrowDown") && S.mode !== "guide" && S.sel >= 0) {
         var f = document.activeElement && document.activeElement.getAttribute("data-f");
         e.preventDefault();
         move(S.sel, S.sel + (e.key === "ArrowUp" ? -1 : 1), f && '[data-f="' + f + '"]');
       }
-      if ((e.key === "Delete" || e.key === "Backspace") && !inField && S.sel >= 0 && S.mode !== "guide") { e.preventDefault(); edit(function () { S.layers.splice(S.sel, 1); S.sel = Math.min(S.sel, S.layers.length - 1); }); }
+      if ((e.key === "Delete" || e.key === "Backspace") && !inField && !inMenu && S.sel >= 0 && S.mode !== "guide") { e.preventDefault(); edit(function () { S.layers.splice(S.sel, 1); S.sel = Math.min(S.sel, S.layers.length - 1); }); }
     });
   }
 

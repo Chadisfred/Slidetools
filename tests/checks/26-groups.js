@@ -146,10 +146,21 @@ module.exports = [
       await p.click(name);
       await p.type(name, 'x');
       t.eq(await p.evaluate(() => [document.getElementById('asStarts').value, document.getElementById('asSheet').classList.contains('focus'), document.querySelectorAll('#asSheet .lit').length > 0]), ['', true, true], 'an edited starter can be picked again, and the layer stays picked out while its name is typed');
+      await p.waitForTimeout(300);
+      t.eq(await p.evaluate(() => getComputedStyle(document.querySelector('#asSheet [data-i]:not(.lit)')).fill), 'rgba(255, 255, 255, 0.72)', 'the other layers are covered in white');
       await p.evaluate(() => document.documentElement.dispatchEvent(new PointerEvent('pointerleave')));
       t.eq(await p.evaluate(() => document.getElementById('asSheet').classList.contains('focus')), false, 'nothing is picked out once the mouse leaves the builder');
       await p.selectOption('#asStarts', '1');
       t.eq(await p.evaluate(() => [ST._assemblyDialog.state().start, document.querySelector('#asStarts option[value=""]')]), [1, null], 'a starter is picked from the menu');
+      await p.click('.as-row[data-i="1"] [data-f="text"]');
+      const mats = () => p.evaluate(() => ST._assemblyDialog.state().layers.map(l => l.m).join()), before = await mats();
+      await p.focus('#asStarts');
+      for (const k of ['Alt+ArrowDown', 'Escape', 'Delete']) await p.keyboard.press(k);
+      t.eq(await mats(), before, 'keys pressed in the menu leave the layers alone');
+      await p.selectOption('#asStarts', '-1');
+      t.eq(await p.evaluate(() => document.getElementById('asStarts').value), '-1', 'New is picked');
+      await p.fill('.as-row [data-f="frame"]', '2x8 wood studs');
+      t.eq(await p.evaluate(() => document.getElementById('asStarts').value), '', 'a changed New is your own assembly');
     }
   }
 ];
