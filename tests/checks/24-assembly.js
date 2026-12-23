@@ -65,7 +65,7 @@ module.exports = [
   {
     name: 'Placing an assembly adds a picture and a group of native callouts',
     async run(t) {
-      const p = await t.open({ deck: 'picture', panels: { v: 2, open: 'assembly', noAutoOpen: true } });
+      const p = await t.open({ deck: 'picture', panels: { v: 3, open: 'assembly', noAutoOpen: true } });
       const st = await STATE(p, { kind: 'ext' });
       const c = await t.count(p, async () => { await p.evaluate(st => ST._assembly.place(st), st); await p.waitForTimeout(800); });
       const r = await slideXml(p);
@@ -227,7 +227,7 @@ module.exports = [
       await p.goto(t.base + 'assembly.html');
       await p.waitForSelector('#asShelf details', { state: 'attached' });
       await p.click('#asMode [data-v="edit"]');
-      await p.click('#asStarts [data-s="-1"]');
+      await p.selectOption('#asStarts', '-1');
       const heads = await p.evaluate(() => Array.prototype.map.call(document.querySelectorAll('#asRows .as-sec'), h => h.firstChild.textContent));
       t.eq(heads, ['Exterior', 'Stud cavity', 'Interior'], 'a new wall shows both sides and the cavity');
       await p.click('#asShelf [data-add="sns"]');
@@ -250,7 +250,7 @@ module.exports = [
     }
   },
   {
-    name: 'Assembly builder dialog: grouped toolbar, labelled groups, keyboard reorder',
+    name: 'Assembly builder dialog: settings beside the drawing, labelled groups, keyboard reorder',
     async run(t) {
       const p = await t.open({ width: 1175, height: 676 });
       await p.goto(t.base + 'assembly.html');
@@ -259,16 +259,16 @@ module.exports = [
       await p.click('.as-row[data-i="1"] [data-f="text"]');
       await p.keyboard.press('Alt+ArrowUp');
       const r = await p.evaluate(() => {
-        var S = ST._assemblyDialog.state(), bars = document.querySelectorAll('.as-head .as-bar');
+        var S = ST._assemblyDialog.state(), tools = document.querySelector('.as-main > .as-tools'), stage = document.querySelector('.as-stage');
         return {
           moved: S.layers[0].m === 'strap' && S.sel === 0,
-          bars: bars.length,
-          place: bars[0].contains(document.getElementById('asPlace')),
+          beside: tools.getBoundingClientRect().left >= stage.getBoundingClientRect().right - 1,
+          place: document.querySelector('.as-head').contains(document.getElementById('asPlace')),
           labelled: Array.prototype.every.call(document.querySelectorAll('.as-seg[id]'), g => g.getAttribute('role') === 'group' && !!g.getAttribute('aria-label')),
           hint: /Alt\+Up/.test(document.getElementById('asHint').textContent)
         };
       });
-      t.eq(r, { moved: true, bars: 2, place: true, labelled: true, hint: true }, 'Alt+Up moves the selected layer, actions stay in the top bar');
+      t.eq(r, { moved: true, beside: true, place: true, labelled: true, hint: true }, 'Alt+Up moves the selected layer, actions stay in the top bar, settings sit right of the drawing');
       await p.click('.as-row[data-i="0"] [data-mv="1"]');
       const b = await p.evaluate(() => {
         var S = ST._assemblyDialog.state(), first = document.querySelector('.as-row[data-i="0"] [data-mv="-1"]');
@@ -331,7 +331,7 @@ module.exports = [
         var btns = document.querySelectorAll('.as-row .as-grip, .as-row [data-mv], .as-row .as-x');
         return {
           plan: document.getElementById('asStuds').disabled,
-          shown: getComputedStyle(document.getElementById('asStudsBox')).visibility,
+          shown: getComputedStyle(document.getElementById('asStuds')).visibility,
           icons: btns.length > 0 && Array.prototype.every.call(btns, b => !!b.querySelector('svg') && !/[\u22ee\u25b2\u25bc\u00d7]/.test(b.textContent)),
           named: Array.prototype.every.call(document.querySelectorAll('.as-row .as-x'), b => !!b.getAttribute('aria-label')),
           keys: document.querySelectorAll('#asHint kbd').length > 0

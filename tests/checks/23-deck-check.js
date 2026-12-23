@@ -10,7 +10,7 @@ module.exports = [
   {
     name: 'Deck check finds and fixes grid, outline, margin and font problems',
     async run(t) {
-      const p = await t.open({ panels: { v: 2, open: 'deckcheck', noAutoOpen: true } });
+      const p = await t.open({ panels: { v: 3, open: 'deckcheck', noAutoOpen: true } });
       await withFonts(p);
       const c = await t.count(p, () => runCheck(p), 0);
       const all = await found(p);
@@ -64,7 +64,7 @@ module.exports = [
   {
     name: 'Deck check on this slide, and with checks turned off',
     async run(t) {
-      const p = await t.open({ panels: { v: 2, open: 'deckcheck', noAutoOpen: true } });
+      const p = await t.open({ panels: { v: 3, open: 'deckcheck', noAutoOpen: true } });
       await p.evaluate(() => { __m.selSlide = 's2'; });
       await p.click('#dcScope [data-v=slide]');
       await runCheck(p);

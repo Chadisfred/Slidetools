@@ -7,7 +7,7 @@ module.exports = [
   {
     name: 'Margins come first, with picks and linked sides',
     async run(t) {
-      const p = await t.open({ panels: { v: 2, open: 'typography', noAutoOpen: true } });
+      const p = await t.open({ panels: { v: 3, open: 'typography', noAutoOpen: true } });
       const first = await p.evaluate(() => document.querySelector('section.tool[data-tool=typography] .tool-body .group-label').textContent);
       t.ok(/^Margins/.test(first), 'Margins is the first group: ' + first);
       await select(p, ['103'], 's3');

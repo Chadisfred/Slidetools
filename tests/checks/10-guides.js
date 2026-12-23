@@ -41,7 +41,7 @@ module.exports = [
   {
     name: 'presentation guides come from a few slices and are saved with the presentation',
     async run(t) {
-      const p = await t.open({ panels: { v: 2, open: 'layout', noAutoOpen: true, levels: { layout: 3 } } });
+      const p = await t.open({ panels: { v: 3, open: 'snap', noAutoOpen: true } });
       const slices = await p.evaluate(MAKE_FILE);
       t.ok(slices >= 10, 'mock file has ' + slices + ' slices');
       await p.evaluate(setUp, 'pres');
@@ -61,7 +61,7 @@ module.exports = [
 
       // Reopened panel: the saved guides are used without reading the file
       const tags = await p.evaluate(() => JSON.stringify(__m.presTags));
-      const q = await t.open({ before: 'window.__tags = ' + tags + '; localStorage.setItem("slideToolsSettings", JSON.stringify({ arrSnap: "guides" }));', panels: { v: 2, open: 'layout', noAutoOpen: true, levels: { layout: 3 } } });
+      const q = await t.open({ before: 'window.__tags = ' + tags + '; localStorage.setItem("slideToolsSettings", JSON.stringify({ arrSnap: "guides" }));', panels: { v: 3, open: 'snap', noAutoOpen: true } });
       await q.evaluate(MAKE_FILE);
       await q.evaluate(setUp, 'pres');
       let r2;
@@ -72,14 +72,14 @@ module.exports = [
       // Read again reads the file and saves what it finds
       await q.evaluate(() => { window.__file = null; });
       await q.evaluate(MAKE_FILE);
-      const c4 = await t.count(q, () => q.evaluate(() => document.querySelector('[data-snap=read]').click()), 1500);
+      const c4 = await t.count(q, () => q.evaluate(() => document.getElementById('arrGuideRead').click()), 1500);
       t.eq(c4.fileOpens, 1, 'Read again reads the file');
     }
   },
   {
     name: 'Both adds the layout guides from the same read',
     async run(t) {
-      const p = await t.open({ panels: { v: 2, open: 'layout', noAutoOpen: true, levels: { layout: 3 } } });
+      const p = await t.open({ panels: { v: 3, open: 'snap', noAutoOpen: true } });
       await p.evaluate(MAKE_FILE);
       await p.evaluate(setUp, 'both');
       const c = await t.count(p, () => snap(p));
@@ -91,7 +91,7 @@ module.exports = [
   {
     name: 'a host that hands slices over only in order still finds the guides',
     async run(t) {
-      const p = await t.open({ panels: { v: 2, open: 'layout', noAutoOpen: true, levels: { layout: 3 } } });
+      const p = await t.open({ panels: { v: 3, open: 'snap', noAutoOpen: true } });
       const slices = await p.evaluate(MAKE_FILE);
       await p.evaluate(() => { window.__inOrder = true; });
       await p.evaluate(setUp, 'pres');
@@ -105,7 +105,7 @@ module.exports = [
   {
     name: 'saved guides of both kinds show on reopening and need no read',
     async run(t) {
-      const p = await t.open({ panels: { v: 2, open: 'layout', noAutoOpen: true, levels: { layout: 3 } } });
+      const p = await t.open({ panels: { v: 3, open: 'snap', noAutoOpen: true } });
       await p.evaluate(MAKE_FILE);
       await p.evaluate(setUp, 'both');
       await snap(p);
@@ -113,7 +113,7 @@ module.exports = [
       const saved = await p.evaluate(() => JSON.parse(__m.presTags.SLIDETOOLS_GUIDES_0));
       t.ok(saved.tpl && Object.keys(saved.tpl).length === 1, 'template guides saved too');
       // Reopened panel: the report shows the saved guides before any snap
-      const q = await t.open({ before: 'window.__tags = ' + tags + '; localStorage.setItem("slideToolsSettings", JSON.stringify({ arrSnap: "guides" }));', panels: { v: 2, open: 'layout', noAutoOpen: true, levels: { layout: 3 } } });
+      const q = await t.open({ before: 'window.__tags = ' + tags + '; localStorage.setItem("slideToolsSettings", JSON.stringify({ arrSnap: "guides" }));', panels: { v: 3, open: 'snap', noAutoOpen: true } });
       await q.waitForFunction(() => /presentation guides and slide layout/.test(document.getElementById('arrGuideInfo').textContent), null, { timeout: 3000 }).catch(() => {});
       const info = await q.evaluate(() => document.getElementById('arrGuideInfo').textContent);
       t.ok(/presentation guides and slide layout/.test(info) && /saved with the presentation/.test(info), 'report on reopening: ' + info);
@@ -130,7 +130,7 @@ module.exports = [
     name: 'an older save with only presentation guides still loads',
     async run(t) {
       const old = { SLIDETOOLS_GUIDES_N: '1', SLIDETOOLS_GUIDES_0: JSON.stringify({ v: [360], h: [180], at: 1 }) };
-      const q = await t.open({ before: 'window.__tags = ' + JSON.stringify(old) + '; localStorage.setItem("slideToolsSettings", JSON.stringify({ arrSnap: "guides" }));', panels: { v: 2, open: 'layout', noAutoOpen: true, levels: { layout: 3 } } });
+      const q = await t.open({ before: 'window.__tags = ' + JSON.stringify(old) + '; localStorage.setItem("slideToolsSettings", JSON.stringify({ arrSnap: "guides" }));', panels: { v: 3, open: 'snap', noAutoOpen: true } });
       await q.waitForTimeout(400);
       const info = await q.evaluate(() => document.getElementById('arrGuideInfo').textContent);
       t.ok(/1 vertical guide/.test(info) && /next time you snap/.test(info), 'report shows the saved ones and says the rest come later: ' + info);
@@ -139,20 +139,6 @@ module.exports = [
       await snap(q);
       const saved = await q.evaluate(() => JSON.parse(__m.presTags.SLIDETOOLS_GUIDES_0));
       t.ok(saved.tpl && saved.v.length === 1, 'template guides added to the save');
-    }
-  },
-  {
-    name: 'Grid, Position and Size show the same guide report',
-    async run(t) {
-      const p = await t.open({ panels: { stacked: true, v: 2, levels: { layout: 3, arrange: 3, resize: 3 } } });
-      await p.evaluate(MAKE_FILE);
-      await p.evaluate(setUp, 'pres');
-      await snap(p);
-      const infos = await p.evaluate(() => [...document.querySelectorAll('[data-snap=info]')].map(e => e.textContent));
-      t.ok(infos.length === 3 && infos.every(x => x === infos[0]) && /saved with the presentation/.test(infos[0]), 'all three reports match: ' + infos.length);
-      await p.click('section.tool[data-tool=resize] [data-snap=from] [data-v=both]'); await p.waitForTimeout(300);
-      const marks = await p.evaluate(() => [...document.querySelectorAll('[data-snap=from] [data-v=both]')].map(b => b.classList.contains('on') || b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-checked') === 'true'));
-      t.ok(marks.length === 3 && marks.every(Boolean), 'Guides from follows in every copy: ' + marks);
     }
   }
 ];

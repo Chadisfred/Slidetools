@@ -29,7 +29,7 @@ module.exports = [
     name: 'every tool opens in the stacked view at every level',
     async run(t) {
       const levels = {}; t.IDS.forEach(id => { levels[id] = 3; });
-      const p = await t.open({ panels: { v: 2, stacked: true, order: t.IDS, levels, folded: {}, hidden: {} } });
+      const p = await t.open({ panels: { v: 3, stacked: true, order: t.IDS, levels, folded: {}, hidden: {} } });
       const n = await p.evaluate(() => [...document.querySelectorAll('#stack .tool')].filter(c => !c.hidden && c.querySelector('.tool-body').children.length > 1).length);
       t.eq(n, t.IDS.length, 'tools shown with controls');
     }

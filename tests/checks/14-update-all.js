@@ -22,7 +22,7 @@ module.exports = [
   {
     name: 'Text styles Update all finds lookalikes, applies them, and then finds nothing left',
     async run(t) {
-      const p = await t.open({ panels: { v: 2, open: 'styles', noAutoOpen: true, levels: { styles: 3 } } });
+      const p = await t.open({ panels: { v: 3, open: 'styles', noAutoOpen: true, levels: { styles: 3 } } });
       await p.evaluate((H) => {
         const font = Object.assign({}, H, { size: 30 });
         ST._styles.set([{ id: 1, name: 'Heading', font: font, applied: H }]);
@@ -53,7 +53,7 @@ module.exports = [
   {
     name: 'Shape styles Update all finds lookalike cards, applies them, and then finds nothing left',
     async run(t) {
-      const p = await t.open({ panels: { v: 2, open: 'shapestyles', noAutoOpen: true, levels: { shapestyles: 3 } } });
+      const p = await t.open({ panels: { v: 3, open: 'shapestyles', noAutoOpen: true, levels: { shapestyles: 3 } } });
       await p.evaluate(() => {
         const blank = {}; ['fillType', 'fillColor', 'fillTransparency', 'lineVisible', 'lineColor', 'lineWeight', 'lineDash'].forEach(k => { blank[k] = null; });
         const applied = Object.assign({}, blank, { fillType: 'Solid', fillColor: '#0071E3', lineVisible: true, lineColor: '#003366', lineWeight: 2 });
@@ -83,7 +83,7 @@ module.exports = [
   {
     name: 'Update all review: Cancel closes it and changes nothing',
     async run(t) {
-      const p = await t.open({ panels: { v: 2, open: 'styles', noAutoOpen: true, levels: { styles: 3 } } });
+      const p = await t.open({ panels: { v: 3, open: 'styles', noAutoOpen: true, levels: { styles: 3 } } });
       await p.evaluate((H) => { ST._styles.set([{ id: 1, name: 'Heading', font: Object.assign({}, H, { size: 30 }), applied: H }]); }, H);
       await p.evaluate(() => document.getElementById('updateAll').click()); await p.waitForTimeout(800);
       await p.evaluate(() => document.getElementById('reviewCancel').click());

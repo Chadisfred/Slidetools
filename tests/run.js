@@ -16,7 +16,7 @@ const FX = {
   font: JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/text-style-font.json'), 'utf8'))
 };
 const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.xml': 'application/xml' };
-const IDS = ['layout', 'arrange', 'resize', 'copies', 'animate', 'elements', 'typography', 'colours', 'styles', 'shapestyles', 'images', 'tables', 'charts', 'corners', 'match', 'deckcheck', 'assembly'];
+const IDS = ['resize', 'snap', 'arrange', 'layout', 'copies', 'typography', 'colours', 'styles', 'shapestyles', 'corners', 'elements', 'images', 'tables', 'charts', 'assembly', 'animate', 'match', 'deckcheck'];
 
 function serve() {
   const server = http.createServer((req, res) => {
@@ -54,7 +54,7 @@ const budgets = [];
           const p = await browser.newPage({ viewport: { width: opts.width || 340, height: opts.height || 1400 } });
           p.on('pageerror', e => errors.push(e.message));
           await p.route(/appsforoffice/, r => r.fulfill({ contentType: 'application/javascript', body: MOCK }));
-          const storage = Object.assign({ slideToolsSwapOk: '1', slideToolsPanels: JSON.stringify(opts.panels || { v: 2, open: 'layout', noAutoOpen: true }) }, opts.storage || {});
+          const storage = Object.assign({ slideToolsSwapOk: '1', slideToolsPanels: JSON.stringify(opts.panels || { v: 3, open: 'layout', noAutoOpen: true }) }, opts.storage || {});
           await p.addInitScript(([deck, fx, storage, before]) => {
             window.__deck = deck; window.__fx = fx;
             if (!sessionStorage.getItem('__tests')) {

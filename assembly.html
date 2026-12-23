@@ -6,7 +6,7 @@
 <meta http-equiv="X-UA-Compatible" content="IE=Edge">
 <title>Assembly builder</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-<link rel="stylesheet" href="css/panel.css?v=4.26.0">
+<link rel="stylesheet" href="css/panel.css?v=4.27.0">
 </head>
 <body class="as-page">
 <header class="as-head">
@@ -19,26 +19,13 @@
     <button class="btn" id="asCancel" title="Close without placing">Cancel</button>
     <button class="btn primary" id="asPlace" title="Place the drawing and its callouts on the slide">Place on slide</button>
   </div>
-  <div class="as-bar as-tools">
-    <span class="as-glabel">Drawing</span>
-    <div class="as-seg" id="asSide" role="group" aria-label="Exterior side" title="Which side of the drawing the exterior is on"><span class="as-sl" id="asSideLabel">Exterior</span><button data-v="left">Left</button><button data-v="right">Right</button></div>
-    <div class="as-seg" id="asView" role="group" aria-label="View" title="Cut between the framing, or through it"><button data-v="section">Section</button><button data-v="plan">Plan</button></div>
-    <label class="as-seg as-pick" id="asStudsBox" role="group" aria-label="Studs shown" title="How many studs or joists the plan shows: fewer draw larger"><span class="as-sl">Studs</span><select id="asStuds" aria-label="Studs shown"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
-    <div class="as-seg"><button id="asBrk" aria-pressed="false" title="Break lines at both cut ends">Break lines</button><button id="asFast" aria-pressed="true" title="Show or hide screws and fasteners">Fasteners</button><button id="asColour" aria-pressed="false" title="Material colours instead of the PDF look">Colour</button></div>
-    <span class="as-sep" aria-hidden="true"></span>
-    <span class="as-glabel">Callouts</span>
-    <div class="as-seg" id="asOut" role="group" aria-label="Layout" title="Detail: callouts as on the detail sheets, scaled with the drawing. Slide: callout text set in points."><button data-v="drawing">Detail</button><button data-v="slide">Slide</button></div>
-    <div class="as-seg" id="asPt" role="group" aria-label="Callout text size" title="Callout text size on the slide"><button data-v="12">12 pt</button><button data-v="14">14 pt</button><button data-v="18">18 pt</button></div>
-    <div class="as-seg" id="asLabels" role="group" aria-label="Callout style" title="How layers are labelled"><button data-v="text">Labels</button><button data-v="numbers">Numbers</button></div>
-    <div class="as-seg" id="asUnits" role="group" aria-label="Units" title="Units in the labels"><button data-v="both">in (mm)</button><button data-v="in">in</button><button data-v="mm">mm</button></div>
-  </div>
 </header>
 <main class="as-main">
 <aside class="as-side">
   <div id="asGuide"></div>
   <div id="asEd">
-  <h2>Start from</h2>
-  <div class="as-starts" id="asStarts"></div>
+  <h2><label for="asStarts">Start from</label></h2>
+  <select class="as-starts" id="asStarts"></select>
   <h2>Layers</h2>
   <div class="as-seg as-wall" id="asWall" role="group" aria-label="Wall type"><button data-v="ext">Exterior wall</button><button data-v="int">Interior wall</button></div>
   <div class="as-end" id="asEndA"></div>
@@ -51,10 +38,29 @@
   <div class="as-sheet" id="asSheet"></div>
   <div class="as-hint" id="asHint"></div>
 </div>
+<section class="as-tools" aria-label="Drawing settings">
+  <h2>Drawing</h2>
+  <span class="as-cap" id="asSideLabel">Exterior</span>
+  <div class="as-seg" id="asSide" role="group" aria-label="Exterior side" title="Which side of the drawing the exterior is on"><button data-v="left">Left</button><button data-v="right">Right</button></div>
+  <span class="as-cap">View</span>
+  <div class="as-seg" id="asView" role="group" aria-label="View" title="Cut between the framing, or through it"><button data-v="section">Section</button><button data-v="plan">Plan</button></div>
+  <label class="as-cap" for="asStuds">Studs shown</label>
+  <select id="asStuds" title="How many studs or joists the plan shows: fewer draw larger"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select>
+  <div class="as-switches"><button id="asBrk" aria-pressed="false" title="Break lines at both cut ends">Break lines</button><button id="asFast" aria-pressed="true" title="Show or hide screws and fasteners">Fasteners</button><button id="asColour" aria-pressed="false" title="Material colours instead of the PDF look">Material colours</button></div>
+  <h2>Callouts</h2>
+  <span class="as-cap">Layout</span>
+  <div class="as-seg" id="asOut" role="group" aria-label="Layout" title="Detail: callouts as on the detail sheets, scaled with the drawing. Slide: callout text set in points."><button data-v="drawing">Detail</button><button data-v="slide">Slide</button></div>
+  <span class="as-cap">Text size</span>
+  <div class="as-seg" id="asPt" role="group" aria-label="Callout text size" title="Callout text size on the slide"><button data-v="12">12 pt</button><button data-v="14">14 pt</button><button data-v="18">18 pt</button></div>
+  <span class="as-cap">Style</span>
+  <div class="as-seg" id="asLabels" role="group" aria-label="Callout style" title="How layers are labelled"><button data-v="text">Labels</button><button data-v="numbers">Numbers</button></div>
+  <span class="as-cap">Units</span>
+  <div class="as-seg" id="asUnits" role="group" aria-label="Units" title="Units in the labels"><button data-v="both">in (mm)</button><button data-v="in">in</button><button data-v="mm">mm</button></div>
+</section>
 </main>
-<script src="js/core.js?v=4.26.0" defer></script>
-<script src="js/assemblylib.js?v=4.26.0" defer></script>
-<script src="js/assembly.js?v=4.26.0" defer></script>
-<script src="js/assemblydialog.js?v=4.26.0" defer></script>
+<script src="js/core.js?v=4.27.0" defer></script>
+<script src="js/assemblylib.js?v=4.27.0" defer></script>
+<script src="js/assembly.js?v=4.27.0" defer></script>
+<script src="js/assemblydialog.js?v=4.27.0" defer></script>
 </body>
 </html>

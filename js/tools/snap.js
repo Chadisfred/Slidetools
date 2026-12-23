@@ -1,6 +1,4 @@
-/* Snap: moves shapes onto the guides, the grid's columns and rows, or steps of g.
-   Shown inside the Grid tool (js/tools/layout.js) and the Position tool (js/tools/arrange.js), which
-   each call ST.snap.build. Both copies share their settings and the guides read from the file. */
+/* Snap tool (id "snap"): moves shapes onto the guides, the grid's columns and rows, or steps of g. */
 (function () {
   "use strict";
 
@@ -9,17 +7,19 @@
   var defaults = { arrSnap: "cells", arrSnapEdges: false, arrSnapResize: false, arrGuideFrom: "both" };
   ST.addDefaults(defaults);
 
+  var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15"/><path d="m5 8 4 4"/><path d="m12 15 4 4"/></svg>';
+
   var MARKUP =
-    '<div class="group-label label-row">Snap' + ST.info("Moves each shape's top left corner to the nearest line.<br><b>Guides</b> the guides on your slide.<br><b>Columns</b> the grid's column and row corners.<br><b>Steps</b> every g from the grid area's top left.", "About snap") + '</div>' +
-    '<div class="seg seg3" id="arrSnapMode" data-snap="mode"></div>' +
-    '<div class="toggle arr-cells" data-min="2">Resize to the cells it covers<label class="switch"><input type="checkbox" id="arrSnapResize" data-snap="arrSnapResize"><span></span></label></div>' +
-    '<div class="toggle arr-edges" data-min="2">Snap all four edges<label class="switch"><input type="checkbox" id="arrSnapEdges" data-snap="arrSnapEdges"><span></span></label></div>' +
+    '<div class="sublabel label-row">Snap to' + ST.info("Moves each shape's top left corner to the nearest line.<br><b>Guides</b> the guides on your slide.<br><b>Columns</b> the grid's column and row corners.<br><b>Steps</b> every g from the grid area's top left.", "About snap") + '</div>' +
+    ST.ui.segHtml("arrSnapMode", [["guides", "Guides"], ["cells", "Columns"], ["fine", "Steps"]]) +
+    '<div class="toggle arr-cells" data-min="2">Resize to the cells it covers<label class="switch"><input type="checkbox" id="arrSnapResize"><span></span></label></div>' +
+    '<div class="toggle arr-edges" data-min="2">Snap all four edges<label class="switch"><input type="checkbox" id="arrSnapEdges"><span></span></label></div>' +
     '<div class="arr-guides" data-min="2"><div class="group-label label-row">Guides from' + ST.info("<b>Presentation</b> the guides you drag on any slide with View, Guides. They're read from the file once.<br><b>Template</b> the guides in this slide's layout and master.<br><b>Both</b> all of them.<br>Guides found are saved with the presentation, so they show again when you reopen the panel.", "About guides from") + '</div>' +
-      '<div class="seg seg3" id="arrGuideFrom" data-snap="from"></div>' +
-      '<div class="help" id="arrGuideInfo" data-snap="info"></div>' +
-      '<div class="btn-row"><button class="btn small" id="arrGuideRead" data-snap="read" title="Read the guides from the file again, after moving or adding guides">Read again</button>' +
-      '<button class="btn small" id="arrGuideUse" data-snap="use" title="Set the grid spacing and the grid area\'s left and top from the guides">Use for grid</button></div></div>' +
-    '<button class="btn snap-go" id="arrSnap" data-snap="go">Snap</button>';
+      ST.ui.segHtml("arrGuideFrom", [["pres", "Presentation"], ["template", "Template"], ["both", "Both"]]) +
+      '<div class="help" id="arrGuideInfo"></div>' +
+      '<div class="btn-row"><button class="btn small" id="arrGuideRead" title="Read the guides from the file again, after moving or adding guides">Read again</button>' +
+      '<button class="btn small" id="arrGuideUse" title="Set the grid spacing and the grid area\'s left and top from the guides">Use for grid</button></div></div>' +
+    '<button class="btn primary" id="arrSnap">Snap</button>';
 
   // ---------- Snap ----------
   function nearest(list, v) {
@@ -378,15 +378,13 @@
     }).join(", ") + "." : (a.step ? "None off the pattern." : "");
     return text;
   }
-  // Each built copy of the Snap section. The first keeps the element ids, later copies only data-snap.
-  var roots = [];
-  function each(key, fn) { roots.forEach(function (r) { var el = r.querySelector('[data-snap="' + key + '"]'); if (el) fn(el, r); }); }
-  function renderGuideInfo() { each("info", renderGuideInfoIn); }
   var WHERE = { pres: "the presentation guides", template: "this slide's layout or its master", both: "the presentation guides, this slide's layout or its master" };
   function when(at) {
     try { return new Date(at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; }
   }
-  function renderGuideInfoIn(el) {
+  function renderGuideInfo() {
+    var el = $("arrGuideInfo");
+    if (!el) return;
     if (!ST.inOffice) { el.textContent = "Guides are read from your presentation once the panel is open in PowerPoint."; return; }
     if (!guidesSupported()) { el.textContent = ST.unsupportedText("read guides"); return; }
     if (!guides) { el.textContent = "Guides haven't been read yet. They're read the first time you snap, then saved with the presentation."; return; }
@@ -491,69 +489,47 @@
     return context.sync().then(function () { ST.toast("Snapped " + ST.plural(items.length, "shape") + " to the grid cells."); ST.refreshSelection(); });
   }
 
-  function renderSnapNote() {
-    var el = $("arrSnapNote");
-    if (!el) return;
-    var mode = ST.state.arrSnap, g = ST.calculate();
-    if (mode === "guides") el.textContent = "Moves each shape's top left corner to the nearest guide.";
-    else if (mode === "cells") el.textContent = "Moves each shape's top left corner to the nearest column and row corner of the grid (" + g.cols + " x " + g.rows + ").";
-    else el.textContent = "Moves each shape's top left corner to the nearest step of g (" + ST.exact(g.spacing) + " in), counted from the grid area's top left.";
-  }
-
   function renderSegs() {
-    each("mode", function (seg) { ST.ui.mark(seg, ST.state.arrSnap); });
-    each("from", function (seg) { ST.ui.mark(seg, ST.state.arrGuideFrom || "both"); });
-    var mode = ST.state.arrSnap;
-    function show(sel, on) { Array.prototype.forEach.call(document.querySelectorAll(sel), function (el) { el.classList.toggle("off", !on); }); }
-    show(".arr-cells", mode === "cells");
-    show(".arr-edges", mode !== "cells");
-    show(".arr-guides", mode === "guides");
-    renderSnapNote();
+    var mode = ST.state.arrSnap, box = $("arrSnapMode").parentNode;
+    ST.ui.mark($("arrSnapMode"), mode);
+    ST.ui.mark($("arrGuideFrom"), ST.state.arrGuideFrom || "both");
+    box.querySelector(".arr-cells").classList.toggle("off", mode !== "cells");
+    box.querySelector(".arr-edges").classList.toggle("off", mode === "cells");
+    box.querySelector(".arr-guides").classList.toggle("off", mode !== "guides");
   }
 
   function build(body) {
-    var root = document.createElement("div");
-    root.className = "snap-box";
-    // Grid's copy keeps the ids (its note names the snap setting), wherever tools are built first
-    var inGrid = !body.classList.contains("arr-snap-slot");
-    root.appendChild(ST.html(inGrid ? MARKUP : MARKUP.replace(/ id="[^"]*"/g, "")));
-    body.appendChild(root);
-    var first = !roots.length;
-    roots.push(root);
-    var q = function (key) { return root.querySelector('[data-snap="' + key + '"]'); };
-    ST.ui.seg(q("mode"), [["guides", "Guides"], ["cells", "Columns"], ["fine", "Steps"]], function (v) {
+    body.appendChild(ST.html(MARKUP));
+    ST.ui.onSeg($("arrSnapMode"), function (v) {
       ST.state.arrSnap = v; ST.save(); renderSegs();
       if (v === "guides" && !guides && ST.inOffice && guidesSupported()) readGuidesNow(false);
     });
-    ST.ui.seg(q("from"), [["pres", "Presentation"], ["template", "Template"], ["both", "Both"]], function (v) {
+    ST.ui.onSeg($("arrGuideFrom"), function (v) {
       if (ST.state.arrGuideFrom === v) return;
       ST.state.arrGuideFrom = v; ST.save(); guides = null; renderSegs(); renderGuideInfo();
       if (ST.state.arrSnap === "guides" && ST.inOffice && guidesSupported()) readGuidesNow(false);
       else showSaved();
     });
-    q("read").addEventListener("click", function () { readGuidesNow(true); });
-    q("use").addEventListener("click", useInLayout);
+    $("arrGuideRead").addEventListener("click", function () { readGuidesNow(true); });
+    $("arrGuideUse").addEventListener("click", useInLayout);
     ["arrSnapResize", "arrSnapEdges"].forEach(function (k) {
-      var box = q(k);
+      var box = $(k);
       box.checked = !!ST.state[k];
-      // The other copy follows through reset
-      box.addEventListener("change", function () { ST.state[k] = box.checked; ST.save(); ST.emit("reset"); });
+      box.addEventListener("change", function () { ST.state[k] = box.checked; ST.save(); });
       ST.on("reset", function () { box.checked = !!ST.state[k]; });
     });
-    q("go").addEventListener("click", function () { ST.setRepeat("Snap", function () { snap(); }); snap(); });
+    $("arrSnap").addEventListener("click", function () { ST.setRepeat("Snap", function () { snap(); }); snap(); });
     renderSegs();
     renderGuideInfo();
     showSavedSoon();
-    if (!first) return;
-    ST.on("change", renderSnapNote);
     ST.on("reset", renderSegs);
     ST.on("ready", renderGuideInfo);
   }
 
   // When the panel opens in PowerPoint with Snap set to Guides, the saved guides are shown in
-  // every copy of the report. Other snap modes don't show the report, so they read nothing.
+  // the report. Other snap modes don't show the report, so they read nothing.
   function showSavedSoon() {
-    if (ST.state.arrSnap !== "guides" || guides || !roots.length || !ST.inOffice || !guidesSupported() || !ST.zip) return;
+    if (ST.state.arrSnap !== "guides" || guides || !$("arrGuideInfo") || !ST.inOffice || !guidesSupported() || !ST.zip) return;
     loadSaved().then(function (s) { if (s && !guides) showSaved(); });
   }
   ST.on("ready", showSavedSoon);
@@ -563,5 +539,14 @@
     PowerPoint.run(function (context) { return loadGuides(context, false, true); }).catch(function () { /* shown on the next snap */ });
   }
 
-  ST.snap = { defaults: defaults, build: build };
+  ST.registerTool({
+    id: "snap",
+    title: "Snap",
+    icon: ICON,
+    levels: [1, 2],
+    defaultLevel: 2,
+    defaults: defaults,
+    tip: { what: "Moves shapes onto your guides, the grid's columns or steps of g.", steps: ["Select shapes.", "Choose Guides, Columns or Steps.", "Click Snap."] },
+    build: build
+  });
 })();

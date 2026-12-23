@@ -26,7 +26,6 @@
       '<button class="btn" id="useSel" data-min="2" title="Copy the selected shape\'s size into the boxes">Use selection</button>' +
       '<button class="btn primary" id="resize">Resize</button>' +
     '</div>' +
-    '<div class="arr-snap-slot"></div>' +
     '<div class="group-label" data-min="2">Match size to</div>' +
     '<div class="btn-row" data-min="2">' +
       '<button class="btn small" id="matchLarge">Largest</button>' +
@@ -99,8 +98,8 @@
       if (v === null || v <= 0) { parts.push(f[1] + ": check the formula"); bad = true; }
       else { parts.push((line ? "Length" : f[1]) + " = " + ST.lenText(v) + (gFirst ? "" : " (" + ST.gText(v) + ")")); tips.push(ST.lenAlt(v)); }
     });
-    // Nothing typed: show the selected shape's size, in inches and in steps of g
-    if (!parts.length && sel.count) {
+    // Nothing typed: show the first shape's size, or a line's length. One shape's size is already in the ruler
+    if (!parts.length && (sel.count > 1 || (sel.count && sel.line))) {
       var len = Math.sqrt(sel.w * sel.w + sel.h * sel.h);
       if (gFirst) {
         parts.push(sel.line ? "Selected: " + ST.gText(len) + " long" : "Selected: " + ST.gText(sel.w) + " x " + ST.gText(sel.h));
@@ -283,8 +282,6 @@
 
   function build(body) {
     body.appendChild(ST.html(MARKUP));
-    // Snap, shared with Grid and Position (js/tools/snap.js)
-    if (ST.snap) ST.snap.build(body.querySelector(".arr-snap-slot"));
     ST.bindField($("resW"), "resW");
     ST.bindField($("resH"), "resH");
     $("resW").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); resizeSelection(true, false); } });
@@ -312,8 +309,8 @@
     icon: ICON,
     levels: [1, 2, 3],
     defaultLevel: 2,
-    defaults: Object.assign({}, defaults, ST.snap ? ST.snap.defaults : {}),
-    tip: { what: "Sets exact sizes with numbers or formulas, snaps shapes to the grid, and matches sizes.", steps: ["Select shapes.", "Type a width or height, such as 2col+gap, and press Enter.", "Or click Largest or Smallest to match sizes."] },
+    defaults: defaults,
+    tip: { what: "Sets exact sizes with numbers or formulas, and matches sizes.", steps: ["Select shapes.", "Type a width or height, such as 2col+gap, and press Enter.", "Or click Largest or Smallest to match sizes."] },
     build: build
   });
 })();

@@ -25,7 +25,7 @@ module.exports = [
   {
     name: 'Tables Update all on three linked tables',
     async run(t) {
-      const p = await t.open({ storage: { slideToolsLineMode: 'normal' }, panels: { v: 2, open: 'tables', noAutoOpen: true, levels: { tables: 2 } } });
+      const p = await t.open({ storage: { slideToolsLineMode: 'normal' }, panels: { v: 3, open: 'tables', noAutoOpen: true, levels: { tables: 2 } } });
       await p.evaluate(async () => {
         await ST._tables.ensure();
         const d = ST._tables.defaultProps(), sized = JSON.parse(JSON.stringify(d));
@@ -48,7 +48,7 @@ module.exports = [
   {
     name: 'Tables Insert table from pasted cells',
     async run(t) {
-      const p = await t.open({ storage: { slideToolsLineMode: 'normal' }, panels: { v: 2, open: 'tables', noAutoOpen: true } });
+      const p = await t.open({ storage: { slideToolsLineMode: 'normal' }, panels: { v: 3, open: 'tables', noAutoOpen: true } });
       await p.fill('#tblPaste', 'Region\tSales\tGrowth\nNorth\t1,200.5\t4%\nSouth\t980\t-2%\nTotal\t2,180.5\t1%');
       await p.dispatchEvent('#tblPaste', 'input');
       const c = await t.count(p, async () => { await p.click('#tblInsert'); await p.waitForTimeout(800); }, 300);
@@ -59,7 +59,7 @@ module.exports = [
   {
     name: 'colouring styled and plain text in four shapes',
     async run(t) {
-      const p = await t.open({ panels: { v: 2, open: 'colours', noAutoOpen: true } });
+      const p = await t.open({ panels: { v: 3, open: 'colours', noAutoOpen: true } });
       await p.evaluate(async () => {
         const f = Object.assign({}, __fx.font);
         ST._styles.set([{ id: 1, name: 'Body', font: f, applied: f }]);
@@ -89,7 +89,7 @@ module.exports = [
   {
     name: 'Tables names a setting PowerPoint refuses',
     async run(t) {
-      const p = await t.open({ storage: { slideToolsLineMode: 'normal' }, panels: { v: 2, open: 'tables', noAutoOpen: true } });
+      const p = await t.open({ storage: { slideToolsLineMode: 'normal' }, panels: { v: 3, open: 'tables', noAutoOpen: true } });
       await p.fill('#tblPaste', 'A\tB\nx\t1\ny\t2');
       await p.dispatchEvent('#tblPaste', 'input');
       await p.evaluate(() => { window.__rejectPadding = true; });
@@ -101,7 +101,7 @@ module.exports = [
   {
     name: 'colouring styled text with mixed colours keeps each part right',
     async run(t) {
-      const p = await t.open({ panels: { v: 2, open: 'colours', noAutoOpen: true } });
+      const p = await t.open({ panels: { v: 3, open: 'colours', noAutoOpen: true } });
       await p.evaluate(async () => {
         const f = Object.assign({}, __fx.font);
         const g = Object.assign({}, f, { color: '#0071E3', bold: true });
@@ -129,7 +129,7 @@ module.exports = [
   {
     name: 'colouring a long styled text keeps hand coloured parts plain',
     async run(t) {
-      const p = await t.open({ panels: { v: 2, open: 'colours', noAutoOpen: true } });
+      const p = await t.open({ panels: { v: 3, open: 'colours', noAutoOpen: true } });
       const r = await p.evaluate(async () => {
         const f = Object.assign({}, __fx.font);
         ST._styles.set([{ id: 1, name: 'Body', font: f, applied: f }]);

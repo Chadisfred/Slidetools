@@ -42,6 +42,7 @@
   // ---------- Guided mode ----------
   function applyGuide() { S.type = L.typeOf(S.A); S.layers = L.build(S.A); S.interior = S.A.kind === "int"; S.sel = -1; S.start = -1; }
   function pickName(q, a) { return (q.o(a).filter(function (o) { return o.v === a[q.k]; })[0] || {}).n || ""; }
+  var lastStep = -1;
   function guideHtml() {
     var qs = L.active(S.A), n = qs.length, st = Math.min(S.step, n);
     var chips = qs.slice(0, st).map(function (q, i) { return '<button data-jump="' + i + '" title="Change this answer">' + esc(pickName(q, S.A)) + "</button>"; }).join("");
@@ -103,7 +104,12 @@
       "<span>Click a layer to select it</span> <span>" + k("Alt+Up") + " " + k("Alt+Down") + " reorder</span> <span>" + k("Ctrl+Z") + " undo</span> ") +
       '<span class="as-note">Starters follow the ROCKWOOL details. Check each project.</span>';
     $("asGuide").hidden = S.mode !== "guide"; $("asEd").hidden = S.mode === "guide"; $("asType").hidden = S.mode === "guide";
-    if (S.mode === "guide") $("asGuide").innerHTML = guideHtml();
+    if (S.mode === "guide") {
+      $("asGuide").innerHTML = guideHtml();
+      // A new question arrives from the side you are heading to
+      $("asGuide").className = lastStep < 0 || S.step === lastStep ? "" : S.step > lastStep ? "slide-in" : "slide-in back";
+      lastStep = S.step;
+    }
     S.view = S.view || "section"; S.out = S.out || "slide"; S.pt = S.pt || "14"; S.side = S.side || "right";
     markSeg("asType", S.type);
     SEGS.forEach(function (id) { markSeg(id, S[KEYS[id]] || ""); });
@@ -122,8 +128,11 @@
     $("asView").hidden = S.type === "roof"; $("asView").querySelector('[data-v="plan"]').textContent = S.type === "floor" ? "Across joists" : "Plan";
     $("asWall").hidden = S.type !== "wall"; markSeg("asWall", S.interior ? "int" : "ext");
     $("asSide").hidden = S.type !== "wall"; $("asSideLabel").textContent = S.interior ? "Side 1" : "Exterior";
-    $("asStarts").innerHTML = '<button data-s="-1" class="as-new' + (S.start === -1 && !S.layers.some(function (l) { return l.m !== "gap"; }) ? " on" : "") + '" title="Start a new assembly from the framing alone">New</button>' +
-      L.STARTS[S.type].map(function (s, i) { return '<button data-s="' + i + '" class="' + (i === S.start ? "on" : "") + '">' + esc(s.n) + "</button>"; }).join("");
+    // An edited assembly is no starter, so every starter, New included, can be picked again
+    var isNew = S.start === -1 && !S.layers.some(function (l) { return l.m !== "gap"; });
+    $("asStarts").innerHTML = (S.start === -1 && !isNew ? '<option value="" selected>Your own assembly</option>' : "") +
+      '<option value="-1"' + (isNew ? " selected" : "") + ">New, framing only</option>" +
+      L.STARTS[S.type].map(function (s, i) { return '<option value="' + i + '"' + (i === S.start ? " selected" : "") + ">" + esc(s.n) + "</option>"; }).join("");
     // The list reads in three parts: one side back to the framing, the framed cavity, the other side
     var cr = A.coreRange(S.layers), c0 = cr[0], c1 = cr[1], cf = cr[2];
     var nm = S.type === "wall" ? (S.interior ? ["Side 1", "Side 2"] : ["Exterior", "Interior"]) : S.type === "floor" ? ["Top", "Bottom"] : ["Exterior", "Interior"];
@@ -137,7 +146,7 @@
       var head = c0 < 0 ? "" : (i === 0 ? sec(nm[0], hint[0], 0) + (c0 === 0 ? empty() : "") : "") + (i === c0 ? sec(cav, S.type === "wall" ? "studs, size and spacing, insulation" : "framing and insulation", "c") : "") + (i === c1 + 1 ? sec(nm[1], hint[1], c1 + 1) : "");
       var on = i === S.sel ? " on" : "";
       var row = '<div class="as-row' + on + '" data-i="' + i + '" draggable="true"><span class="as-grip" title="Drag to reorder">' + ICON.grip + '</span>' + A.swatch(l.m, S.colour) +
-        '<input data-f="text" value="' + esc(l.text) + '" title="' + esc(l.text) + '" placeholder="' + (i > 0 ? "Shares the callout above" : "Label") + '" aria-label="Label for layer ' + (i + 1) + '">' +
+        '<textarea rows="1" data-f="text" title="' + esc(l.text) + '" placeholder="' + (i > 0 ? "Shares the callout above" : "Label") + '" aria-label="Label for layer ' + (i + 1) + '">' + esc(l.text) + '</textarea>' +
         '<input class="as-th" data-f="t" value="' + (thin ? "" : esc(A.inch(l.t).replace('"', ""))) + '" ' + (thin ? 'disabled placeholder="line"' : "") + ' aria-label="Thickness in inches or mm">' +
         '<span class="as-mv"><button data-mv="-1" title="Move this layer up" aria-label="Move layer ' + (i + 1) + ' up"' + (i === 0 ? " disabled" : "") + '>' + ICON.up + '</button>' +
         '<button data-mv="1" title="Move this layer down" aria-label="Move layer ' + (i + 1) + ' down"' + (i === S.layers.length - 1 ? " disabled" : "") + '>' + ICON.down + '</button></span>' +
@@ -152,6 +161,20 @@
     }
     $("asSheet").classList.add("full");
     $("asSheet").innerHTML = sheetHtml();
+  }
+  // Rows that were moved travel from their old place to the new one
+  function glide(i, to) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var rows = $("asRows").querySelectorAll(".as-row:not(.as-sub)"), a = rows[i], b = rows[to];
+    if (!a || !b || !b.animate) return;
+    var dy = a.getBoundingClientRect().top - b.getBoundingClientRect().top;
+    [[b, dy], [a, -dy]].forEach(function (p) { p[0].animate([{ transform: "translateY(" + p[1] + "px)" }, { transform: "none" }], { duration: 280, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }); });
+  }
+  // Pointing at a layer picks it out in the drawing
+  function light(i) {
+    var sheet = $("asSheet");
+    sheet.classList.toggle("focus", i !== null && !!sheet.querySelector('[data-i="' + i + '"]'));
+    Array.prototype.forEach.call(sheet.querySelectorAll("[data-i]"), function (p) { p.classList.toggle("lit", p.getAttribute("data-i") === i); });
   }
   // Framing picks under the cavity row: material, type, size and spacing, as the guided questions ask them
   function picksHtml(l, i) {
@@ -168,6 +191,7 @@
   function move(i, to, keepFocus) {
     if (to < 0 || to >= S.layers.length || to === i) return;
     edit(function () { var l = S.layers.splice(i, 1)[0]; S.layers.splice(to, 0, l); S.sel = to; });
+    glide(i, to);
     var el = keepFocus && $("asRows").querySelector('.as-row[data-i="' + to + '"] ' + keepFocus);
     if (el && el.disabled) el = $("asRows").querySelector('.as-row[data-i="' + to + '"] [data-mv]:not([disabled])');
     if (el) el.focus();
@@ -224,7 +248,7 @@
     $("asBrk").addEventListener("click", function () { save(true); S.brk = !S.brk; render(); });
     $("asFast").addEventListener("click", function () { save(true); S.fast = S.fast === false; render(); });
     $("asColour").addEventListener("click", function () { save(true); S.colour = !S.colour; render(); });
-    $("asStarts").addEventListener("click", function (e) { var i = picked(e, "data-s"); if (i === null) return; save(true); S = keep(fresh(S.type, +i)); render(); });
+    $("asStarts").addEventListener("change", function () { var i = $("asStarts").value; if (i === "") return; save(true); S = keep(fresh(S.type, +i)); render(); });
     // A layer goes below the selected one, or where a heading was clicked. Insulation picked with the framed cavity
     // selected goes between the studs or joists instead
     $("asShelf").addEventListener("click", function (e) {
@@ -262,7 +286,7 @@
       if (e.target.closest("[data-del]")) { edit(function () { S.layers.splice(i, 1); S.sel = Math.min(S.sel, S.layers.length - 1); }); return; }
       if (S.sel !== i) { S.sel = i; render(); }
     });
-    rows.addEventListener("keydown", function (e) { var hd = e.target.closest && e.target.closest("[data-ins]"); if (hd && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pickHead(hd); } });
+    rows.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.getAttribute("data-f") === "text") { e.preventDefault(); e.target.blur(); return; } var hd = e.target.closest && e.target.closest("[data-ins]"); if (hd && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pickHead(hd); } });
     rows.addEventListener("change", function (e) {
       var k = e.target.getAttribute("data-pick");
       if (!k) return;
@@ -275,7 +299,11 @@
       var i = +row.getAttribute("data-i");
       if (fld === "t") { var v = A.parseLen(e.target.value); if (v === null || v <= 0) return; save(); S.layers[i].t = Math.min(v, 24); }
       else if (fld === "frame") { save(); var l = S.layers[i]; l.frame = e.target.value; if (l.fx) l.fx = Object.assign({}, l.fx, A.parseFrame(l.frame) || {}); delete l.fa; }
-      else { save(); S.layers[i].text = e.target.value; }
+      else {
+        // Names wrap in the list but stay one line, as pasted text may hold line breaks
+        if (/[\r\n]/.test(e.target.value)) e.target.value = e.target.value.replace(/\s*[\r\n]+\s*/g, " ");
+        save(); S.layers[i].text = e.target.value;
+      }
       S.sel = i; S.start = -1; $("asSheet").innerHTML = sheetHtml();
       Array.prototype.forEach.call(rows.children, function (r) { r.classList.toggle("on", +r.getAttribute("data-i") === i); });
     });
@@ -289,6 +317,10 @@
       $("asSheet").innerHTML = sheetHtml();
     });
     rows.addEventListener("focusout", function (e) { if (e.target.getAttribute("data-f") === "t") setTimeout(function () { if (!rows.contains(document.activeElement)) render(); }, 0); });
+    document.addEventListener("pointerover", function (e) {
+      if (e.pointerType === "touch") return;
+      var h = e.target.closest && e.target.closest("#asRows [data-i], #asSheet [data-i]"); light(h ? h.getAttribute("data-i") : null);
+    });
     var dragFrom = -1;
     rows.addEventListener("dragstart", function (e) { var r = e.target.closest(".as-row"); if (!r) return; dragFrom = +r.getAttribute("data-i"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", "" + dragFrom); });
     rows.addEventListener("dragover", function (e) { var r = e.target.closest(".as-row"); if (!r || dragFrom < 0) return; e.preventDefault(); Array.prototype.forEach.call(rows.children, function (x) { x.classList.toggle("drop", x === r); }); });
@@ -309,7 +341,7 @@
     $("asPlace").addEventListener("click", placeOnSlide);
     $("asCancel").addEventListener("click", function () { if (window.Office && Office.context && Office.context.ui && Office.context.ui.messageParent) Office.context.ui.messageParent(JSON.stringify({ type: "close" })); else window.close(); });
     window.addEventListener("keydown", function (e) {
-      var inField = /INPUT/.test(document.activeElement.tagName), mod = e.ctrlKey || e.metaKey;
+      var inField = /INPUT|TEXTAREA/.test(document.activeElement.tagName), mod = e.ctrlKey || e.metaKey;
       if (S.mode === "guide" && !inField && !mod && !e.altKey) {
         var qs = L.active(S.A), q = qs[Math.min(S.step, qs.length)];
         if (q && /^[1-9]$/.test(e.key)) { var o = q.o(S.A)[+e.key - 1]; if (o) { e.preventDefault(); guidePick(o.v); } return; }

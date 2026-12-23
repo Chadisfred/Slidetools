@@ -2,8 +2,8 @@
    drag to reorder, hiding and a saved arrangement.
 
    Two views:
-   Launcher (default)  a grid of tool buttons at the top. Clicking one opens that tool and
-                       closes the others, except pinned tools, which stay open.
+   Launcher (default)  four groups of named tool buttons at the top. Clicking a tool opens it
+                       and closes the others, except pinned tools, which stay open.
    Stacked             every tool in one scrolling list, each folded or unfolded. */
 (function () {
   "use strict";
@@ -21,16 +21,17 @@
     close: '<svg class="close-x" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>',
     pin: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h4M7 2.5v4L4.5 9h7L9 6.5v-4M8 9v4.5"/></svg>'
   };
-  // The first order, grouped by job: placing shapes, text and colour, then content.
-  var DEFAULT_ORDER = ["layout", "arrange", "resize", "copies", "animate", "elements", "typography", "colours", "styles", "shapestyles", "images", "tables", "charts", "corners", "match", "deckcheck", "assembly"];
-  var LAYOUT_VERSION = 2;
+  // The launcher groups tools by job, with up to five in a group
+  var GROUPS = [
+    { id: "arrange", name: "Arrange", tools: ["resize", "snap", "arrange", "layout", "copies"] },
+    { id: "style", name: "Style", tools: ["typography", "colours", "styles", "shapestyles", "corners"] },
+    { id: "insert", name: "Insert", tools: ["elements", "images", "tables", "charts", "assembly"] },
+    { id: "finish", name: "Finish", tools: ["animate", "match", "deckcheck"] }
+  ];
+  var DEFAULT_ORDER = GROUPS.reduce(function (all, g) { return all.concat(g.tools); }, []);
+  var LAYOUT_VERSION = 3;
   // What a tool's launcher button is called, when that differs from its title.
   var SHORT = { styles: "Text styles", match: "Similar" };
-  // The launcher groups tools by job
-  var GROUP_OF = { layout: "place", arrange: "place", resize: "place", copies: "place", animate: "place", elements: "place",
-                   typography: "text", colours: "text", styles: "text", shapestyles: "text",
-                   images: "content", tables: "content", charts: "content", corners: "content", match: "content", deckcheck: "content", assembly: "content" };
-  var GROUP_NAMES = { place: "Placing shapes", text: "Text and colour", content: "Content", other: "More tools" };
 
   var layout = { order: [], levels: {}, folded: {}, hidden: {}, pinned: {}, open: "layout", stacked: false, noAutoOpen: false, v: LAYOUT_VERSION };
   var lastPick = 0; // when a launcher button was last clicked, so the selection doesn't override it
@@ -42,7 +43,7 @@
     try { saved = ST.readJson(localStorage.getItem(LAYOUT_KEY)); } catch (e) { saved = null; }
     if (saved) Object.keys(layout).forEach(function (k) { if (saved[k] !== undefined) layout[k] = saved[k]; });
     var ids = ST.tools.map(function (t) { return t.id; });
-    // Arrangements saved before the launcher get the new grouped order once.
+    // Arrangements saved before a change to the groups get the new order once.
     if (!saved || !(saved.v >= LAYOUT_VERSION)) { layout.order = defaultOrder(); layout.v = LAYOUT_VERSION; }
     if (layout.open && ids.indexOf(layout.open) < 0) layout.open = null;
     // Keep saved order, then add any tools that are new since last time.
@@ -56,6 +57,7 @@
     var ids = ST.tools.map(function (t) { return t.id; });
     return DEFAULT_ORDER.filter(function (id) { return ids.indexOf(id) >= 0; }).concat(ids.filter(function (id) { return DEFAULT_ORDER.indexOf(id) < 0; }));
   }
+  function groupOf(id) { return GROUPS.filter(function (g) { return g.tools.indexOf(id) >= 0; }).concat(GROUPS[GROUPS.length - 1])[0].id; }
   function tool(id) { return ST.tools.filter(function (t) { return t.id === id; })[0]; }
   function levelsOf(t) { return t.levels || [1]; }
   function levelOf(t) {
@@ -182,31 +184,22 @@
   }
 
   // ---------- Launcher ----------
-  // The buttons are built again only when the tools shown, their order or the compact view
-  // changes. A selection or pin change just updates the classes.
-  var launcherKey = "";
+  // The buttons are built again only when the tools shown or their order changes. A selection,
+  // group or pin change just updates the classes.
+  var launcherKey = "", group = null, lastOpen = null;
   function renderLauncher() {
     var el = ST.$("launcher");
     if (!el) return;
     el.hidden = !!layout.stacked;
     if (layout.stacked) return;
-    // With a tool open the buttons shrink to two even rows of icons, every tool showing at once.
-    // With nothing open they show their names, under a heading for each job.
-    var compact = layout.order.some(function (id) { return !layout.hidden[id] && shown(id); });
     var ids = layout.order.filter(function (id) { return !layout.hidden[id]; });
-    var key = (compact ? "c:" : "f:") + ids.join();
-    if (key !== launcherKey || !el.children.length) {
-      launcherKey = key;
-      el.innerHTML = "";
-      el.classList.toggle("compact", compact);
-      el.style.gridTemplateColumns = compact ? "repeat(" + Math.max(1, Math.ceil(ids.length / 2)) + ", minmax(0, 1fr))" : "";
-      var lastGroup = null;
+    if (ids.join() !== launcherKey || !el.children.length) {
+      launcherKey = ids.join();
+      el.innerHTML = ST.ui.segHtml("launchTabs", GROUPS.map(function (g) { return [g.id, g.name]; })) +
+        GROUPS.map(function (g) { return '<div class="launch-tools" data-group="' + g.id + '"></div>'; }).join("");
+      ST.ui.onSeg(ST.$("launchTabs"), function (v) { group = v; renderLauncher(); });
       ids.forEach(function (id) {
-        var t = tool(id), b = document.createElement("button"), grp = GROUP_OF[id] || "other";
-        if (grp !== lastGroup) {
-          if (!compact) { var h = document.createElement("div"); h.className = "launch-group"; h.textContent = GROUP_NAMES[grp] || ""; el.appendChild(h); }
-          lastGroup = grp;
-        }
+        var t = tool(id), b = document.createElement("button");
         b.className = "launch-btn";
         b.setAttribute("aria-label", t.title);
         b.setAttribute("data-tool", id);
@@ -214,9 +207,17 @@
         b.innerHTML = '<span class="launch-icon">' + t.icon + '</span><span class="launch-name"></span>';
         b.querySelector(".launch-name").textContent = SHORT[id] || t.title;
         b.addEventListener("click", function () { lastPick = Date.now(); pick(id); });
-        el.appendChild(b);
+        el.querySelector('[data-group="' + groupOf(id) + '"]').appendChild(b);
       });
     }
+    // The group follows the open tool, until another group is picked
+    if (layout.open !== lastOpen) { lastOpen = layout.open; if (lastOpen) group = groupOf(lastOpen); }
+    var have = {};
+    ids.forEach(function (id) { have[groupOf(id)] = true; });
+    if (!have[group]) group = GROUPS.map(function (g) { return g.id; }).filter(function (g) { return have[g]; })[0];
+    ST.ui.tabs(ST.$("launchTabs"), have, group);
+    Array.prototype.forEach.call(el.querySelectorAll(".launch-tools"), function (box) { box.hidden = box.getAttribute("data-group") !== group; });
+    Array.prototype.forEach.call(ST.$("launchTabs").children, function (b) { b.classList.toggle("suggest", !!suggested && !shown(suggested) && groupOf(suggested) === b.getAttribute("data-v")); });
     Array.prototype.forEach.call(el.querySelectorAll(".launch-btn"), function (b) {
       var id = b.getAttribute("data-tool");
       b.classList.toggle("on", layout.open === id);
@@ -294,8 +295,12 @@
     else layout.levels[id] = allowed[(allowed.indexOf(levelOf(t)) + 1) % allowed.length];
     saveLayout(); applyCard(t); ST.emit("layout");
   }
+  // The tools id moves among: all of them in the stacked view, its group in the launcher
+  function peers(id) {
+    return layout.order.filter(function (x) { return !layout.hidden[x] && (layout.stacked || groupOf(x) === groupOf(id)); });
+  }
   function move(id, delta) {
-    var visible = layout.order.filter(function (x) { return !layout.hidden[x]; });
+    var visible = peers(id);
     var i = visible.indexOf(id), j = i + delta;
     if (j < 0 || j >= visible.length) return;
     var a = layout.order.indexOf(id), b = layout.order.indexOf(visible[j]);
@@ -344,7 +349,7 @@
     openMenu = menu;
   }
   function showToolMenu(id, anchor) {
-    var visible = layout.order.filter(function (x) { return !layout.hidden[x]; });
+    var visible = peers(id);
     var i = visible.indexOf(id), t = tool(id), word = layout.stacked ? ["Move up", "Move down"] : ["Move earlier", "Move later"];
     showMenu(anchor, [
       { label: "How to use " + t.title, action: function () { ST.openHelp(t.help || t.id); } },

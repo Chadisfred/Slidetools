@@ -3,7 +3,7 @@ module.exports = [
   {
     name: 'effects of different kinds stay layered',
     async run(t) {
-      const p = await t.open({ deck: 'picture', panels: { v: 2, open: 'animate', noAutoOpen: true } });
+      const p = await t.open({ deck: 'picture', panels: { v: 3, open: 'animate', noAutoOpen: true } });
       await p.evaluate(() => { window.__m.sel = ['pic']; });
       const label = await p.evaluate(() => document.getElementById('anReplace').closest('.toggle').textContent.trim().slice(0, 21));
       t.eq(label, 'Replace the same kind', 'toggle label');
@@ -26,7 +26,7 @@ module.exports = [
   {
     name: 'stagger, copied sets and captured presets keep their shapes together',
     async run(t) {
-      const p = await t.open({ panels: { v: 2, open: 'layout', noAutoOpen: true } });
+      const p = await t.open({ panels: { v: 3, open: 'layout', noAutoOpen: true } });
       const r = await p.evaluate(() => {
         const NS = ST.rebuild.NS_P, A = ST.anim, spec = { kind: 'entr', fade: true, ease: 'power2.out', dur: 500 };
         const blank = () => new DOMParser().parseFromString('<p:sld xmlns:p="' + NS + '" xmlns:a="' + ST.rebuild.NS_A + '"><p:cSld><p:spTree/></p:cSld></p:sld>', 'application/xml');

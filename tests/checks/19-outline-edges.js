@@ -8,7 +8,7 @@ module.exports = [
   {
     name: 'Draw on slide makes cells without outlines',
     async run(t) {
-      const p = await t.open({ panels: { v: 2, open: 'layout', noAutoOpen: true } });
+      const p = await t.open({ panels: { v: 3, open: 'layout', noAutoOpen: true } });
       await p.evaluate(() => {
         var sl = __m.slides[0], n = 0;
         window.__drawn = [];
@@ -30,16 +30,16 @@ module.exports = [
   {
     name: 'Measure to the outline in Snap, Size and Grid Fit',
     async run(t) {
-      const p = await t.open({ panels: { stacked: true, v: 2, levels: { layout: 3, resize: 3 } } });
+      const p = await t.open({ panels: { stacked: true, v: 3, levels: { layout: 3, resize: 3 } } });
       await p.evaluate(() => { var s = __m.byId('103'); s.left = 37; s.top = 41; s.width = 200; s.height = 100; ST.state.arrSnap = 'fine'; ST.state.arrSnapEdges = false; });
       await select(p, ['103']);
-      const c0 = await t.count(p, () => p.click('section.tool[data-tool=layout] [data-snap=go]'), 400);
+      const c0 = await t.count(p, () => p.click('#arrSnap'), 400);
       const step = await p.evaluate(() => ST.calculate().spacing * 72);
       const ox = await p.evaluate(() => ST.calculate().left * 72);
       const off = await card(p);
       t.eq(Math.abs(((off.left - ox) / step) - Math.round((off.left - ox) / step)) < 1e-6, true, 'off: the shape edge is on a step');
       await p.evaluate(() => { ST.state.edgeOutline = true; var s = __m.byId('103'); s.left = 37; s.top = 41; });
-      const c = await t.count(p, () => p.click('section.tool[data-tool=layout] [data-snap=go]'), 400);
+      const c = await t.count(p, () => p.click('#arrSnap'), 400);
       const on = await card(p);
       t.eq(Math.abs(((on.left - 1 - ox) / step) - Math.round((on.left - 1 - ox) / step)) < 1e-6, true, 'on: the outline edge is on a step, 1 pt outside the shape');
       t.budget('snap measured to the outline: syncs over a plain snap', c.syncs - c0.syncs, 1);

@@ -116,7 +116,7 @@ module.exports = [
         }
       }
       t.eq(found, [], 'test handles used by other files');
-      t.ok(await (async () => { const p = await t.open(); return p.evaluate(() => !!(ST.picture && ST.picture.capped && ST.position && ST.position.nudge && ST.snap && ST.snap.build && ST.palette && ST.palette.mine)); })(), 'public names are there');
+      t.ok(await (async () => { const p = await t.open(); return p.evaluate(() => !!(ST.picture && ST.picture.capped && ST.position && ST.position.nudge && ST.palette && ST.palette.mine)); })(), 'public names are there');
     }
   },
   {

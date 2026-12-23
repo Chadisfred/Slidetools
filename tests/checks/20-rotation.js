@@ -8,7 +8,7 @@ module.exports = [
   {
     name: 'Snap and Grid Fit use the turned box',
     async run(t) {
-      const p = await t.open({ panels: { v: 2, open: 'layout', noAutoOpen: true } });
+      const p = await t.open({ panels: { v: 3, open: 'layout', pinned: { snap: true }, noAutoOpen: true } });
       // 200 x 100 turned 90 degrees looks 100 x 200 around the same centre
       await p.evaluate(() => { var s = __m.byId('103'); s.left = 37; s.top = 41; s.width = 200; s.height = 100; s.rotation = 90; ST.state.arrSnap = 'fine'; ST.state.arrSnapEdges = false; ST.state.edgeOutline = false; });
       await select(p, ['103']);

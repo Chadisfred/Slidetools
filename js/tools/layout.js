@@ -1,5 +1,4 @@
-/* Grid tool (id "layout"): grid size, presets, preview, position, Draw and Fit, plus Snap
-   (js/tools/snap.js, which loads first). */
+/* Grid tool (id "layout"): grid size, presets, preview, position, Draw and Fit. */
 (function () {
   "use strict";
 
@@ -441,11 +440,11 @@
     $("useArea").addEventListener("click", useArea);
     $("draw").addEventListener("click", drawGrid);
     $("fit").addEventListener("click", fitSelection);
-    if (ST.snap) ST.snap.build(body);
 
     ST.on("change", render, "layout");
     ST.on("selection", drawStage, "layout");
     ST.on("layout", drawStage, "layout");
+    render(); // opened after the panel started, no change is on its way to fill the gap buttons
     var resizeFrame = 0; // one redraw per frame while the panel is being resized
     window.addEventListener("resize", function () { if (!resizeFrame) resizeFrame = requestAnimationFrame(function () { resizeFrame = 0; if (ST.isOpen("layout")) drawStage(); }); });
   }
@@ -456,8 +455,8 @@
     icon: ICON,
     levels: [1, 2, 3],
     defaultLevel: 2,
-    defaults: Object.assign({}, defaults, ST.snap ? ST.snap.defaults : {}),
-    tip: { what: "Plans columns and rows, draws them on the slide, and snaps shapes to them.", steps: ["Set columns, rows and spacing.", "Check the preview.", "Click Draw on slide or Fit selection, or select shapes and click Snap."] },
+    defaults: defaults,
+    tip: { what: "Plans columns and rows, draws them on the slide, and fits shapes into them.", steps: ["Set columns, rows and spacing.", "Check the preview.", "Click Draw on slide, or select shapes and click Fit selection."] },
     build: build
   });
 })();

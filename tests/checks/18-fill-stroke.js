@@ -6,7 +6,7 @@ module.exports = [
   {
     name: 'Swap trades fill and outline colours',
     async run(t) {
-      const p = await t.open({ panels: { v: 2, open: 'colours', noAutoOpen: true } });
+      const p = await t.open({ panels: { v: 3, open: 'colours', noAutoOpen: true } });
       // 101 and 103 are blue cards with a dark outline, 100 has no fill and no outline
       await p.evaluate(() => { var s = __m.byId('102'); s.fill.setSolidColor('#FFC000'); s.lineFormat.visible = false; });
       await select(p, ['101', '102', '100']);
@@ -23,7 +23,7 @@ module.exports = [
   {
     name: 'No fill, No outline and weights',
     async run(t) {
-      const p = await t.open({ panels: { v: 2, open: 'colours', noAutoOpen: true } });
+      const p = await t.open({ panels: { v: 3, open: 'colours', noAutoOpen: true } });
       await select(p, ['101', '103']);
       t.eq(await p.isVisible('#colWeight'), false, 'weights hidden while Fill is chosen');
       await p.click('#colQuick [data-v=noline]'); await p.waitForTimeout(300);
