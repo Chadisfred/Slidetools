@@ -292,7 +292,7 @@
       if (e.target.closest("[data-del]")) { edit(function () { S.layers.splice(i, 1); S.sel = Math.min(S.sel, S.layers.length - 1); }); return; }
       if (S.sel !== i) { S.sel = i; render(); }
     });
-    rows.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.getAttribute("data-f") === "text") { e.preventDefault(); e.target.blur(); return; } var hd = e.target.closest && e.target.closest("[data-ins]"); if (hd && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pickHead(hd); } });
+    rows.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.getAttribute("data-f") === "text") { e.preventDefault(); return; } var hd = e.target.closest && e.target.closest("[data-ins]"); if (hd && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pickHead(hd); } });
     rows.addEventListener("change", function (e) {
       var k = e.target.getAttribute("data-pick");
       if (!k) return;

@@ -199,7 +199,7 @@ body:not(.stacked) .tool-head { padding-left: 4px; }
 .chev { transition: transform 0.15s var(--ease); }
 .tool.folded .chev { transform: rotate(-90deg); }
 
-.tool-body { padding: 4px 12px 12px; display: grid; gap: 12px; }
+.tool-body { padding: 4px 16px 16px; display: grid; gap: 12px; }
 .tool.folded .tool-body { display: none; }
 
 
@@ -346,7 +346,7 @@ input.err, input[type=text].err, input[type=text].err:focus { border-color: var(
 .calc:empty { display: none; }
 
 /* Info icon with a hover or focus tip, used for formula help */
-.tool-body { position: relative; padding: 4px 16px 16px; }
+.tool-body { position: relative; }
 .info {
   width: 16px; height: 16px; border-radius: 50%; color: var(--muted); display: inline-block; cursor: help; outline: none;
 }
@@ -674,7 +674,7 @@ input[type=text]:disabled { opacity: 0.6; }
 .an-act svg { width: 16px; height: 16px; }
 .an-act span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .an-copied { margin-top: -6px; }
-.an-footer { position: sticky; bottom: 0; z-index: 2; margin: 0 -12px -12px; padding: 10px 12px 12px; background: var(--card); border-top: 1px solid var(--line); }
+.an-footer { position: sticky; bottom: 0; z-index: 2; margin: 0 -16px -16px; padding: 10px 16px 16px; background: var(--card); border-top: 1px solid var(--line); }
 .an-footer .btn { width: 100%; }
 .an-keyed-note { font-size: 12px; color: var(--muted); line-height: 1.4; }
 .an-keyed-note[hidden] { display: none; }

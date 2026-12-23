@@ -138,7 +138,9 @@ module.exports = [
       t.eq(await p.evaluate(() => ST._assemblyDialog.state().layers[1].text), 'Air space', 'a pasted line break becomes a space, Backspace takes one letter');
       t.eq(await count(), n, 'no layer was removed');
       await p.press(name, 'Enter');
-      t.eq(await p.evaluate(() => document.activeElement.getAttribute('data-f')), null, 'Enter ends the edit');
+      await p.press(name, 'Backspace');
+      t.eq(await p.evaluate(() => ST._assemblyDialog.state().layers[1].text), 'Air spac', 'Enter adds nothing and leaves the cursor in the name');
+      t.eq(await count(), n, 'Backspace after Enter keeps the layer');
       await p.selectOption('#asStarts', '1');
       await p.hover(name);
       await p.click(name);
