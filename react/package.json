@@ -1,0 +1,20 @@
+{
+  "name": "assembly-builder-react",
+  "private": true,
+  "type": "module",
+  "description": "Trial: the assembly builder window in React, Tailwind and Motion. Builds one self contained page.",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node check.mjs"
+  },
+  "dependencies": {
+    "motion": "15.0.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "esbuild": "0.28.2",
+    "tailwindcss": "4.3.5"
+  }
+}

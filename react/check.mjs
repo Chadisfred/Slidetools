@@ -1,0 +1,57 @@
+// Runs the add-in's own builder window checks (tests/checks/24-assembly.js) on dist/assembly.html, and times both
+// windows. Usage: node build.mjs && node check.mjs
+import { createRequire } from "node:module";
+import http from "node:http";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { extname, join } from "node:path";
+
+const require = createRequire(import.meta.url), { chromium } = require("playwright");
+const repo = join(import.meta.dirname, ".."), TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css" };
+const server = http.createServer((q, r) => {
+  const f = join(repo, decodeURIComponent(q.url.split("?")[0]));
+  if (!f.startsWith(repo) || !existsSync(f) || statSync(f).isDirectory()) return r.writeHead(404).end();
+  r.writeHead(200, { "Content-Type": TYPES[extname(f)] || "application/octet-stream" }).end(readFileSync(f));
+});
+await new Promise(r => server.listen(0, "127.0.0.1", r));
+const root = `http://127.0.0.1:${server.address().port}/`, base = root + "react/dist/";
+const browser = await chromium.launch();
+
+// The page has Copy SVG where the add-in has Place on slide, the only difference the checks may see
+const module = { exports: [] };
+new Function("module", "require", readFileSync(join(repo, "tests/checks/24-assembly.js"), "utf8").replaceAll("asPlace", "asCopy"))(module, require);
+let failed = 0;
+for (const c of module.exports.filter(c => /assembly\.html/.test(c.run))) {
+  const errors = [], pages = [];
+  const t = {
+    base,
+    async open(o) { const p = await browser.newPage({ viewport: o }); p.on("pageerror", e => errors.push(e.message)); p.setDefaultTimeout(5000); pages.push(p); return p; },
+    eq(a, b, m) { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${m}\n   got      ${JSON.stringify(a)}\n   expected ${JSON.stringify(b)}`); }
+  };
+  try { await c.run(t); if (errors.length) throw new Error(errors.join(" | ")); console.log("ok   " + c.name); }
+  catch (e) { failed++; console.log("FAIL " + c.name + "\n   " + e.message.slice(0, 700)); }
+  for (const p of pages) await p.close();
+}
+
+if (process.argv.includes("--time")) {
+  const median = a => a.sort((x, y) => x - y)[a.length >> 1].toFixed(0) + " ms";
+  for (const [name, url] of [["current", root + "assembly.html"], ["React  ", base + "assembly.html"]]) {
+    const open = [], pick = [];
+    for (let i = 0; i < 7; i++) {
+      const p = await browser.newPage({ viewport: { width: 1175, height: 676 } });
+      await p.route(/appsforoffice/, r => r.fulfill({ contentType: "application/javascript", body: "" }));
+      await p.addInitScript(() => { new MutationObserver((_, o) => { if (document.querySelector("#asSheet svg")) { window.__drawn = performance.now(); o.disconnect(); } }).observe(document, { childList: true, subtree: true }); });
+      const cdp = await p.context().newCDPSession(p);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+      await p.goto(url);
+      await p.waitForFunction(() => window.__drawn);
+      open.push(await p.evaluate(() => window.__drawn));
+      await p.click('#asMode [data-v="edit"]');
+      // From a click to the next painted frame
+      pick.push(await p.evaluate(() => new Promise(r => { const t = performance.now(); document.querySelector('#asUnits [data-v="mm"]').click(); requestAnimationFrame(() => setTimeout(() => r(performance.now() - t))); })));
+      await p.close();
+    }
+    console.log(name, "opens in", median(open), " redraws after a click in", median(pick), "(processor slowed 4 times)");
+  }
+}
+await browser.close(); server.close();
+process.exit(failed ? 1 : 0);
