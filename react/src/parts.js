@@ -7,11 +7,12 @@ export const isLine = l => A.soft(L.M[l.m].k) && L.M[l.m].k !== "gap";
 export const depthOf = l => isLine(l) ? 0.12 : l.t;
 
 // The same speckle every time, so the drawing does not shimmer when it is rebuilt
-function dice(seed) { return () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; }
+export function dice(seed) { return () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; }
 
 // One mesh from many boxes [x, y, z, w, h, d, tilt], x y z the low left front corner. The pattern runs on across boxes
 function boxes(list) {
-  return mergeGeometries(list.map(([x, y, z, w, h, d, tilt = 0]) => {
+  if (!list.length) return null;
+  const all = mergeGeometries(list.map(([x, y, z, w, h, d, tilt = 0]) => {
     const g = new BoxGeometry(w, h, d), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
     for (let i = 0; i < p.count; i++) {
       const X = p.getX(i) + x + w / 2, Y = p.getY(i) + y + h / 2, Z = p.getZ(i) + z - d / 2;
@@ -19,14 +20,17 @@ function boxes(list) {
     }
     return g.rotateX(tilt).translate(x + w / 2, y + h / 2, z - d / 2);
   }));
+  all.userData.list = list;
+  return all;
 }
 const every = (step, end, start = 0) => Array.from({ length: Math.max(0, Math.ceil((end - start) / step)) }, (_, i) => start + i * step);
 
-function members(fx, w, h, d) {
-  const sp = fx.sp || 16, row = Math.min(3.5, d), at = every(sp, w - 1.4);
+// near = where along the wall one member should stand, so it shows where the layer is cut back
+function members(fx, w, h, d, near = 0) {
+  const sp = fx.sp || 16, row = Math.min(3.5, d), from = near % sp, at = every(sp, w - 1.4, from);
   if (fx.mat === "steel") return at.flatMap(x => [[x, 0, 0, 0.12, h, d], ...[0, 0.12 - d].flatMap(z => [[x, 0, z, 1.6, h, 0.12]]), [x + 1.5, 0, 0, 0.1, h, 0.5], [x + 1.5, 0, 0.5 - d, 0.1, h, 0.5]]);
   if (fx.mat === "ijoist") return at.flatMap(x => [[x, 0, 0, 2.5, h, 1.5], [x, 0, 1.5 - d, 2.5, h, 1.5], [x + 1.05, 0, -1.5, 0.4, h, d - 3]]);
-  if (fx.ft === "stag") return [...at.map(x => [x, 0, 0, 1.5, h, row]), ...every(sp, w - 1.4, sp / 2).map(x => [x, 0, row - d, 1.5, h, row])];
+  if (fx.ft === "stag") return [...at.map(x => [x, 0, 0, 1.5, h, row]), ...every(sp, w - 1.4, (from + sp / 2) % sp).map(x => [x, 0, row - d, 1.5, h, row])];
   if (fx.ft === "dbl") return at.flatMap(x => [[x, 0, 0, 1.5, h, row], [x, 0, row - d, 1.5, h, row]]);
   return at.map(x => [x, 0, 0, 1.5, h, d]);
 }
@@ -40,27 +44,68 @@ function gravel(w, h, d) {
   return mergeGeometries(Array.from({ length: Math.round((w * h + w * d + h * d) / 3) }, stone));
 }
 
-// The parts of layer l, w by h: a list of { look, geo, soft }. before = the depth of the cavity in front of l
-export function partsOf(l, w, h, flat, before) {
+// ---------- Lines only the guide's style draws, as runs of [x, y, z, x2, y2, z2] ----------
+// An X on both ends of each length of timber
+const ends = list => list.flatMap(([x, y, z, w, h, d]) => {
+  const X = x + w, Y = y + h, Z = z - d, along = Math.max(w, h, d);
+  if (Math.min(w, h, d) < 0.7) return [];
+  return along === h ? [y, Y].flatMap(q => [x, q, z, X, q, Z, x, q, Z, X, q, z]) : along === w ? [x, X].flatMap(q => [q, y, z, q, Y, Z, q, y, Z, q, Y, z]) : [];
+});
+// Batt loops: a row of rounded loops from a to b, across a depth of c to d, with the slant that joins each to the next
+function loops(a, b, c, d, put) {
+  const n = Math.max(1, Math.round((b - a) / 1.7)), step = (b - a) / n, r = Math.min(step, Math.abs(d - c)) / 2, s = Math.sign(d - c), out = [], line = pts => pts.slice(1).forEach((p, i) => out.push(...put(...pts[i]), ...put(...p)));
+  for (let i = 0; i < n; i++) {
+    const m = a + step * (i + 0.5), arc = (mid, way) => Array.from({ length: 9 }, (_, k) => { const t = Math.PI * k / 8; return [m - way * r * Math.cos(t), mid + way * s * r * Math.sin(t)]; });
+    line([...arc(d - s * r, 1), ...arc(c + s * r, -1), [m - r, d - s * r]]);
+    line([[m - r, c + s * r], [m + r, d - s * r]]);
+  }
+  return out;
+}
+// The guide's membrane line, long dash then dot, round the edge of a sheet
+function dashDot(w, h) {
+  const out = [];
+  for (const [x, y, ux, uy, n] of [[0, 0, 1, 0, w], [0, h, 1, 0, w], [0, 0, 0, 1, h], [w, 0, 0, 1, h]]) for (let t = 0; t < n; t += 3.6) for (const [a, b] of [[t, t + 2.4], [t + 2.85, t + 3.15]]) if (a < n) out.push(x + ux * a, y + uy * a, 0.02, x + ux * Math.min(b, n), y + uy * Math.min(b, n), 0.02);
+  return out;
+}
+
+// The parts of layer l, w by h: a list of { look, geo, soft, many, ink }. before = the depth of the cavity in front of l.
+// near is given for the guide's style only, which also gets the lines above
+export function partsOf(l, w, h, flat, before, near) {
+  const parts = shapes(l, w, h, flat, before, near).filter(p => p.geo); // nothing when no member falls in the width
+  if (near === undefined) return parts;
+  const posts = parts.find(p => p.look === "wood" || p.look === "metal")?.geo.userData.list || [], stops = [...posts.filter(p => p[4] === h && p[3] > 1).map(p => [p[0], p[0] + p[3]]), [w, w]].sort((a, b) => a[0] - b[0]);
+  for (const p of parts) {
+    const { list } = p.geo.userData;
+    p.many = /siding|shingle|brick/.test(p.look);
+    if (p.look === "wood") p.ink = [[0.42, ends(list)]];
+    if (isLine(l)) p.ink = [[0.84, dashDot(w, h)]];
+    if (p.look === "batt") {
+      const [x, y, z, bw, bh, bd] = list[0], X = x + bw + 0.02, bays = stops.map((s, i) => [i ? stops[i - 1][1] : x, Math.min(s[0], X)]).filter(([a, b]) => b - a > 1.2);
+      p.ink = [[0.42, [...loops(y, y + bh, z, z - bd, (v, u) => [X, v, u]), ...[y - 0.02, y + bh + 0.02].flatMap(e => bays.flatMap(([a, b]) => loops(a, b, z, z - bd, (v, u) => [v, e, u])))]]];
+    }
+  }
+  return parts;
+}
+function shapes(l, w, h, flat, before, near) {
   const m = L.M[l.m], k = m.k, d = depthOf(l), solid = look => [{ look, geo: boxes([[0, 0, 0, w, h, d]]) }], one = (look, list) => [{ look, geo: boxes(list) }];
   const wool = depth => ({ look: "batt", geo: boxes([[0.02, 0.4, -0.08, w - 0.4, h - 0.8, Math.max(0.2, depth - 0.16)]]) });
   const fx = l.fx || A.parseFrame(l.frame);
   if (k === "joist") {
     const f = { sp: +(l.sp || m.sp || 16), mat: /i-?joist/i.test(l.text || "") ? "ijoist" : "wood" };
-    return [{ look: "wood", geo: boxes(members(f, w, h, d)) }, ...(/batt/i.test(l.m) ? [wool(d)] : [])];
+    return [{ look: "wood", geo: boxes(members(f, w, h, d, near)) }, ...(/batt/i.test(l.m) ? [wool(d)] : [])];
   }
   if (fx) {
-    const D = Math.max(fx.d || l.t, l.t), geo = boxes(members(fx, w, h, D).map(([x, y, z, ...r]) => [x, y, z + before, ...r]));
+    const D = Math.max(fx.d || l.t, l.t), geo = boxes(members(fx, w, h, D, near).map(([x, y, z, ...r]) => [x, y, z + before, ...r]));
     return [{ look: fx.mat === "steel" ? "metal" : "wood", geo }, ...(k === "batt" ? [wool(d)] : [])];
   }
-  if (l.m === "strap") return one("wood", flat ? every(16, h - 2.9).map(y => [0, y, 0, w, 3, d]) : every(16, w - 2.2, -0.75).map(x => [Math.max(0, x), 0, 0, x < 0 ? 2.25 : 3, h, d]));
+  if (l.m === "strap") return one("wood", flat ? every(16, h - 2.9).map(y => [0, y, 0, w, 3, d]) : every(16, w - (near ? 1 : 2.2), near ? near % 16 - 16 : -0.75).filter(x => x > -2).map(x => [Math.max(0, x), 0, 0, x < 0 ? 3 + x : Math.min(3, w - x), h, d]));
   if (k === "gap") return [];
   if (k === "rc") return one("metal", every(+(l.sp || m.sp || 24), h - 2, 3).flatMap(y => [[0, y, 0, w, 1.2, 0.06], [0, y + 1.1, 0, w, 0.06, d], [0, y + 1.1, 0.06 - d, w, 1.3, 0.06]]));
   if (k === "lap") return one("siding", every(6, h - 0.5).map(y => [0, y, 0, w, Math.min(6.6, h - y), Math.max(0.3, d * 0.6), -0.06]));
   if (k === "shingle") return one("shingle", every(5.6, h - 0.5).flatMap((y, r) => every(12, w, r % 2 ? -6 : 0).map(x => { const x0 = Math.max(0, x); return [x0, y, 0, Math.min(x + 11.8, w) - x0, Math.min(6, h - y), 0.2 + (x * 7 + r * 13) % 3 * 0.05, -0.02]; }).filter(q => q[3] > 0.2)));
   if (k === "brick") return [{ look: "mortar", geo: boxes([[0, 0, -0.3, w - 0.1, h - 0.1, d - 0.4]]) }, { look: "brick", geo: boxes(every(8 / 3, h - 1).flatMap((y, r) => every(8, w, r % 2 ? -4 : 0).map(x => { const x0 = Math.max(0, x); return [x0, y, 0, Math.min(x + 7.6, w) - x0, Math.min(2.27, h - y), d]; }).filter(q => q[3] > 0.4))) }];
   if (k === "profile" || k === "rpanel") return one("metal", [[0, 0, 0.1 - d, w, h, 0.1], ...every(k === "rpanel" ? 12 : 4, w - 1.5, 1).map(x => [x, 0, 0, 1.5, h, d])]);
-  if (k === "gravel") return [{ look: "concrete", geo: boxes([[0, 0.8, -0.8, w - 0.8, h - 0.8, d - 0.8]]) }, { look: "stone", geo: gravel(w, h, d), soft: true }];
+  if (k === "gravel") return near !== undefined ? solid("stone") : [{ look: "concrete", geo: boxes([[0, 0.8, -0.8, w - 0.8, h - 0.8, d - 0.8]]) }, { look: "stone", geo: gravel(w, h, d), soft: true }];
   if (isLine(l)) return solid(/poly|vcl/.test(l.m) ? "poly" : k === "abi" ? "abi" : "membrane");
   return solid({ board: "board", cavity: "board", batt: "batt", ply: "ply", conc: "concrete", cmp: "metal", stucco: "stucco", foam: "foam", egyp: "sheath", dots: "sheath" }[k] || "gypsum");
 }

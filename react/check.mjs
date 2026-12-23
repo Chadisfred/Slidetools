@@ -56,7 +56,7 @@ const own = [
     t.eq(await scripts(), 0, "not loaded yet");
     await p.click('#asLook [data-v="solid"]'); await p.waitForSelector("#asScene canvas"); await p.waitForTimeout(2500);
     t.eq(await scripts(), 1, "loaded once");
-    await p.mouse.click(570, 420); await p.waitForTimeout(300);
+    await p.mouse.click(512, 345); await p.waitForTimeout(300);
     t.eq(await p.evaluate(() => ST._assemblyDialog.state().sel), 0, "the siding");
     t.eq(await p.locator("#asRows > .lit").getAttribute("data-i"), "0", "and in the list");
   } },
@@ -68,6 +68,15 @@ const own = [
     for (const v of ["dbl", "stag", "std"]) { await p.selectOption('[data-pick="ftype"]', v); await p.waitForTimeout(100); }
     await p.evaluate(() => document.querySelectorAll("#asShelf [data-add]").forEach(b => b.click())); await p.waitForTimeout(1500);
     t.eq(await p.locator("#asScene canvas").count(), 1, "still drawing");
+  } },
+  { name: "3D names every layer and its framing, a name picks its layer, Material colours leaves the guide's style", async run(t) {
+    const p = await edit(t); await p.click('#asLook [data-v="solid"]'); await p.waitForSelector("#asNames button"); await p.waitForTimeout(1500);
+    t.eq((await p.$$eval("#asNames button", q => q.map(e => e.textContent))).sort(), (await p.evaluate(() => ST._assemblyDialog.state().layers.flatMap(l => [l.text, l.frame]).filter(Boolean))).sort(), "names");
+    t.eq((await p.getAttribute("#asNames path", "d")).split("M").length - 1, await p.locator("#asNames button").count(), "an arrow each");
+    await p.click("#asNames button >> text=Gypsum board");
+    t.eq(await p.evaluate(() => { const S = ST._assemblyDialog.state(); return S.layers[S.sel].text; }), "Gypsum board", "picked");
+    await p.click("#asColour"); await p.waitForTimeout(500);
+    t.eq([await p.locator("#asNames").count(), await p.locator("#asScene canvas").count()], [0, 1], "real materials");
   } },
   { name: "Phone: settings in a pull up panel, nothing wider than the screen", async run(t) {
     const p = await edit(t, { width: 390, height: 844 });
