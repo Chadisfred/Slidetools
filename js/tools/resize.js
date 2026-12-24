@@ -1,12 +1,12 @@
-/* Size tool (id "resize"): set sizes and positions with formulas, lock aspect,
-   reference point, match sizes and crop pictures. The reference point is shared with Copies. */
+/* Size tool (id "resize"): set sizes and positions with formulas, lock aspect, resize several
+   shapes as one, reference point, match sizes and crop pictures. The reference point is shared with Copies. */
 (function () {
   "use strict";
 
-  var ST = window.ST, PT = ST.PT, $ = ST.$;
+  var ST = window.ST, PT = ST.PT, $ = ST.$, R = ST.rebuild;
   var MAX_RECENT = 6;
 
-  var defaults = { resW: "", resH: "", resX: "", resY: "", lockAspect: false, anchor: 0, matchSides: "both", cropPictures: true };
+  var defaults = { resW: "", resH: "", resX: "", resY: "", lockAspect: false, asOne: false, anchor: 0, matchSides: "both", cropPictures: true };
   ST.addDefaults(defaults);
   ST.addDefaults({ recentFormulas: [] });
 
@@ -26,6 +26,7 @@
     '</div><button class="btn" id="resMove" title="Move the selection to X and Y">Move</button></div>' +
     '<div class="calc" id="moveCalc" data-min="2"></div>' +
     '<div class="toggle" data-min="2">Lock aspect ratio<label class="switch"><input type="checkbox" id="lockAspect"><span></span></label></div>' +
+    '<div class="toggle" data-min="2"><span class="label-row">Resize as one' + ST.info("The selection scales together like one drawing, in proportion, and keeps its arrangement. Text scales with it. Outlines keep their weight. Type a width or a height for the whole selection. <code>w</code> and <code>h</code> are its size now, so <code>w/2</code> halves it.", "About Resize as one") + '</span><label class="switch"><input type="checkbox" id="asOne" aria-label="Resize as one"><span></span></label></div>' +
     '<div class="anchor-row" data-min="2"><span class="anchor-text"><span class="label-row">Reference point' + ST.info("The point that stays still when shapes are resized, matched or scaled, the point X and Y place, and the point copies rotate and reflect around. Size and Copies share it.", "About the reference point") + '</span><b id="anchorName"></b></span><div class="anchor" id="anchor"></div></div>' +
     '<div class="btn-row res-actions">' +
       '<button class="btn" id="useSel" data-min="2" title="Copy the selection\'s size and position into the boxes">Use selection</button>' +
@@ -99,17 +100,19 @@
 
   function updateCalc() {
     updateMoveCalc();
-    var parts = [], tips = [], bad = false, sel = ST.selection, gFirst = !!ST.lengthOpts();
+    var parts = [], tips = [], bad = false, sel = ST.selection, gFirst = !!ST.lengthOpts(), one = !!ST.state.asOne, many = one && sel.count > 1;
     [["resW", "Width", "w"], ["resH", "Height", "h"]].forEach(function (f) {
       var text = ST.state[f[0]];
       if (!text || !String(text).trim()) return;
-      var line = sel.count && sel.line ? Math.sqrt(sel.w * sel.w + sel.h * sel.h) : 0;
-      var v = ST.evalLength(text, line ? ST.formulaVars(line, line) : ST.formulaVars(sel.count ? sel.w : undefined, sel.count ? sel.h : undefined), f[2]);
+      var line = !one && sel.count && sel.line ? Math.sqrt(sel.w * sel.w + sel.h * sel.h) : 0;
+      var v = ST.evalLength(text, line ? ST.formulaVars(line, line) : ST.formulaVars(sel.count && !many ? sel.w : undefined, sel.count && !many ? sel.h : undefined), f[2]);
+      // Worked out on Resize, which reads the whole selection
+      if (v === null && many && ST.evalLength(text, ST.formulaVars(2, 3), f[2]) > 0) { parts.push(f[1] + ": from the selection"); return; }
       if (v === null || v <= 0) { parts.push(f[1] + ": check the formula"); bad = true; }
       else { parts.push((line ? "Length" : f[1]) + " = " + ST.lenText(v) + (gFirst ? "" : " (" + ST.gText(v) + ")")); tips.push(ST.lenAlt(v)); }
     });
     // Nothing typed: show the first shape's size, or a line's length. One shape's size is already in the ruler
-    if (!parts.length && (sel.count > 1 || (sel.count && sel.line))) {
+    if (!parts.length && !many && (sel.count > 1 || (sel.count && sel.line))) {
       var len = Math.sqrt(sel.w * sel.w + sel.h * sel.h);
       if (gFirst) {
         parts.push(sel.line ? "Selected: " + ST.gText(len) + " long" : "Selected: " + ST.gText(sel.w) + " x " + ST.gText(sel.h));
@@ -208,6 +211,14 @@
 
   function useSelection() {
     withPlaces(function (context, boxes, all) {
+      if (ST.state.asOne) {
+        fill("resW", all.width > 0 ? ST.lenValue(all.width / PT) : "");
+        fill("resH", all.height > 0 ? ST.lenValue(all.height / PT) : "");
+        showPlace(all, true, true);
+        ST.changed();
+        ST.toast("Copied the size and place" + (boxes.length > 1 ? " of " + boxes.length + " shapes as one." : "."));
+        return;
+      }
       var s = boxes[0].shape || boxes[0], one = boxes.length === 1;
       return ST.crop.pictureFlags(context, [s]).then(function (isPic) {
         // The size as Resize sets it: by the shape's own sides, with the outline when that is measured.
@@ -310,6 +321,162 @@
     });
   }
 
+  // ---------- Resize as one ----------
+  // PowerPoint scales the shapes in a group but not their text, and add-ins can't set line spacing or
+  // the text of a group's shapes in one go. So a selection with text is scaled in the slide XML.
+  // A size in the XML, times k, in whole units
+  function times(el, names, k) { names.forEach(function (n) { if (el.hasAttribute(n)) el.setAttribute(n, Math.round(el.getAttribute(n) * k)); }); }
+  function each(el, ns, name, fn) { Array.prototype.slice.call(el.getElementsByTagNameNS(ns, name)).forEach(fn); }
+  function fileDoc(extra, name) { var f = extra.files.filter(function (x) { return x.name === name; })[0]; return f && f.text ? new DOMParser().parseFromString(f.text, "application/xml") : null; }
+  // Where a shape's text takes what it doesn't say itself: { bodies, lists }, nearest first. A placeholder
+  // looks to the one like it on the layout, then on the master. Everything ends at the presentation.
+  function textSources(sp, extra) {
+    var out = { bodies: [], lists: [] }, name = extra.partName, ph = sp.localName === "sp" && sp.getElementsByTagNameNS(R.NS_P, "ph")[0];
+    var add = function (tx) { var b = tx && R.kid(tx, R.NS_A, "bodyPr"), l = tx && R.kid(tx, R.NS_A, "lstStyle"); if (b) out.bodies.push(b); if (l) out.lists.push(l); };
+    add(R.kid(sp, sp.namespaceURI, "txBody"));
+    if (ph) {
+      var kind = function (e) { var t = e.getAttribute("type") || "body"; return t === "ctrTitle" ? "title" : t === "subTitle" || t === "obj" ? "body" : t; };
+      var type = kind(ph), idx = ph.getAttribute("idx");
+      ["slideLayout", "slideMaster"].forEach(function (part) {
+        var rels = (extra.files.filter(function (f) { return f.name === R.relsPath(name); })[0] || {}).text;
+        var rel = rels && R.relations(rels).filter(function (r) { return r.type.slice(-part.length) === part; })[0], doc;
+        if (!rel) return;
+        name = R.resolvePath(name, rel.target); doc = fileDoc(extra, name);
+        if (!doc) return;
+        var all = Array.prototype.slice.call(doc.getElementsByTagNameNS(R.NS_P, "ph"));
+        var like = part === "slideLayout" && idx && all.filter(function (e) { return e.getAttribute("idx") === idx; })[0] || all.filter(function (e) { return kind(e) === type; })[0];
+        if (like) add(R.kid(like.parentNode.parentNode.parentNode, R.NS_P, "txBody"));
+        var list = doc.getElementsByTagNameNS(R.NS_P, type === "title" ? "titleStyle" : type === "body" ? "bodyStyle" : "otherStyle")[0];
+        if (list) out.lists.push(list);
+      });
+    }
+    var deck = fileDoc(extra, "ppt/presentation.xml"), base = deck && deck.getElementsByTagNameNS(R.NS_P, "defaultTextStyle")[0];
+    if (base) out.lists.push(base);
+    return out;
+  }
+  // Scales the text of one shape or table cell: sizes, spacing, indents and margins. Returns its smallest
+  // size in points. A size that comes from the layout or the deck is written on the text first.
+  // shortcut: indents and spacing a placeholder takes from its layout stay, read them from textSources too if scaled bullets look loose
+  function scaleText(tx, k, src) {
+    var doc = tx.ownerDocument, least = Infinity, body = R.kid(tx, R.NS_A, "bodyPr"), fit = body && R.kid(body, R.NS_A, "normAutofit");
+    var shrunk = fit ? (+fit.getAttribute("fontScale") || 100000) / 100000 : 1;
+    if (body && tx.namespaceURI === R.NS_P) [["lIns", 91440], ["tIns", 45720], ["rIns", 91440], ["bIns", 45720]].forEach(function (d) {
+      var from = src.bodies.filter(function (b) { return b.hasAttribute(d[0]); })[0];
+      body.setAttribute(d[0], from ? from.getAttribute(d[0]) : d[1]);
+    });
+    R.kids(tx, R.NS_A, "p").forEach(function (p) {
+      var ppr = R.kid(p, R.NS_A, "pPr"), tag = "lvl" + ((ppr && +ppr.getAttribute("lvl") || 0) + 1) + "pPr", size = 1800;
+      src.lists.some(function (l) { var d = R.kid(l, R.NS_A, tag), r = d && R.kid(d, R.NS_A, "defRPr"); if (r && r.getAttribute("sz")) size = r.getAttribute("sz"); return r && r.getAttribute("sz"); });
+      var runs = ["r", "br", "fld"].reduce(function (all, n) { return all.concat(R.kids(p, R.NS_A, n)); }, []);
+      var ends = R.kid(p, R.NS_A, "endParaRPr") || (runs.length ? null : p.appendChild(R.make(doc, R.NS_A, "endParaRPr")));
+      var props = runs.map(function (r) { return R.kid(r, R.NS_A, "rPr") || r.insertBefore(R.make(doc, R.NS_A, "rPr"), r.firstChild); });
+      props.concat(ends || []).forEach(function (r) { if (!r.hasAttribute("sz")) r.setAttribute("sz", size); });
+      runs.forEach(function (r, i) { if (r.textContent.trim()) least = Math.min(least, props[i].getAttribute("sz") * k * shrunk / 100); });
+    });
+    if (body) times(body, ["lIns", "tIns", "rIns", "bIns", "spcCol"], k);
+    each(tx, R.NS_A, "*", function (el) {
+      if (/^(r|defR|endParaR)Pr$/.test(el.localName)) { times(el, ["sz", "spc"], k); if (+el.getAttribute("sz") < 100 && el.hasAttribute("sz")) el.setAttribute("sz", 100); }
+      else if (/^(p|defP|lvl\dp)Pr$/i.test(el.localName)) times(el, ["marL", "marR", "indent", "defTabSz"], k);
+      else if (el.localName === "spcPts" || el.localName === "buSzPts") times(el, ["val"], k);
+      else if (el.localName === "tab") times(el, ["pos"], k);
+    });
+    return least;
+  }
+  // Scales what is inside a shape, a group or a table. Returns { least, kept }: the smallest text size in
+  // points, and how many charts and SmartArt keep their text size, since it isn't on the slide.
+  function scaleInside(el, k, extra) {
+    var least = Infinity, kept = 0, frames = el.localName === "graphicFrame" ? [el] : Array.prototype.slice.call(el.getElementsByTagNameNS(R.NS_P, "graphicFrame"));
+    [R.NS_P, R.NS_A].forEach(function (ns) {
+      each(el, ns, "txBody", function (tx) { least = Math.min(least, scaleText(tx, k, textSources(tx.parentNode, extra))); });
+    });
+    frames.forEach(function (f) { if (!f.getElementsByTagNameNS(R.NS_A, "tbl").length) kept++; });
+    each(el, R.NS_A, "gridCol", function (c) { times(c, ["w"], k); });
+    each(el, R.NS_A, "tr", function (r) { times(r, ["h"], k); });
+    each(el, R.NS_A, "tc", function (c) {
+      var pr = R.kid(c, R.NS_A, "tcPr") || c.insertBefore(R.make(c.ownerDocument, R.NS_A, "tcPr"), R.kid(c, R.NS_A, "txBody").nextSibling);
+      [["marL", 91440], ["marR", 91440], ["marT", 45720], ["marB", 45720]].forEach(function (d) { if (!pr.hasAttribute(d[0])) pr.setAttribute(d[0], d[1]); });
+      times(pr, ["marL", "marR", "marT", "marB"], k);
+    });
+    return { least: least, kept: kept };
+  }
+
+  // True where a shape may hold text, or shapes with text
+  function holdsText(context, items, isPic) {
+    var frames = items.map(function (s, i) {
+      if (isPic[i] || s.type === "Line") return null;
+      if (["GeometricShape", "TextBox", "Freeform", "Callout"].indexOf(s.type) < 0) return { hasText: true };
+      s.textFrame.load("hasText");
+      return s.textFrame;
+    });
+    return context.sync().then(function () { return frames.some(function (f) { return f && f.hasText; }); });
+  }
+
+  // Scales the selection as one drawing around the reference point. With both boxes filled the width
+  // leads, as with the lock. over: as in resizeSelection.
+  function resizeAsOne(doW, doH, over) {
+    if (!ST.needOffice()) return;
+    ST.calculate();
+    var wText = doW ? String(over ? over.w : ST.state.resW || "").trim() : "", hText = doH && !wText ? String(over ? over.h : ST.state.resH || "").trim() : "";
+    if (!wText && !hText) { ST.toast("Type a width or height first.", true); return; }
+    var text = wText || hText, side = wText ? "width" : "height", own = wText ? "w" : "h";
+    ST.setRepeat("Resize as one " + own.toUpperCase() + " " + brief(text), function () { resizeAsOne(!!wText, !!hText, { w: wText, h: hText }); });
+    withPlaces(function (context, boxes, all) {
+      if (!(all[side] > 0)) { ST.toast("The selection has no " + side + ". Type a " + (wText ? "height" : "width") + " instead.", true); return; }
+      var v = ST.evalLength(text, ST.formulaVars(all.width / PT, all.height / PT), own);
+      if (!(v > 0)) { ST.toast("That formula couldn't be worked out.", true); return; }
+      var k = v * PT / all[side], at = anchorOf(all), items = boxes.map(function (b) { return b.shape || b; });
+      if (Math.abs(v * PT - all[side]) < 0.05) { ST.toast("Already that size."); return; }
+      // Around its middle, so it holds for any angle. A measured outline keeps its weight, so the shape gives way
+      var plans = boxes.map(function (b, i) {
+        var s = items[i], edge = b.inset ? 2 * b.inset : 0, size = function (n) { return edge ? Math.max(1, (n + edge) * k - edge) : n * k; }, w = size(s.width), h = size(s.height);
+        var f = { left: at.x + (s.left + s.width / 2 - at.x) * k - w / 2, top: at.y + (s.top + s.height / 2 - at.y) * k - h / 2, width: w, height: h };
+        return { shape: s, frame: f, keep: f, anchor: anchorFactors() };
+      });
+      return ST.crop.pictureFlags(context, items).then(function (isPic) {
+        return holdsText(context, items, isPic).then(function (texts) {
+          if (texts) return scaleSlide(context, plans, k);
+          plans.forEach(function (p, i) {
+            if (isPic[i]) return;
+            // Size first, since PowerPoint may move a turned or locked shape when its size is set
+            p.shape.width = p.frame.width; p.shape.height = p.frame.height; p.shape.left = p.frame.left; p.shape.top = p.frame.top;
+          });
+          return context.sync().then(function () { return ST.crop.resize(context, plans.filter(function (p, i) { return isPic[i]; })); });
+        });
+      }).then(function (r) {
+        if (!r) return;
+        remember(wText, hText);
+        fill(wText ? "resW" : "resH", ST.lenValue(v));
+        // X and Y still show the place of this selection, which has another size now
+        if (placed && ["left", "top", "width", "height"].every(function (n) { return Math.abs(placed.box[n] - all[n]) < 0.05; }))
+          placed.box = { left: at.x + (all.left - at.x) * k, top: at.y + (all.top - at.y) * k, width: all.width * k, height: all.height * k };
+        ST.changed();
+        ST.toast("Resized " + ST.plural(items.length, "shape") + (items.length > 1 ? " as one." : ".") + r.text, r.failed);
+        return ST.crop.selectNames(context, r.slideId, items.map(function (s) { return s.name; })).then(ST.refreshSelection);
+      });
+    });
+  }
+  // Writes the new frames and the scaled text to the slide in one go. Resolves to nothing when it didn't
+  function scaleSlide(context, plans, k) {
+    if (!ST.require(R.supported(), "resize text with its shapes", "1.8")) return null;
+    return ST.confirmSwap("resize text with its shapes").then(function (ok) {
+      if (!ok) return null;
+      var least = Infinity, kept = 0;
+      return R.edit(context, function (doc, extra) {
+        var els = R.matchShapes(doc, plans.map(function (p) { var s = p.shape; return { left: s.left, top: s.top, width: s.width, height: s.height, name: s.name, id: s.id }; }), ["sp", "pic", "grpSp", "cxnSp", "graphicFrame"]);
+        if (els.indexOf(null) >= 0) throw R.stop(R.missText());
+        els.forEach(function (el, i) {
+          var r = scaleInside(el, k, extra);
+          least = Math.min(least, r.least); kept += r.kept;
+          R.writeBox(el, plans[i].frame);
+        });
+        return { count: els.length };
+      }).then(function (r) {
+        return { slideId: r.slideId, text: (k < 1 && least < 12 ? " The smallest text is now " + Math.round(least * 10) / 10 + " pt." : "") +
+          (kept ? " Text inside charts and SmartArt kept its size." : "") };
+      });
+    });
+  }
+
   // sides: "both", "width" or "height"
   function matchSize(largest, sides) {
     ST.setRepeat("Match " + (sides === "both" ? "size" : sides) + " to " + (largest ? "largest" : "smallest"), function () { matchSize(largest, sides); });
@@ -356,10 +523,13 @@
 
   function build(body) {
     body.appendChild(ST.html(MARKUP));
-    ST.bindField($("resW"), "resW");
-    ST.bindField($("resH"), "resH");
-    $("resW").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); resizeSelection(true, false); } });
-    $("resH").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); resizeSelection(false, true); } });
+    // As one there is one scale, so typing in one box empties the other
+    ST.bindField($("resW"), "resW", { onInput: function (v) { if (ST.state.asOne && v.trim()) fill("resH", ""); } });
+    ST.bindField($("resH"), "resH", { onInput: function (v) { if (ST.state.asOne && v.trim()) fill("resW", ""); } });
+    // Chosen on the click, so a repeated action stays what it was
+    var go = function (doW, doH) { (ST.state.asOne ? resizeAsOne : resizeSelection)(doW, doH); };
+    $("resW").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go(true, false); } });
+    $("resH").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go(false, true); } });
     ST.bindField($("resX"), "resX");
     ST.bindField($("resY"), "resY");
     $("resX").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); moveSelection(true, false); } });
@@ -368,8 +538,11 @@
     var lock = $("lockAspect");
     lock.checked = !!ST.state.lockAspect;
     lock.addEventListener("change", function () { ST.state.lockAspect = lock.checked; ST.save(); });
+    var one = $("asOne");
+    one.checked = !!ST.state.asOne;
+    one.addEventListener("change", function () { ST.state.asOne = one.checked; ST.changed(); });
     $("useSel").addEventListener("click", useSelection);
-    $("resize").addEventListener("click", function () { resizeSelection(true, true); });
+    $("resize").addEventListener("click", function () { go(true, true); });
     $("matchLarge").addEventListener("click", function () { matchSize(true, ST.state.matchSides); });
     $("matchSmall").addEventListener("click", function () { matchSize(false, ST.state.matchSides); });
     ST.ui.seg($("matchSides"), [["both", "Both"], ["width", "Width", "Match only the width"], ["height", "Height", "Match only the height"]], function (v) { ST.state.matchSides = v; ST.save(); ST.ui.mark($("matchSides"), v); });
@@ -380,6 +553,7 @@
     ST.on("selection", updateCalc, "resize");
     ST.on("reset", function () {
       lock.checked = !!ST.state.lockAspect;
+      one.checked = !!ST.state.asOne;
       renderAnchor();
       ST.ui.mark($("matchSides"), ST.state.matchSides);
     });

@@ -176,7 +176,7 @@ Sets the width and height of every selected shape, and the place of the selectio
 | Level | Shows |
 | --- | --- |
 | Basic | Width, Height, Resize |
-| More | Live result, X, Y and Move, lock aspect ratio, reference point, Use selection, match size, width or height to largest or smallest |
+| More | Live result, X, Y and Move, lock aspect ratio, Resize as one, reference point, Use selection, match size, width or height to largest or smallest |
 | Full | Recent formulas |
 
 Hover over the small i in the tool's header, or tab to it, to read how formulas work.
@@ -192,6 +192,7 @@ Tips:
 7. Lines are resized by length, whichever box you type in. Horizontal, vertical and diagonal lines keep their direction.
 8. X and Y are where the reference point goes, from the top left corner of the slide. Several shapes move together as one. To put a drawing at the same spot on another slide, click Use selection, select the drawing there and click Move.
 9. With Crop pictures to fit on (in Images), a picture whose frame changes shape is cropped to fill it instead of being stretched. PowerPoint add-ins can't crop directly, so the slide is swapped for an identical copy with the new crop. This happens in memory inside the panel and nothing is sent anywhere. Slide comments may not carry over, and Undo takes more than one step. Turn it off to keep pictures in proportion instead.
+10. Resize as one scales the whole selection like one drawing, to a typed width or height, and keeps the arrangement. Text, line spacing and text margins scale with it, outlines keep their weight and pictures are never cropped. PowerPoint add-ins can't scale the text in a group, so a selection with text or a group swaps the slide in the same way as cropping. The message names the smallest text when it ends up under 12 pt.
 
 ### Copies
 
