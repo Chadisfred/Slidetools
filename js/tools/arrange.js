@@ -200,8 +200,11 @@
       var what = ST.state.pasteWhat || "both", anchor = ST.state.pasteAnchor || 0;
       items.forEach(function (s) {
         var p = placement(s, copied, what, anchor, !!s.turned !== copied.turned);
-        // A line's zero side isn't written, because a turned box makes every side at least 1 pt
-        if (what !== "position") { if (s.width || p.width) s.width = p.width; if (s.height || p.height) s.height = p.height; }
+        if (what !== "position") {
+          s.width = p.width; s.height = p.height;
+          // A turned box makes every side at least 1 pt, so a line's zero side goes to the shape itself
+          if (s.turned && !s.inset) { if (!p.width) s.shape.height = 0; if (!p.height) s.shape.width = 0; }
+        }
         s.left = p.left; s.top = p.top;
       });
       return context.sync().then(function () {

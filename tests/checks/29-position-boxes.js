@@ -107,6 +107,9 @@ module.exports = [
       await p.evaluate(() => { Object.assign(__m.byId('100'), { width: 90, height: 0, rotation: 0 }); });
       await select(p, ['100']); await click(p, '#posCopy'); await select(p, ['101']); await click(p, '#posPaste');
       t.eq(await p.evaluate(() => [__m.byId('101').width, __m.byId('101').height]), [90, 0], 'so does a flat line pasted onto a turned one');
+      await p.evaluate(() => { Object.assign(__m.byId('100'), { width: 0, height: 70 }); });
+      await select(p, ['100']); await click(p, '#posCopy'); await select(p, ['101']); await click(p, '#posPaste');
+      t.eq(await p.evaluate(() => [__m.byId('101').width, __m.byId('101').height]), [0, 70], 'and one drawn upright');
       await p.evaluate(() => { [['100'], ['101']].forEach(([id]) => { __m.byId(id).type = 'GeometricShape'; }); });
       await setUp(p, false); await select(p, IDS);
       // PowerPoint throws on a property that wasn't loaded, and the stand in doesn't
