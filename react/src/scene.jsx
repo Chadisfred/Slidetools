@@ -20,7 +20,7 @@ const AMBER = "#FFB52E", VIEW = { wall: [0.72, 0.2, 1], floor: [0.55, 0.62, 1], 
 const INK = { wall: { size: [50, 58], eye: [1.45, 0.24, 1], fov: 42, back: 1.55 }, floor: { size: [54, 42], eye: [0.75, 0.62, 1], fov: 34, back: 2.2 }, roof: { size: [54, 42], eye: [0.85, 0.3, 1], fov: 34, back: 2.25 } };
 
 export default function Scene({ b, light }) {
-  const { S } = b, ink = !S.colour, [gap, setGap] = useState(0), [picked, setCut] = useState(null), cut = picked && !(ink && picked === "curved") ? picked : ink ? "straight" : "curved", slope = cut === "diagonal" ? SLOPE : 0, groups = useRef({}), box = useRef(null), [W, H] = ink ? INK[S.type].size   : S.type === "wall" ? [62, 66] : [64, 50], curve = cut === "curved" && !ink ? SWEEP * W : 0, [lit, setLit] = useState(null), flat = S.type !== "wall" && S.type, n = S.layers.length;
+  const { S } = b, ink = !S.colour, [gap, setGap] = useState(0), [picked, setCut] = useState(null), cut = picked && !(ink && picked === "curved") ? picked : ink ? "straight" : "curved", slope = cut === "diagonal" ? SLOPE : 0, groups = useRef({}), box = useRef(null), [W, H] = ink ? INK[S.type].size : S.type === "wall" ? [62, 66] : [64, 50], curve = cut === "curved" && !ink ? SWEEP * W : 0, [lit, setLit] = useState(null), flat = S.type !== "wall" && S.type, n = S.layers.length;
   useEffect(() => { const f = e => setLit(e.detail === null ? null : +e.detail); addEventListener("lit", f); return () => removeEventListener("lit", f); }, []);
   // The cavity and its air space stay together, as the framing runs through both
   const [c0, c1] = A.coreRange(S.layers), stay = i => i >= c0 && i < c1;
@@ -38,6 +38,7 @@ export default function Scene({ b, light }) {
     z -= depthOf(l) + (stay(i) || i === n - 1 ? 0 : gap * APART);
     return it;
   });
+  const fit = ink ? 1 : 1 - 0.2 * gap; // smaller as the layers spread, so they stay in view
   const tilt = S.type === "wall" ? 0 : S.type === "floor" ? -Math.PI / 2 : -Math.PI / 2 + Math.atan(8 / 12);
   const ground = S.type === "wall" ? -H / 2 : S.type === "floor" ? z / 2 : -H / 2;
 
@@ -50,7 +51,7 @@ export default function Scene({ b, light }) {
   });
 
   return <div id="asScene" className="relative grid h-full w-full grid-rows-[minmax(0,1fr)_auto] select-none">
-    <div className={"relative min-h-0 " + "overflow-hidden rounded-lg bg-white shadow-lift"}>
+    <div className="relative min-h-0 overflow-hidden rounded-lg bg-white shadow-lift">
       <Canvas frameloop="demand" shadows={ink ? false : "variance"} dpr={[1, 2]} camera={{ fov: 28, near: 5, far: 1500 }} className="cursor-grab active:cursor-grabbing"
         fallback={<p className="p-6 text-sm text-muted">This device can't show 3D. The drawing still works.</p>} onPointerMissed={() => b.select(-1)}>
         {/* Even light from the upper left, so each layer drops a soft shadow on the next one */}
@@ -58,11 +59,11 @@ export default function Scene({ b, light }) {
         <directionalLight position={[-58, 88, 150]} intensity={2.3} castShadow shadow-intensity={0.6} shadow-mapSize={[2048, 2048]} shadow-radius={11} shadow-blurSamples={24} shadow-bias={-0.0004}
           shadow-camera-left={-95} shadow-camera-right={95} shadow-camera-top={95} shadow-camera-bottom={-95} shadow-camera-near={40} shadow-camera-far={360} />
         <Eye type={S.type} ink={ink} />
-        <group rotation-x={tilt}><group position={[-W / 2, -H / 2, -z / 2]}>
+        <group rotation-x={tilt} scale={fit}><group position={[-W / 2, -H / 2, -z / 2]}>
           {layers.map(({ l, i, from, ...at }) => <Layer key={l.key} l={l} {...at} gap={gap} groups={groups} flat={flat} on={i === S.sel} lit={i === lit} onPick={() => b.select(i)} onPoint={v => light(v ? String(i) : null)} />)}
         </group></group>
         {ink && <Leaders names={names} groups={groups} box={box} />}
-        {!ink && <mesh rotation-x={-Math.PI / 2} position-y={ground - 0.5} receiveShadow><planeGeometry args={[400, 400]} /><shadowMaterial opacity={0.07} /></mesh>}
+        {!ink && <mesh rotation-x={-Math.PI / 2} position-y={(ground - 0.5) * fit} receiveShadow><planeGeometry args={[400, 400]} /><shadowMaterial opacity={0.07} /></mesh>}
       </Canvas>
       {ink && <div ref={box} id="asNames" className="pointer-events-none absolute inset-0 text-black" style={{ fontFamily: "Arial, Helvetica, sans-serif" }}>
         <svg className="absolute inset-0 h-full w-full" aria-hidden="true"><path fill="none" stroke="#000" strokeWidth="1" /><path /></svg>
