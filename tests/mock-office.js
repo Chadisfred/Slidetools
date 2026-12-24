@@ -267,7 +267,7 @@ if (window.__deck === "picture") (function(){
         var s = find(), d = (s.width - s.height) / 2;
         if (L.swapTurned && s.rotation === 90) { if (p === "width") return s.height; if (p === "height") return s.width; if (p === "left") return s.left + d; if (p === "top") return s.top - d; }
         return s[p];
-      }, function (p, v) { refuse(p); find()[p] = v; }, { lineFormat: line, textFrame: { textRange: { set text(v) { jobs.push(function () { find().text = v; }); } } } });
+      }, function (p, v) { refuse(p); find()[p] = v; }, { lineFormat: line, textFrame: proxy(["hasText"], function () { return !!find().text; }, null, { textRange: { set text(v) { jobs.push(function () { find().text = v; }); } } }) });
     }
     function list(all, make, more) {
       var items = null;
@@ -341,7 +341,7 @@ if (window.__live && window.__deck === "picture") (function () {
         items = topLevel(parse(files.filter(part)[0].text)).map(function (el) {
           var c = ST.rebuild.cNvPr(el), b = ST.rebuild.readBox(el) || { left: 0, top: 0, width: 0, height: 0 }, store = JSON.parse(c.getAttribute(KEEP) || "{}");
           return { id: c.getAttribute("id"), name: c.getAttribute("name"), type: el.localName === "pic" ? "Image" : el.localName === "grpSp" ? "Group" : "GeometricShape",
-            left: b.left, top: b.top, width: b.width, height: b.height, tagStore: store, tags: tagsOf(store), load: function () {}, delete: function () { items = items.filter(function (x) { return x !== this; }, this); } };
+            left: b.left, top: b.top, width: b.width, height: b.height, tagStore: store, tags: tagsOf(store), rotation: b.rot || 0, textFrame: { hasText: !!Array.prototype.some.call(el.getElementsByTagNameNS(ST.rebuild.NS_A, "t"), function (x) { return x.textContent; }), load: function () {} }, load: function () {}, delete: function () { items = items.filter(function (x) { return x !== this; }, this); } };
         });
       });
     }
