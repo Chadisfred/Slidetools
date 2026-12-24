@@ -128,13 +128,14 @@
   }
 
   // ---------- Applying ----------
-  function applyColour(c) {
+  // target: fill, line or text
+  var TARGET_NAMES = { fill: "Fill", line: "Outline", text: "Text" };
+  function applyColour(c, target) {
     if (!ST.needOffice()) return;
     if (!ST.require("1.5", "work with the selection")) return;
-    var target = ST.state.colTarget;
     // Styled text keeps its link, so the text styles must be read first
     var ready = target === "text" && ST.textStyles ? ST.textStyles.ensure() : Promise.resolve();
-    ready.then(function () { return ST.run(function (context) {
+    return ready.then(function () { return ST.run(function (context) {
       if (target === "text") return applyText(context, c);
       var shapes = context.presentation.getSelectedShapes();
       shapes.load("items/type");
@@ -369,7 +370,11 @@
     b.style.color = textOn(c.hex);
     b.title = (c.name ? c.name + "  " : "") + c.hex + ". Click to apply.";
     b.setAttribute("aria-label", b.title);
-    b.addEventListener("click", function () { ST.setRepeat("Apply colour " + c.hex, function () { applyColour(c); }); applyColour(c); });
+    b.addEventListener("click", function () {
+      var target = ST.state.colTarget, go = function () { return applyColour(c, target); };
+      ST.setRepeat(TARGET_NAMES[target] + " " + c.hex, go);
+      go();
+    });
     return b;
   }
   function render() {

@@ -28,6 +28,11 @@
   <div class="empty-note" id="emptyNote" hidden>All tools are hidden. Use the button at the top right to show them.</div>
 </div>
 
+<div class="recent" id="recentActions" role="group" aria-labelledby="recentLabel" hidden>
+  <div class="recent-head"><span id="recentLabel">Recent actions</span><button class="link-btn" id="recentClear" title="Clear the list, such as before a new run">Clear</button></div>
+  <div class="mini-chips" id="recentRow"></div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <!-- Load order matters: core, then the panel framework, then each tool, then the starter. -->
