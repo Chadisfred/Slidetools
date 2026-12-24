@@ -16,7 +16,8 @@ All notable changes to Slide Tools are listed here, newest first. Version number
 ### Changed
 
 1. Deck check has two new chips, Almost in line and Uneven gaps. Turn them on once if you have used Deck check before, since your saved choice is kept.
-2. Assembly: an edited assembly keeps its callout layout and stays in the area it was placed in, unless it was moved or resized.
+2. Deck check leaves the drawing and callouts of a placed assembly alone. Before, Fix all could move them apart.
+3. Assembly: an edited assembly keeps its callout layout and stays in the area it was placed in, unless it was moved or resized.
 
 ### Fixed
 

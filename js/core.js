@@ -451,30 +451,30 @@
   // ---------- Walking the deck ----------
   ST.deck = {
     // Every shape in the deck that keep(shape) accepts, looking inside groups where the host can.
-    // Resolves to { entries: [{ shape, si, sid, path }], groups, slides } where path leads through
-    // groups. groups lists the groups on the slides themselves, in the same form.
+    // Resolves to { entries: [{ shape, si, sid, path, names }], groups, slides } where path leads through
+    // groups and names holds the name of each shape on it. groups lists the groups on the slides themselves, in the same form.
     walk: function (context, keep) {
       var slides = context.presentation.slides, entries = [], groups = [], outer = [], useGroups = ST.supports("1.8");
       slides.load("items/id");
-      function collect(sh, si, sid, path) {
-        var e = { shape: sh, si: si, sid: sid, path: path };
+      function collect(sh, si, sid, up) {
+        var path = (up ? up.path : []).concat([sh.id]), e = { shape: sh, si: si, sid: sid, path: path, names: (up ? up.names : []).concat([sh.name]) };
         if (sh.type === "Group") { if (path.length === 1) outer.push(e); if (useGroups) groups.push(e); return; }
         if (keep(sh)) entries.push(e);
       }
       function expand() {
         if (!groups.length) return Promise.resolve();
         var gs = groups; groups = [];
-        gs.forEach(function (g) { g.shape.group.shapes.load("items/id,items/type"); });
+        gs.forEach(function (g) { g.shape.group.shapes.load("items/id,items/type,items/name"); });
         return context.sync().then(function () {
-          gs.forEach(function (g) { g.shape.group.shapes.items.forEach(function (c) { collect(c, g.si, g.sid, g.path.concat([c.id])); }); });
+          gs.forEach(function (g) { g.shape.group.shapes.items.forEach(function (c) { collect(c, g.si, g.sid, g); }); });
           return expand();
         });
       }
       return context.sync().then(function () {
-        slides.items.forEach(function (sl) { sl.shapes.load("items/id,items/type"); });
+        slides.items.forEach(function (sl) { sl.shapes.load("items/id,items/type,items/name"); });
         return context.sync();
       }).then(function () {
-        slides.items.forEach(function (sl, si) { sl.shapes.items.forEach(function (sh) { collect(sh, si, sl.id, [sh.id]); }); });
+        slides.items.forEach(function (sl, si) { sl.shapes.items.forEach(function (sh) { collect(sh, si, sl.id); }); });
         return expand();
       }).then(function () { return { entries: entries, groups: outer, slides: slides.items }; });
     },

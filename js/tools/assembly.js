@@ -178,6 +178,7 @@
           if (was && !fit.fits) ST.toast("Updated the assembly, but its callouts don't fit the slide. Edit it again with a smaller text size or the other callout style.", true);
           else if (was && was.home && fit.box !== was.home) ST.toast("Updated the assembly, but it needs more room than the area it was placed in. Check that it covers nothing, or edit it again with a smaller text size.", true);
           else if (was && fit.k < fit.scale * 0.99) ST.toast("Updated the assembly. The drawing is smaller, so its callouts fit.");
+          else if (was && was.callouts && was.resized) ST.toast("Updated the assembly. Its callouts are " + pt + " pt again, so check that they cover nothing.");
           else ST.toast(!was ? "Placed the assembly. Its callouts are grouped, so the drawing and the callouts move apart."
             : was.callouts ? "Updated the assembly." : "Updated the assembly and added its callouts. Delete any loose callouts left from before.");
           if (!res.slideId) return;
@@ -294,8 +295,8 @@
       }), moved(x));
       var p = x.meta.kind === "picture" ? x : mate, c = p === x ? mate : x, at = now(p || c), by = p && c ? now(c).mid : at.mid;
       // The area it was placed in still holds unless it was moved or resized since. Before 4.33.0 only its size was saved.
-      var m = (p || c).meta, by0 = moved(p || c), a = m.area, stayed = a.length > 2 && Math.abs(by0[0]) + Math.abs(by0[1]) < 1 && Math.abs(at.size / m.size - 1) < 0.005;
-      return { picture: p && p.shape, callouts: c && c.shape, mid: at.mid, k: at.k, size: at.size, lay: m.lay, area: stayed ? a : a.slice(0, 2), home: stayed ? { x: a[2], y: a[3], w: a[0], h: a[1] } : null, apart: Math.abs(by[0] - at.mid[0]) + Math.abs(by[1] - at.mid[1]) > 3 };
+      var m = (p || c).meta, by0 = moved(p || c), a = m.area, resized = Math.abs(at.size / m.size - 1) >= 0.005, stayed = a.length > 2 && Math.abs(by0[0]) + Math.abs(by0[1]) < 1 && !resized;
+      return { picture: p && p.shape, callouts: c && c.shape, mid: at.mid, k: at.k, size: at.size, resized: resized, lay: m.lay, area: stayed ? a : a.slice(0, 2), home: stayed ? { x: a[2], y: a[3], w: a[0], h: a[1] } : null, apart: Math.abs(by[0] - at.mid[0]) + Math.abs(by[1] - at.mid[1]) > 3 };
     });
   }
 

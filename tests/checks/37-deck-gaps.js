@@ -85,6 +85,22 @@ module.exports = [
     }
   },
   {
+    name: 'Deck check leaves a placed assembly alone, also inside a group',
+    async run(t) {
+      const p = await open(t, 'grid,align,gaps,outline,margins,fonts');
+      const inner = [{ id: '90', type: 'GeometricShape', name: '1', left: 503, top: 107, width: 20, height: 20, rotation: 0, line: { weight: 1, color: '#000000' }, text: 'x' }];
+      const drawing = ['Assembly drawing', 43, 103, 200, 100, { type: 'Image' }], callouts = ['Assembly callouts', 501, 101, 200, 100, { type: 'Group', shapes: inner }];
+      await put(p, [['card', 260, 97, 200, 100], drawing, callouts]);
+      t.eq((await check(p)).filter(f => !/^card/.test(f)), [], 'only the card is looked at');
+      const was = await at(p);
+      await fixAll(p);
+      const now = await at(p);
+      t.eq([now['Assembly drawing'], now['Assembly callouts']], [was['Assembly drawing'], was['Assembly callouts']], 'both parts stay');
+      await put(p, [['mine', 41, 101, 700, 200, { type: 'Group', shapes: [Object.assign({ id: '80', name: callouts[0], left: 501, top: 101, width: 200, height: 100, rotation: 0, line: null }, callouts[5])] }]]);
+      t.eq(await check(p), [], 'in a group of your own');
+    }
+  },
+  {
     name: 'Deck check leaves deliberate offsets alone',
     async run(t) {
       const p = await open(t);

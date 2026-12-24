@@ -95,7 +95,8 @@
     var wantNear = checks.align || checks.gaps;
     return ST.deck.walk(context, function () { return true; }).then(function (walk) {
       var here = sel.items.length ? sel.items[0].id : walk.slides.length ? walk.slides[0].id : null;
-      var looked = function (e) { return ST.state.dcScope !== "slide" || e.sid === here; };
+      // The parts of a placed assembly belong where the drawing puts them
+      var looked = function (e) { return (ST.state.dcScope !== "slide" || e.sid === here) && !e.names.some(function (n) { return /^Assembly (drawing|callouts)$/.test(n); }); };
       var list = walk.entries.filter(looked), whole = wantNear ? walk.groups.filter(looked) : [];
       whole.forEach(function (e) { e.shape.load(ST.edges.props(["name", "type", "left", "top", "width", "height"])); });
       var frames = [];
