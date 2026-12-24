@@ -122,7 +122,7 @@
   }
 
   // ---------- Crop position and reset ----------
-  // fn(doc, pic, box) changes one picture. Resolves the number changed.
+  // fn(doc, pic, box, extra) changes one picture. Resolves the number changed.
   // quiet: say nothing when no pictures are selected (a crop position click with a shape selected)
   function editPictures(what, fn, done, quiet) {
     if (quiet ? !(ST.inOffice && R.supported()) : !ready()) return;
@@ -133,10 +133,10 @@
         return ST.confirmSwap(what).then(function (ok) {
           if (!ok) return null;
           var names = [];
-          return R.edit(context, function (doc) {
+          return R.edit(context, function (doc, extra) {
             var boxes = pics.map(function (s) { return { left: s.left, top: s.top, width: s.width, height: s.height, name: s.name, id: s.id }; });
             var els = R.matchShapes(doc, boxes, ["pic"]), n = 0;
-            els.forEach(function (el, i) { if (el && fn(doc, el, R.readBox(el) || boxes[i])) { n++; names.push(boxes[i].name); } });
+            els.forEach(function (el, i) { if (el && fn(doc, el, R.readBox(el) || boxes[i], extra)) { n++; names.push(boxes[i].name); } });
             return { count: n };
           }).then(function (r) { return ST.crop.selectNames(context, r.slideId, names).then(function () { return r.count; }); });
         }).then(function (n) {
@@ -149,7 +149,8 @@
   }
   function moveCrop(i, quiet) {
     var f = factors(i);
-    editPictures("move the crop", function (doc, pic) {
+    editPictures("move the crop", function (doc, pic, box, extra) {
+      ST.crop.aim(pic, extra, f);
       var c = R.readCrop(pic), m = movedCrop(c, f);
       if (["l", "t", "r", "b"].every(function (k) { return Math.abs(m[k] - c[k]) < 1e-5; })) return false;
       writeCrop(doc, pic, m); return true;

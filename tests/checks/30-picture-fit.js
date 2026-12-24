@@ -63,6 +63,16 @@ module.exports = [
         src.removeAttribute('t'); src.setAttribute('b', '50000');
         x.s.bytes = new TextEncoder().encode(new XMLSerializer().serializeToString(x.doc)); __fixture = R.bytesToB64(R.writeZip(x.f));
         out.moved = [await fit('pic', 0, tall), await fit('pic', 0, wide)];
+        // Clicked while only the sides are trimmed: the next grid trims from the bottom
+        await fit('pic', 0, wide); await fit('pic', 0, tall);
+        __m.byId('pic').left = 700; __m.sel = ['pic']; ST.openTool('images'); ST.refreshSelection(); await new Promise(d => setTimeout(d, 300));
+        const at = i => new Promise(d => { document.querySelectorAll('#imgPos button')[i].click(); setTimeout(d, 400); });
+        out.clicked = [await crop(0)]; await at(7); await at(3);
+        out.clicked.push(await crop(0), await fit('pic', 0, wide), await fit('pic', 0, tall));
+        // Frames whose crops round awkwardly still lead back to the whole picture
+        await fit('pic', 0, own); let lost = 0;
+        for (const f of [[0, 0, 70, 170], [0, 0, 330, 47], [0, 0, 123, 170], [0, 0, 900, 47], [0, 0, 77, 191]]) { await fit('pic', 0, f); if ((await fit('pic', 0, own)).some(v => v > 0.001)) lost++; }
+        out.lost = lost;
         // Crop position, on a picture a quarter cropped each side: trimmed inside what shows
         ST.state.imgPos = 3;
         out.hand = [await fit('pic2', 1, tall), await fit('pic2', 1, wide), await fit('pic2', 1, own)];
@@ -75,6 +85,8 @@ module.exports = [
       });
       t.eq(r.centre, [[0.375, 0, 0.375, 0], [0, 0.25, 0, 0.25], [0, 0, 0, 0]], 'tall, wide, own shape');
       t.eq(r.moved, [[0.375, 0, 0.375, 0], [0, 0, 0, 0.5]], 'a crop moved to the top stays there');
+      t.eq(r.clicked, [[0.375, 0, 0.375, 0], [0, 0, 0.75, 0], [0, 0.5, 0, 0], [0, 0, 0.75, 0]], 'a click counts on the next grid too');
+      t.eq(r.lost, 0, 'round trips that zoomed in');
       t.eq(r.hand, [[0.25, 0, 0.625, 0], [0.25, 0.25, 0.25, 0.25], [0.25, 0, 0.25, 0]], 'the hand crop never opens up');
       t.eq([r.selected, r.shared], [['pic'], null], 'selected again only when the name is clear');
     }
@@ -184,6 +196,38 @@ module.exports = [
       await q.evaluate(() => { window.__refuse = true; });
       await click(q, '#fit');
       t.ok(/^Couldn't crop the pictures/.test(await toast(q)), 'a refused change is not called fitted: ' + await toast(q));
+    }
+  },
+  {
+    name: 'a picture with the same name elsewhere, and blank padding, are fitted on their own terms',
+    async run(t) {
+      const p = await open(t);
+      const r = await p.evaluate(async () => {
+        const R = ST.rebuild;
+        const parse = async () => { const f = (await ST.zip.readZip(ST.zip.b64ToBytes(__fixture), n => /\.(xml|rels)$/.test(n) ? true : 'raw')).map(x => x.raw ? x : { name: x.name, text: x.text }); return { f, get: n => f.filter(x => n.test(x.name))[0] }; };
+        const pack = z => { __fixture = R.bytesToB64(R.writeZip(z.f.map(x => x.raw ? x : { name: x.name, bytes: new TextEncoder().encode(x.text) }))); };
+        const fit = async f => {
+          const s = __m.byId('pic'), box = { left: 0, top: 0, width: f[0], height: f[1] };
+          await PowerPoint.run(c => ST.crop.place(c, [s], b => Object.assign(b[0], box), 'Fitted', '')); Object.assign(s, box);
+          const k = R.readCrop(new DOMParser().parseFromString((await parse()).get(/slides\/slide1\.xml$/).text, 'application/xml').getElementsByTagNameNS(R.NS_P, 'pic')[0]);
+          return [k.l, k.t, k.r, k.b].map(v => Math.round(v * 1000) / 1000);
+        };
+        // The first picture in the slide with this crop, and an image file of its own
+        const set = async (crop, w, h, bytes) => {
+          const z = await parse(), s = z.get(/slides\/slide1\.xml$/), rels = z.get(/slides\/_rels\/slide1\.xml\.rels$/);
+          s.text = s.text.replace(/(name="Photo".*?<a:blip[^>]*\/>)(<a:srcRect[^>]*\/>)?/, '$1<a:srcRect ' + crop + '/>');
+          rels.text = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId2" Type="' + R.NS_R_DOC + '/image" Target="../media/image1.png"/></Relationships>';
+          const i = z.f.findIndex(x => /media\/image1\.png$/.test(x.name)); z.f[i] = { name: z.f[i].name, raw: false, text: bytes };
+          pack(z); Object.assign(__m.byId('pic'), { width: w, height: h });
+        };
+        const out = {};
+        await set('', 200, 100, 'one'); await fit([100, 100]);
+        await set('l="40000" r="10000"', 100, 100, 'two'); out.other = await fit([200, 100]);
+        await set('t="-50000" b="-50000"', 100, 100, 'three'); out.padded = await fit([50, 100]);
+        return out;
+      });
+      t.eq(r.other, [0.4, 0.25, 0.1, 0.25], 'its own hand crop is kept');
+      t.eq(r.padded, [0.375, 0, 0.375, 0], 'the blank bands go');
     }
   }
 ];

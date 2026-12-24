@@ -32,12 +32,31 @@
   // shows now, so nothing cropped out by hand comes back, and from Crop position (Images).
   // fits remembers what showed before the first fit, so trying one grid after another doesn't
   // trim more each time, and a crop moved in between keeps its place. Kept until the panel closes.
-  var fits = {};
-  function fitKey(name, c) { return name + "|" + (c.l + c.r).toFixed(3) + "|" + (c.t + c.b).toFixed(3); }
+  var fits = [];
+  // The latest fit of this picture that trimmed as much each way, and within what showed then
+  function pastFit(key, c) {
+    return fits.filter(function (p) {
+      return p.key === key && Math.abs(p.x - c.l - c.r) < 0.0001 && Math.abs(p.y - c.t - c.b) < 0.0001 &&
+        ["l", "t", "r", "b"].every(function (k) { return c[k] > p.from[k] - 0.001; });
+    }).pop();
+  }
+  // Which picture this is on any copy of the slide: its name and its image file's checksum
+  function pictureKey(el, extra) {
+    var file = function (n) { return extra.files.filter(function (f) { return f.name === n; })[0] || {}; };
+    var blip = kid(kid(el, NS_P, "blipFill"), NS_A, "blip"), id = blip && blip.getAttributeNS(R.NS_R_DOC, "embed");
+    var rel = R.relations(file(R.relsPath(extra.partName)).text).filter(function (r) { return r.id === id; })[0];
+    return R.cNvPr(el).getAttribute("name") + "|" + (rel ? file(R.resolvePath(extra.partName, rel.target)).crc : "");
+  }
+  // A Crop position click on a fitted picture. A direction with nothing trimmed yet has no crop to
+  // move, so the next fit uses the click there. The middle leaves that direction as it was.
+  function aim(el, extra, f) {
+    var past = pastFit(pictureKey(el, extra), R.readCrop(el));
+    if (past) past.f = { x: f.x === 0.5 ? past.f.x : f.x, y: f.y === 0.5 ? past.f.y : f.y };
+  }
   function fitCrop(pic, frame) {
-    var c = pic.crop, past = fits[fitKey(pic.name, c)];
-    if (past && !["l", "t", "r", "b"].every(function (k) { return c[k] >= past.from[k] - 0.001; })) past = null;
-    var from = past ? past.from : c, f = past ? past.f : ST.picture.factors(ST.state.imgPos);
+    var c = pic.crop, past = pastFit(pic.key, c);
+    // Blank space around a picture is a crop below 0, and there is nothing to keep there
+    var from = past ? past.from : { l: Math.max(0, c.l), t: Math.max(0, c.t), r: Math.max(0, c.r), b: Math.max(0, c.b) }, f = past ? past.f : ST.picture.factors(ST.state.imgPos);
     var cutX = c.l + c.r - from.l - from.r, cutY = c.t + c.b - from.t - from.b;
     f = { x: cutX > 0.001 ? (c.l - from.l) / cutX : f.x, y: cutY > 0.001 ? (c.t - from.t) / cutY : f.y };
     // Shares of the whole picture that show, before and after
@@ -46,7 +65,7 @@
     var k = Math.max(frame.width / (W * vx), frame.height / (H * vy));
     var x = vx - frame.width / (W * k), y = vy - frame.height / (H * k);
     var out = { l: from.l + x * f.x, r: from.r + x * (1 - f.x), t: from.t + y * f.y, b: from.b + y * (1 - f.y) };
-    fits[fitKey(pic.name, out)] = { from: from, f: f };
+    fits.push({ key: pic.key, x: out.l + out.r, y: out.t + out.b, from: from, f: f });
     return out;
   }
 
@@ -74,13 +93,13 @@
   // picture is trimmed as fitCrop says. Resolves { cropped, missed, slideId } with missed as jobs.
   function apply(context, jobs) {
     var missed = [];
-    return R.edit(context, function (doc) {
+    return R.edit(context, function (doc, extra) {
       // Shape values are already in points
       var pics = jobs.map(function (j) { var s = j.shape; return { left: s.left, top: s.top, width: s.width, height: s.height, name: s.name, id: s.id }; });
       var els = R.matchShapes(doc, pics, ["pic"]), done = 0;
       els.forEach(function (el, i) {
         if (!el) { missed.push(jobs[i]); return; }
-        var p = pics[i]; p.crop = readCrop(el);
+        var p = pics[i]; p.crop = readCrop(el); p.key = pictureKey(el, extra);
         var f = jobs[i].frame, a = jobs[i].anchor;
         writePicture(doc, el, f, a ? cropFor(p, f, a) : fitCrop(p, f));
         done++;
@@ -179,6 +198,6 @@
     });
   }
 
-  ST.crop = { cropFor: cropFor, writeZip: R.writeZip, crc32: R.crc32, bytesToB64: R.bytesToB64, canCrop: R.supported, pictureFlags: pictureFlags, resize: resize, place: place, selectNames: selectNames,
+  ST.crop = { cropFor: cropFor, writeZip: R.writeZip, crc32: R.crc32, bytesToB64: R.bytesToB64, canCrop: R.supported, pictureFlags: pictureFlags, resize: resize, place: place, aim: aim, selectNames: selectNames,
               _readCrop: readCrop, _writePicture: writePicture };
 })();
