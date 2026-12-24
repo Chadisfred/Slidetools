@@ -81,7 +81,8 @@ module.exports = [
     t.eq([await p.locator("#asNames").count(), await p.locator("#asScene canvas").count()], [0, 1], "real materials");
   } },
   { name: "Material colours: opens on a curved cut, every cut and the slider draw, the guide's style has no curve", async run(t) {
-    const p = await edit(t), look = () => p.locator("#asScene canvas").screenshot().then(b => b.toString("base64")), chosen = () => p.$$eval('#asCut [aria-pressed="true"]', q => q.map(b => b.dataset.v));
+    // Without a graphics card one drawing of the curved cut can take over 20 s, and the picture waits for it
+    const p = await edit(t), look = () => p.locator("#asScene canvas").screenshot({ timeout: 90000 }).then(b => b.toString("base64")), chosen = () => p.$$eval('#asCut [aria-pressed="true"]', q => q.map(b => b.dataset.v));
     await p.click("#asColour"); await p.click('#asLook [data-v="solid"]'); await p.waitForSelector("#asScene canvas"); await p.waitForTimeout(3000);
     t.eq(await chosen(), ["curved"], "curved first");
     const curved = await look(), cuts = [];
