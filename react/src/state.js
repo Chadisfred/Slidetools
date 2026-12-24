@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 
 const ST = window.ST, L = ST.assemblyLib;
 export const MATERIALS = L.LIB;
-const SLIDE = { w: 960, h: 540, m: 36 };
+const SLIDE = { w: 960, h: 540 };
 const DEFAULTS = { labels: "text", units: "both", view: "section", side: "right", out: "slide", pt: "14", fast: true, studs: "4", font: "" };
 
 // Layers get a key once, so React and Motion can follow a layer as it moves
@@ -16,8 +16,10 @@ function starter(type, i) {
 }
 function answer(S) { Object.assign(S, { type: L.typeOf(S.A), layers: L.build(S.A), interior: S.A.kind === "int", sel: -1, start: -1 }); }
 
-// What the panel left for the window: the last assembly, the text size and the deck's body font (js/tools/assembly.js)
+// What the panel left for the window: the last assembly, the text size, the deck's body font and the grid area (js/tools/assembly.js)
 function handed() { try { return JSON.parse(localStorage.getItem("slideToolsAssembly")) || {}; } catch { return {}; } }
+// Where the panel will place it: the grid area, or the slide less half an inch
+const AREA = handed().area || { x: 36, y: 36, w: 888, h: 468 };
 
 function first() {
   const { st, pt, font } = handed(), extra = { font: font || "", ...(pt && { pt: String(pt) }) };
@@ -93,12 +95,13 @@ export function useBuilder(before) {
   };
 }
 
-// The drawing on a 16:9 slide, as it will be placed
-export function sheetSvg(S) {
-  const A = ST.assembly, { w, h, m } = SLIDE, t = A.fit(S, w - 2 * m, h - 2 * m, +S.pt);
-  const svg = A.draw(S.out === "drawing" ? S : { ...S, ks: t.ks }, true);
-  const inner = svg.replace(/^<svg /, `<svg x="${((w - t.w) / 2).toFixed(2)}" y="${((h - t.h) / 2).toFixed(2)}" `)
+// The drawing on a 16:9 slide, as it will be placed, and what to say when its callouts leave it no room
+export function sheetOf(S) {
+  const A = ST.assembly, { w, h } = SLIDE, a = AREA, t = A.fit(S, a.w, a.h, +S.pt);
+  const svg = A.draw(S.out === "drawing" ? S : { ...S, ks: t.ks, lay: t.lay }, true);
+  const inner = svg.replace(/^<svg /, `<svg x="${(a.x + (a.w - t.w) / 2).toFixed(2)}" y="${(a.y + (a.h - t.h) / 2).toFixed(2)}" `)
     .replace(/ width="[\d.]+" height="[\d.]+"/, ` width="${t.w.toFixed(2)}" height="${t.h.toFixed(2)}"`);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#fff"/>${inner}` +
-    `<rect x="${m}" y="${m}" width="${w - 2 * m}" height="${h - 2 * m}" fill="none" stroke="#C9CDD6" stroke-dasharray="4 4" stroke-width="0.6"/></svg>`;
+  const problem = t.fits ? "" : A.noRoom(S, a.w, a.h, +S.pt);
+  return { problem, svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#fff"/>${inner}` +
+    `<rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" fill="none" stroke="#C9CDD6" stroke-dasharray="4 4" stroke-width="0.6"/></svg>` };
 }

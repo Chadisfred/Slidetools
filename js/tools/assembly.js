@@ -11,7 +11,7 @@
   var defaults = { asPt: "14", asFit: "grid", asLast: "" };
   ST.addDefaults(defaults);
 
-  var STORE = "slideToolsAssembly"; // what the dialog opens with, and the slide's space
+  var STORE = "slideToolsAssembly"; // what the dialog opens with, and the grid area it previews
   var MARGIN = 36; // points around the slide when the grid area isn't set
   var GROUP = "Assembly callouts", PICTURE = "Assembly drawing";
   // On both shapes: TAG holds { id, kind, pt, k, size, mid, area, own, n }, TAG_0 to TAG_(n - 1) the settings in parts, as a tag holds a limited length
@@ -142,6 +142,7 @@
                 box = gridBox(ST.anim.slideSize(extra.files));
                 if (Math.abs(box.w - box0.w) > 0.5 || Math.abs(box.h - box0.h) > 0.5) fit = ST.assembly.fit(st2, box.w, box.h, pt);
               }
+              if (!was && !fit.fits) { problem = ST.assembly.noRoom(st2, box.w, box.h, pt); return { count: 0 }; }
               var at = was ? spot(fit, was.mid, box) : { x: box.x + (box.w - fit.w) / 2, y: box.y + (box.h - fit.h) / 2 };
               var b0 = fit.map(fit.parts.body[0], fit.parts.body[1]);
               var pb = { x: at.x + b0[0], y: at.y + b0[1], w: (fit.parts.body[2] - fit.parts.body[0]) * fit.k, h: (fit.parts.body[3] - fit.parts.body[1]) * fit.k };
@@ -168,7 +169,7 @@
           if (res === null || res === undefined) return;
           if (problem) { if (target) sizeForLast(pt); ST.toast(problem, true); return; }
           if (!res.count) { ST.toast("Couldn't place the assembly.", true); return; }
-          if (was && !fits(fit, target.size)) ST.toast("Updated the assembly, but its callouts don't fit the slide. Edit it again with a smaller text size or Numbers.", true);
+          if (was && !fit.fits) ST.toast("Updated the assembly, but its callouts don't fit the slide. Edit it again with a smaller text size or the other callout style.", true);
           else if (was && fit.k < fit.scale * 0.99) ST.toast("Updated the assembly. The drawing is smaller, so its callouts fit the slide.");
           else ST.toast(!was ? "Placed the assembly. Its callouts are grouped, so the drawing and the callouts move apart."
             : was.callouts ? "Updated the assembly." : "Updated the assembly and added its callouts. Delete any loose callouts left from before.");
@@ -201,11 +202,15 @@
   // Adds scale, the scale asked for, so a later edit can go back to it.
   function refit(st, pt, was, target) {
     var A = ST.assembly, scale = sort(st) === target.sort ? was.k : A.fit(st, was.area[0], was.area[1], pt).k * was.size, k = scale, fit;
-    do { fit = A.fit(st, 0, 0, pt, k); k *= 0.96; } while (!fits(fit, target.size) && k > scale / 2);
+    do {
+      // As it was laid out for its area, or else in any way that fits the slide
+      fit = A.fit(st, was.area[0], was.area[1], pt, k);
+      if (!fit.fits) fit = A.fit(st, target.size.w, target.size.h, pt, k);
+      k *= 0.96;
+    } while (!fit.fits && k > scale / 2);
     fit.scale = scale;
     return fit;
   }
-  function fits(fit, size) { return fit.w <= size.w && fit.h <= size.h; }
   // Where it goes: the middle of the drawing stays, moved only as far as it takes to keep the callouts on the slide
   function spot(fit, mid, size) {
     var b = fit.parts.body, m = fit.map((b[0] + b[2]) / 2, (b[1] + b[3]) / 2);
@@ -332,7 +337,7 @@
   function open(st, pt, target) {
     if (!ST.needOffice()) return;
     if (!ST.require(Office.context.requirements.isSetSupported("DialogApi", "1.1"), "open the assembly builder", "DialogApi 1.1")) return;
-    try { localStorage.setItem(STORE, JSON.stringify({ st: st, pt: pt, font: ST.theme.fontsOf(ST.theme.cached()).body || "" })); } catch (e) { /* the dialog starts fresh */ }
+    try { localStorage.setItem(STORE, JSON.stringify({ st: st, pt: pt, font: ST.theme.fontsOf(ST.theme.cached()).body || "", area: target || ST.state.asFit === "selection" ? null : gridBox({ w: 960, h: 540 }) })); } catch (e) { /* the dialog starts fresh */ }
     var url = location.href.replace(/[^/]*([?#].*)?$/, "") + "assembly.html?v=" + encodeURIComponent(ST.version || "");
     Office.context.ui.displayDialogAsync(url, { height: 88, width: 86, displayInIframe: false }, function (r) {
       if (r.status !== Office.AsyncResultStatus.Succeeded) { ST.toast("The builder couldn't open: " + ST.reason(r.error), true); return; }
