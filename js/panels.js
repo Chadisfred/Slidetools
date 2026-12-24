@@ -379,7 +379,7 @@
     } });
     items.push({ label: "Measure to the outline", checked: !!ST.state.edgeOutline, action: function () {
       ST.state.edgeOutline = !ST.state.edgeOutline; ST.save();
-      ST.toast(ST.state.edgeOutline ? "Size, Snap and Grid Fit now place the outside of each outline on the line." : "Size, Snap and Grid Fit now place each shape's own edge on the line.");
+      ST.toast(ST.state.edgeOutline ? "Size, Snap, Position and Grid Fit now place the outside of each outline on the line." : "Size, Snap, Position and Grid Fit now place each shape's own edge on the line.");
     } });
     if (layout.stacked) {
       items.push({ label: "Unfold all", action: function () { layout.folded = {}; saveLayout(); applyAll(); } });
