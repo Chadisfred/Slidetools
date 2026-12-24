@@ -9,7 +9,9 @@ import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeome
 import { dice } from "./parts.js";
 
 const SMALL = 560, scaleOf = width => width < SMALL ? 1.1 : 1.6, HOT = "#FFE0A3", TINT = { batt: "#E1E3C6", board: "#E1E3C6" }, HATCH = { membrane: 9, poly: 9, abi: 3.6 }; // hatch spacing in points
-const pens = {}, pen = px => pens[px] ??= new LineMaterial({ color: 0, linewidth: px });
+const pens = {}, pen = (px, color = 0) => pens[px + "/" + color] ??= new LineMaterial({ color, linewidth: px });
+// Lines of an even width on the page, from runs of [x, y, z, x2, y2, z2]
+export const strokes = (at, px, color) => { const o = new LineSegments2(new LineSegmentsGeometry().setPositions(at), pen(px, color)); o.raycast = () => null; return o; };
 
 // Light grey marks on white, one tile being 24 inches
 const marks = {
@@ -55,7 +57,7 @@ export function Ink({ part, hot }) {
     const own = part.ink || [], edges = part.look in HATCH ? null : new EdgesGeometry(part.geo, 20);
     const all = [...(edges ? [[part.look in TINT || part.many ? 0.42 : 0.84, edges.attributes.position.array]] : []), ...own];
     edges?.dispose();
-    return all.filter(q => q[1].length).map(([pt, at]) => { const o = new LineSegments2(new LineSegmentsGeometry().setPositions(at), pen(pt * scale)); o.raycast = () => null; return o; });
+    return all.filter(q => q[1].length).map(([pt, at]) => strokes(at, pt * scale));
   }, [part, scale]);
   useEffect(() => () => lines.forEach(o => o.geometry.dispose()), [lines]);
   useEffect(() => () => mat.dispose(), [mat]);

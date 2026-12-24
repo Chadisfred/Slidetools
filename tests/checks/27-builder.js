@@ -80,6 +80,18 @@ module.exports = [
     await p.click("#asColour"); await p.waitForTimeout(500);
     t.eq([await p.locator("#asNames").count(), await p.locator("#asScene canvas").count()], [0, 1], "real materials");
   } },
+  { name: "Material colours: opens on a curved cut, every cut and the slider draw, the guide's style has no curve", async run(t) {
+    const p = await edit(t), look = () => p.locator("#asScene canvas").screenshot().then(b => b.toString("base64")), chosen = () => p.$$eval('#asCut [aria-pressed="true"]', q => q.map(b => b.dataset.v));
+    await p.click("#asColour"); await p.click('#asLook [data-v="solid"]'); await p.waitForSelector("#asScene canvas"); await p.waitForTimeout(3000);
+    t.eq(await chosen(), ["curved"], "curved first");
+    const curved = await look(), cuts = [];
+    for (const v of ["straight", "diagonal"]) { await p.click(`#asCut [data-v="${v}"]`); await p.waitForTimeout(1200); cuts.push(await look()); }
+    t.eq(new Set([curved, ...cuts]).size, 3, "three different cuts");
+    await p.locator('#asScene [role="slider"]').focus(); await p.keyboard.press("End"); await p.waitForTimeout(2500);
+    t.eq(await look() !== cuts[1], true, "pulled apart");
+    await p.click('#asCut [data-v="curved"]'); await p.click("#asColour"); await p.waitForTimeout(800);
+    t.eq([await p.locator('#asCut [data-v="curved"]').count(), await chosen()], [0, ["straight"]], "back in the guide's style");
+  } },
   { name: "Phone: settings in a pull up panel, nothing wider than the screen", async run(t) {
     const p = await edit(t, { width: 390, height: 844 });
     t.eq(await p.evaluate(() => document.documentElement.scrollWidth), 390, "width");
