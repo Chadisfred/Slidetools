@@ -28,11 +28,26 @@
     return { l: x[0], r: x[1], t: y[0], b: y[1] };
   }
 
-  // The picture scaled so all that shows now fits inside the frame, in the middle. Cropping
-  // from there keeps as much in view as the frame allows, however far the picture moves.
-  function centredIn(pic, frame) {
-    var k = Math.min(frame.width / pic.width, frame.height / pic.height), w = pic.width * k, h = pic.height * k;
-    return { left: frame.left + (frame.width - w) / 2, top: frame.top + (frame.height - h) / 2, width: w, height: h, crop: pic.crop };
+  // Crop for a picture that fills a new frame wherever it is. It is trimmed only inside what
+  // shows now, so nothing cropped out by hand comes back, and from Crop position (Images).
+  // fits remembers what showed before the first fit, so trying one grid after another doesn't
+  // trim more each time, and a crop moved in between keeps its place. Kept until the panel closes.
+  var fits = {};
+  function fitKey(name, c) { return name + "|" + (c.l + c.r).toFixed(3) + "|" + (c.t + c.b).toFixed(3); }
+  function fitCrop(pic, frame) {
+    var c = pic.crop, past = fits[fitKey(pic.name, c)];
+    if (past && !["l", "t", "r", "b"].every(function (k) { return c[k] >= past.from[k] - 0.001; })) past = null;
+    var from = past ? past.from : c, f = past ? past.f : ST.picture.factors(ST.state.imgPos);
+    var cutX = c.l + c.r - from.l - from.r, cutY = c.t + c.b - from.t - from.b;
+    f = { x: cutX > 0.001 ? (c.l - from.l) / cutX : f.x, y: cutY > 0.001 ? (c.t - from.t) / cutY : f.y };
+    // Shares of the whole picture that show, before and after
+    var vx = 1 - from.l - from.r, vy = 1 - from.t - from.b;
+    var W = pic.width / (1 - c.l - c.r), H = pic.height / (1 - c.t - c.b);
+    var k = Math.max(frame.width / (W * vx), frame.height / (H * vy));
+    var x = vx - frame.width / (W * k), y = vy - frame.height / (H * k);
+    var out = { l: from.l + x * f.x, r: from.r + x * (1 - f.x), t: from.t + y * f.y, b: from.b + y * (1 - f.y) };
+    fits[fitKey(pic.name, out)] = { from: from, f: f };
+    return out;
   }
 
   // ---------- Slide XML ----------
@@ -56,7 +71,7 @@
   }
 
   // jobs: [{ shape, frame, anchor }] where frame is the new size in points. With no anchor the
-  // picture is centred in its new frame. Resolves { cropped, missed }.
+  // picture is trimmed as fitCrop says. Resolves { cropped, missed, slideId } with missed as jobs.
   function apply(context, jobs) {
     var missed = [];
     return R.edit(context, function (doc) {
@@ -64,14 +79,26 @@
       var pics = jobs.map(function (j) { var s = j.shape; return { left: s.left, top: s.top, width: s.width, height: s.height, name: s.name, id: s.id }; });
       var els = R.matchShapes(doc, pics, ["pic"]), done = 0;
       els.forEach(function (el, i) {
-        if (!el) { missed.push(jobs[i].shape.name || "a picture"); return; }
+        if (!el) { missed.push(jobs[i]); return; }
         var p = pics[i]; p.crop = readCrop(el);
         var f = jobs[i].frame, a = jobs[i].anchor;
-        writePicture(doc, el, f, a ? cropFor(p, f, a) : cropFor(centredIn(p, f), f, { x: 0.5, y: 0.5 }));
+        writePicture(doc, el, f, a ? cropFor(p, f, a) : fitCrop(p, f));
         done++;
       });
       return { count: done };
-    }).then(function (r) { return { cropped: r.count, missed: missed }; });
+    }).then(function (r) { return { cropped: r.count, missed: missed, slideId: r.slideId }; });
+  }
+
+  // After a slide swap, selects the shapes with these names on the new copy. Selects nothing
+  // when another shape shares a name, since the wrong one could be picked.
+  function selectNames(context, slideId, names) {
+    if (!slideId || !names.length || !ST.supports("1.5")) return Promise.resolve();
+    var slide = context.presentation.slides.getItem(slideId), shapes = slide.shapes;
+    shapes.load("items/id,items/name");
+    return context.sync().then(function () {
+      var ids = shapes.items.filter(function (x) { return names.indexOf(x.name) >= 0; }).map(function (x) { return x.id; });
+      if (ids.length === names.length) { slide.setSelectedShapes(ids); return context.sync(); }
+    }).catch(function () {});
   }
 
   // ---------- Shared by Size, Grid Fit and Snap ----------
@@ -81,30 +108,41 @@
   // Runs after plain resizes have synced: crops pictures whose frame changes shape, or keeps
   // them in proportion when cropping is off, unavailable or declined.
   // plans: [{ shape, frame, keep, anchor }] where keep is the frame in proportion.
-  // Resolves { resized, cropped, kept, failed, text } with text for the end of the message.
+  // Resolves { resized, cropped, kept, failed, slideId, text } with text for the end of the message.
   function resize(context, plans) {
     var out = { resized: 0, cropped: 0, kept: 0, failed: false, text: "" }, missed = [], note = "";
     if (!plans.length) return Promise.resolve(out);
-    var on = ST.state.cropPictures !== false, can = R.supported(), jobs = [];
+    var on = ST.state.cropPictures !== false, can = R.supported();
     if (on && !can) note = " This version of PowerPoint can't crop pictures, so they kept their proportions.";
-    var keep = function (p) { setFrame(p.shape, p.keep); out.kept++; };
-    plans.forEach(function (p) {
-      if (sameShape(p.shape, p.frame)) { setFrame(p.shape, p.frame); out.resized++; }
-      else if (on && can) jobs.push(p);
-      else keep(p);
-    });
-    return context.sync().then(function () {
+    plans.forEach(function (p) { p.scales = sameShape(p.shape, p.frame); });
+    var swap = on && can && plans.some(function (p) { return !p.scales; });
+    // Pictures that move go through the same swap, even the ones that only scale. Moved first,
+    // one could land where another was and be cropped in its place.
+    var jobs = plans.filter(function (p) { return swap && !(p.scales && p.anchor); });
+    // Sizes pictures without a crop, and counts them once PowerPoint has taken the change
+    var plain = function (list) {
+      list.forEach(function (p) { setFrame(p.shape, p.scales ? p.frame : p.keep); });
+      return context.sync().then(function () { list.forEach(function (p) { if (p.scales) out.resized++; else out.kept++; }); });
+    };
+    return plain(plans.filter(function (p) { return jobs.indexOf(p) < 0; })).then(function () {
       if (!jobs.length) return;
       return ST.confirmSwap("crop pictures").then(function (ok) {
-        if (ok) return apply(context, jobs).then(function (r) { out.cropped = r.cropped; missed = r.missed; });
         // Not swapping the slide: keep the pictures in proportion instead
-        jobs.forEach(keep);
-        return context.sync();
+        if (!ok) return plain(jobs);
+        return apply(context, jobs).then(function (r) {
+          missed = r.missed; out.slideId = r.slideId;
+          jobs.forEach(function (p) { if (missed.indexOf(p) < 0) { if (p.scales) out.resized++; else out.cropped++; } });
+          // Nothing found means the slide wasn't swapped, so pictures on their way to a cell can still go there
+          if (!r.cropped) return plain(missed.filter(function (p) { return !p.anchor; }));
+        });
       });
-    }).catch(function (e) { out.failed = true; note = " " + ST.failText("crop the pictures", e); }).then(function () {
+    }).catch(function (e) { out.failed = true; 
+      // Plain shapes have moved by now, so "nothing was changed" would be wrong
+      note = " " + ST.failText("crop the pictures", e).replace(/nothing was changed/i, function (m) { return (m.charAt(0) === "N" ? "The" : "the") + " pictures weren't changed"; });
+    }).then(function () {
       out.text = (out.cropped ? " Cropped " + ST.plural(out.cropped, "picture") + " to fit." : "") +
         (out.kept ? " " + ST.plural(out.kept, "picture") + " kept " + (out.kept === 1 ? "its" : "their") + " proportions." : "") +
-        (missed.length ? " Couldn't find " + missed.join(", ") + " in the slide, so it wasn't cropped." : "") + note;
+        (missed.length ? " Couldn't crop " + missed.map(function (p) { return p.shape.name || "a picture"; }).join(", ") + ". If it's in a group, ungroup it first." : "") + note;
       return out;
     });
   }
@@ -134,13 +172,13 @@
         });
         return context.sync().then(function () { return resize(context, plans); }).then(function (r) {
           var done = items.length - plans.length + r.resized + r.cropped + r.kept;
-          ST.toast(((done ? verb + " " + ST.plural(done, "shape") + where + "." : "") + r.text).trim(), r.failed);
-          ST.refreshSelection();
+          ST.toast(((done ? verb + " " + ST.plural(done, "shape") + where + "." : "") + r.text + (r.cropped ? " Crop position in Images moves what shows." : "")).trim(), r.failed);
+          return selectNames(context, r.slideId, items.map(function (s) { return s.name; })).then(ST.refreshSelection);
         });
       });
     });
   }
 
-  ST.crop = { cropFor: cropFor, writeZip: R.writeZip, crc32: R.crc32, bytesToB64: R.bytesToB64, canCrop: R.supported, pictureFlags: pictureFlags, resize: resize, place: place,
+  ST.crop = { cropFor: cropFor, writeZip: R.writeZip, crc32: R.crc32, bytesToB64: R.bytesToB64, canCrop: R.supported, pictureFlags: pictureFlags, resize: resize, place: place, selectNames: selectNames,
               _readCrop: readCrop, _writePicture: writePicture };
 })();

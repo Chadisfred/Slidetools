@@ -35,30 +35,48 @@ module.exports = [
       t.eq([a.box, b.box], [cell[1], cell[2]], 'the pictures fill their cells');
       t.ok(Math.abs(a.ratio - 2) < 0.03 && Math.abs(b.ratio - 4) < 0.06, 'whole pictures keep 2:1 and 4:1: ' + a.ratio + ', ' + b.ratio);
       t.ok(a.crop[1] === 0 && a.crop[3] === 0 && a.crop[0] > 0 && Math.abs(a.crop[0] - a.crop[2]) < 0.02, 'full height shows, sides trimmed evenly: ' + a.crop);
-      t.eq(await toast(p), 'Fitted 3 shapes. Cropped 2 pictures to fit.', 'message');
+      t.eq(await toast(p), 'Fitted 3 shapes. Cropped 2 pictures to fit. Crop position in Images moves what shows.', 'message');
       t.budget('Fit 3 shapes with 2 pictures: slide exports', c.exports, 1);
       t.budget('Fit 3 shapes with 2 pictures: slides inserted', c.inserts, 1);
     }
   },
   {
-    name: 'a picture fitted again shows as much as the new cell allows',
+    name: 'fitted pictures keep their focus, their hand crop and their selection',
     async run(t) {
       const p = await open(t);
       const r = await p.evaluate(async () => {
-        const out = [];
-        // Tall, then wide, then back to its own shape, far from where it started
-        for (const f of [[700, 20, 50, 100], [20, 400, 400, 100], [300, 300, 100, 50]]) {
-          const s = __m.byId('pic');
-          await PowerPoint.run(c => ST.crop.place(c, [s], b => { b[0].left = f[0]; b[0].top = f[1]; b[0].width = f[2]; b[0].height = f[3]; }, 'Fitted', ''));
-          [s.left, s.top, s.width, s.height] = f; // the stand in keeps the old frame after a swap
-          const files = await ST.zip.readZip(ST.zip.b64ToBytes(__fixture), n => /slides\/slide1\.xml$/.test(n));
-          const doc = new DOMParser().parseFromString(files.filter(x => x.text)[0].text, 'application/xml');
-          const k = ST.rebuild.readCrop(doc.getElementsByTagNameNS(ST.rebuild.NS_P, 'pic')[0]) || { l: 0, t: 0, r: 0, b: 0 };
-          out.push([k.l, k.t, k.r, k.b].map(v => Math.round(v * 1000) / 1000));
-        }
+        const R = ST.rebuild, out = {}, r3 = v => Math.round(v * 1000) / 1000;
+        const parse = async () => { const f = await ST.zip.readZip(ST.zip.b64ToBytes(__fixture), n => /\.(xml|rels)$/.test(n) ? true : 'raw'), s = f.filter(x => /slides\/slide1\.xml$/.test(x.name))[0]; return { f, s, doc: new DOMParser().parseFromString(s.text, 'application/xml') }; };
+        const crop = async i => { const k = R.readCrop((await parse()).doc.getElementsByTagNameNS(R.NS_P, 'pic')[i]); return [k.l, k.t, k.r, k.b].map(r3); };
+        // Fits one picture to a frame. The stand in keeps the old frame after a swap, so it is set here
+        const fit = async (id, i, f) => {
+          const s = __m.byId(id), box = { left: f[0], top: f[1], width: f[2], height: f[3] };
+          await PowerPoint.run(c => ST.crop.place(c, [s], b => Object.assign(b[0], box), 'Fitted', ''));
+          Object.assign(s, box);
+          return crop(i);
+        };
+        const tall = [700, 20, 50, 100], wide = [20, 400, 400, 100], own = [300, 300, 100, 50];
+        out.centre = [await fit('pic', 0, tall), await fit('pic', 0, wide), await fit('pic', 0, own)];
+        // Moved to the top by hand while wide: still at the top after a trip to another grid
+        await fit('pic', 0, wide);
+        const x = await parse(), el = x.doc.getElementsByTagNameNS(R.NS_P, 'pic')[0], src = R.kid(R.kid(el, R.NS_P, 'blipFill'), R.NS_A, 'srcRect');
+        src.removeAttribute('t'); src.setAttribute('b', '50000');
+        x.s.bytes = new TextEncoder().encode(new XMLSerializer().serializeToString(x.doc)); __fixture = R.bytesToB64(R.writeZip(x.f));
+        out.moved = [await fit('pic', 0, tall), await fit('pic', 0, wide)];
+        // Crop position, on a picture a quarter cropped each side: trimmed inside what shows
+        ST.state.imgPos = 3;
+        out.hand = [await fit('pic2', 1, tall), await fit('pic2', 1, wide), await fit('pic2', 1, own)];
+        // Selected again on the new copy, unless another shape has the name
+        __m.slides[0].shapes.items = __m.shapes;
+        const add = __m.slides.splice; __m.slides.splice = function (i, n, s) { s.shapes.items = __m.shapes; return add.call(this, i, n, s); };
+        __m.selectedAfter = null; await fit('pic', 0, tall); out.selected = __m.selectedAfter;
+        __m.byId('rect').name = 'Photo'; __m.selectedAfter = null; await fit('pic', 0, wide); out.shared = __m.selectedAfter;
         return out;
       });
-      t.eq(r, [[0.375, 0, 0.375, 0], [0, 0.25, 0, 0.25], [0, 0, 0, 0]], 'crops');
+      t.eq(r.centre, [[0.375, 0, 0.375, 0], [0, 0.25, 0, 0.25], [0, 0, 0, 0]], 'tall, wide, own shape');
+      t.eq(r.moved, [[0.375, 0, 0.375, 0], [0, 0, 0, 0.5]], 'a crop moved to the top stays there');
+      t.eq(r.hand, [[0.25, 0, 0.625, 0], [0.25, 0.25, 0.25, 0.25], [0.25, 0, 0.25, 0]], 'the hand crop never opens up');
+      t.eq([r.selected, r.shared], [['pic'], null], 'selected again only when the name is clear');
     }
   },
   {
@@ -71,7 +89,7 @@ module.exports = [
       const a = await written(p, 'Photo');
       t.ok(cell.some(c => c[0] === a.box[0] && c[1] === a.box[1]), 'on a cell corner: ' + a.box);
       t.ok(Math.abs(a.ratio - 2) < 0.03, 'not stretched: ' + a.ratio);
-      t.eq(await toast(p), 'Snapped 1 shape to the grid cells. Cropped 1 picture to fit.', 'message');
+      t.eq(await toast(p), 'Snapped 1 shape to the grid cells. Cropped 1 picture to fit. Crop position in Images moves what shows.', 'message');
       const q = await open(t, { arrSnap: 'fine', arrSnapEdges: false });
       await select(q, ['pic']);
       const c = await t.count(q, () => click(q, '#arrSnap'), 300);
@@ -121,6 +139,51 @@ module.exports = [
       const a = await written(p, 'Photo');
       t.eq([a.box, a.crop], [[100, 100, 100, 100], [0, 0, 0.5, 0]], 'the left half shows');
       t.eq(await toast(p), 'Cropped 1 picture to fit.', 'message');
+    }
+  },
+  {
+    name: 'pictures that trade places each keep their own picture',
+    async run(t) {
+      const p = await open(t);
+      // Both named Photo. The first only moves, onto the second's spot. The second is cropped
+      await p.evaluate(async () => {
+        const f = await ST.zip.readZip(ST.zip.b64ToBytes(__fixture), n => /\.(xml|rels)$/.test(n) ? true : 'raw'), s = f.filter(x => /slides\/slide1\.xml$/.test(x.name))[0];
+        s.bytes = new TextEncoder().encode(s.text.replace('name="Cropped photo"', 'name="Photo"'));
+        __fixture = ST.rebuild.bytesToB64(ST.rebuild.writeZip(f));
+        const a = __m.byId('pic'), b = __m.byId('pic2'); b.name = 'Photo';
+        await PowerPoint.run(c => ST.crop.place(c, [a, b], x => { x[0].top = 300; Object.assign(x[1], { top: 100, width: 100 }); }, 'Fitted', ''));
+      });
+      const boxes = await p.evaluate(async () => {
+        const f = await ST.zip.readZip(ST.zip.b64ToBytes(__fixture), n => /slides\/slide1\.xml$/.test(n)), R = ST.rebuild;
+        const doc = new DOMParser().parseFromString(f.filter(x => x.text)[0].text, 'application/xml');
+        return Array.from(doc.getElementsByTagNameNS(R.NS_P, 'pic')).map(e => { const b = R.readBox(e); return [b.top, b.width]; });
+      });
+      t.eq(boxes, [[300, 200], [100, 100]], 'top and width of each');
+      t.eq(await toast(p), 'Fitted 2 shapes. Cropped 1 picture to fit. Crop position in Images moves what shows.', 'message');
+    }
+  },
+  {
+    name: 'a picture that cannot be cropped, or a refused change, is reported truthfully',
+    async run(t) {
+      const p = await open(t);
+      const cell = (await cells(p))[0];
+      // Not among the slide's own pictures, as when it is inside a group
+      await p.evaluate(() => { Object.assign(__m.byId('pic'), { name: 'Grouped', id: 'pic', left: 11, top: 12 }); });
+      await select(p, ['pic']);
+      await click(p, '#fit');
+      const s = await shape(p, 'pic');
+      t.ok(s[0] === cell[0] && s[1] === cell[1] && Math.abs(s[2] / s[3] - 2) < 0.001, 'still goes to its cell, in proportion: ' + s);
+      t.eq(await toast(p), "Fitted 1 shape. 1 picture kept its proportions. Couldn't crop Grouped. If it's in a group, ungroup it first.", 'message');
+      const q = await open(t, { cropPictures: false });
+      await q.evaluate(() => {
+        const run = PowerPoint.run; let n = 0;
+        PowerPoint.run = task => run.call(PowerPoint, c => { const sync = c.sync; c.sync = () => __refuse && ++n === 3 ? Promise.reject(Object.assign(new Error('no'), { code: 'GeneralException' })) : sync.call(c); return task(c); });
+        window.__refuse = false;
+      });
+      await select(q, ['pic']);
+      await q.evaluate(() => { window.__refuse = true; });
+      await click(q, '#fit');
+      t.ok(/^Couldn't crop the pictures/.test(await toast(q)), 'a refused change is not called fitted: ' + await toast(q));
     }
   }
 ];
