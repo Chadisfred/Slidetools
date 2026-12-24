@@ -75,7 +75,8 @@ Click a button to open that tool. The other tools close, so there is little scro
 2. The panel follows the selection. Selecting a picture opens Images, a table opens Tables, a chart opens Charts, and clicking into text opens Typography. Selecting shapes never changes what is open. The matching button, or its group, gets a dashed outline either way, and Open tools with the selection in the settings menu turns the opening off.
 3. Show all tools in one list, in the settings menu, brings back the stacked view, where each tool folds and unfolds on its own.
 4. Plain numbers are steps of g, in the settings menu, makes a plain number in Size, Position and Copies mean steps of g instead of inches, so `1.5` is `1.5g` and `w+1` is the width plus one step. Numbers that multiply stay plain (`w*2` doubles), typed units such as `1in` or `12pt` always win, and the readouts and ruler show g first with inches in their tooltips.
-5. Measure to the outline, in the settings menu, makes Size, Snap and Grid Fit work with the box you see. PowerPoint centres an outline on the edge, so a 1 pt outline shows 0.5 pt outside each side. With this on, a typed size and a snapped edge include the outline. Grid's Draw on slide makes shapes without outlines unless Draw without outlines is turned off.
+5. Measure to the outline, in the settings menu, makes Size, Snap, Position and Grid Fit work with the box you see. PowerPoint centres an outline on the edge, so a 1 pt outline shows 0.5 pt outside each side. With this on, a typed size and a snapped edge include the outline. Grid's Draw on slide makes shapes without outlines unless Draw without outlines is turned off.
+6. Check this PowerPoint, in the settings menu, tries turning, outlines, snapping, placing a picture and cropping on a scratch slide, removes the slide and lists what passed, with the versions, to copy. Scripts get the same results from `ST.selfcheck.run()`.
 
 Every tool header has the same controls:
 
@@ -127,6 +128,7 @@ Tips:
 5. After drawing, the new shapes are selected. With Group shapes after drawing on, they're grouped first. Both need a recent version of PowerPoint.
 6. Choose None for a gap to put cells edge to edge.
 7. Column ratio and Row ratio make unequal columns and rows. Type `2:1:1` for a first column twice as wide as the other two. The number of parts sets Columns or Rows, and changing the count by hand clears the ratio.
+8. Fit crops pictures to fill their cells and never stretches them. It trims from Crop position in Images, the centre unless you change it, and never brings back what you cropped out by hand. Trying another grid starts again from what showed before, until the panel closes. To keep a head or a tower in view, select the picture and click a Crop position. The next grid keeps that choice, and pictures fitted for the first time start from the last one clicked. This replaces the slide with an edited copy, as Size does when it crops. With Crop pictures to fit off, or if you cancel that message, each picture stays whole and in proportion inside its cell. A group takes its cell's size as a whole, so ungroup a photo and its caption first.
 
 ### Position
 
@@ -145,6 +147,7 @@ Tips:
 3. Aligning a single shape to the selection aligns it to the grid area instead.
 4. Copy position and size: select a shape and click Copy. The panel shows its position and size until it is closed. Go to another slide, select one or more shapes, choose Position, Size or Both, and click Paste.
 5. At More, Paste from chooses which point lines up when the sizes differ. Centre places shapes on the copied shape's centre, and with Size only, keeps each shape's own centre still while it is resized.
+6. Shapes turned 90 or 270 degrees are placed by the box you see. Other angles are placed by their frame from before the turn. A pasted size goes by the shape's own sides, so a turned label keeps its length along its text.
 
 ### Snap
 
@@ -157,7 +160,7 @@ Moves each selected shape's top left corner to the nearest line.
 
 1. Guides: the guides you see on the slide. That covers presentation guides (the ones you can drag on any slide, which a template usually brings with it) and guides in the current slide's layout and master. "Snap all four edges" also moves the right and bottom edges to the nearest guide.
 2. Columns: the column and row corners of the grid. "Resize to the cells it covers" also sizes the shape to span whole cells.
-3. Steps: every `g` from the grid area's top left. Can snap all four edges.
+3. Steps: every `g` from the grid area's top left. Can snap all four edges. When Snap changes a picture's frame shape, the picture is cropped the way Fit selection does it.
 4. With Guides chosen, the More level reports the guides: how many there are, their spacing, any that sit slightly off the pattern, for example "8.34722 in (1 pt right)", and where they were found. Use for grid sets the grid spacing and the grid area's left and top from the guides at full precision. Read again refreshes them after you move, add or remove guides.
 
 Guides from, at the More level, picks Presentation, Template or Both (the default). Presentation guides are read from a read only copy of the open file, so they're never changed, and only the parts of the copy that hold them are fetched. The guides found, presentation and template, are saved with the presentation, so the report shows them when you reopen the panel or the file, and snapping doesn't read the file again. Click Read again after moving guides. Template guides come from the same read, or from a copy of the slide when only Template is chosen, and are saved for each layout. If PowerPoint won't hand over the file, presentation guides can't be checked, and the report says so.
@@ -211,7 +214,7 @@ Puts pictures into shapes like a picture placeholder, and moves or resets their 
 | Level | Shows |
 | --- | --- |
 | Basic | Paste into shape, Crop position, Reset crop |
-| More | Crop pictures to fit (used by Size), Resolution |
+| More | Crop pictures to fit (used by Size, Fit selection and Snap), Resolution |
 
 Tips:
 
@@ -612,13 +615,14 @@ js/tools/animate.js      Animation tool (custom effects, stagger, presets, captu
 js/tools/images.js       Images tool (paste into shape, crop position, reset crop)
 js/tools/typography.js   Typography tool (spacing, kerning, baseline, margins, autofit)
 js/rebuild.js            In-memory slide rebuild used to crop pictures and make copies, plus zip reading and the shared theme cache
-js/crop.js               Picture cropping for Size
+js/crop.js               Picture cropping for Size, Grid Fit and Snap
 js/picture.js            Reading, resizing and crop maths for pictures, shared by Images and Elements
 js/review.js             Update all: scan the slides, review linked items and lookalikes, apply, shared by Text styles and Shape styles
 js/styleeditor.js        Style list rows and the style editor frame (name, Cancel, Save, Duplicate, Delete), shared by Text styles, Shape styles, Tables and Charts
 js/clone.js              Copy maths and slide edits for Copies
 js/shortcuts.js          Keyboard shortcuts: names each action and connects it to the tools
 js/update.js             Versions and updates in the settings menu
+js/selfcheck.js          Check this PowerPoint in the settings menu: tries the real PowerPoint on a scratch slide
 js/tools/corners.js      Corners tool
 js/tools/arrange.js      Position tool (id arrange: align, distribute, nudge, swap, copy and paste position)
 js/tools/match.js        Select similar tool (id match)

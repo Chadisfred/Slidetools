@@ -18,7 +18,7 @@ Add part of a check's name to run only matching checks, for example `node tests/
 ## What's here
 
 - `run.js` serves the add-in from the folder above, opens the panel and runs every file in `checks/`.
-- `mock-office.js` stands in for PowerPoint. It has two decks: text boxes, shapes and tables (the default), and a picture deck for the tools that rebuild a slide. It counts PowerPoint runs, syncs, slide exports, inserts and deletes.
+- `mock-office.js` stands in for PowerPoint. It has three decks: text boxes, shapes and tables (the default), a picture deck for the tools that rebuild a slide, and `live`, which keeps the shapes it is given, writes them into its exports, and throws when a property is read without being loaded, as PowerPoint does. It counts PowerPoint runs, syncs, slide exports, inserts and deletes.
 - `fixtures/` holds the small decks the simulated PowerPoint exports, as base64. `text-style-font.json` is a plain text style font that checks share (`t.FX.font` in a check, `__fx.font` in the page).
 - `checks/` holds the checks, one file per area.
 - `validate/` is described below.

@@ -357,16 +357,13 @@
   function fitSelection() {
     var grid = ST.calculate();
     if (!grid.valid) { ST.toast("The grid doesn't fit its area. Check the spacing, size and number of columns and rows.", true); return; }
-    ST.withSelection(ST.edges.props(["type", "left", "top", "width", "height"]), function (context, all) {
-      return ST.edges.wrap(context, all, null, { turns: true }).then(function (items) { return fitInto(context, items, grid); });
+    var cells = grid.cols * grid.rows;
+    ST.withSelection(ST.edges.props(["id", "name", "type", "left", "top", "width", "height"]), function (context, all) {
+      if (all.length > cells) { ST.toast(all.length + " shapes are selected, but the grid has " + cells + " cells.", true); return; }
+      return ST.crop.place(context, all, function (items) { fitInto(items, grid); }, "Fitted", "");
     });
   }
-  function fitInto(context, items, grid) {
-    var cells = grid.cols * grid.rows;
-    if (items.length > cells) {
-      ST.toast(items.length + " shapes are selected, but the grid has " + cells + " cells.", true);
-      return;
-    }
+  function fitInto(items, grid) {
     // Read order: top to bottom, then left to right within each row
     items.sort(function (a, b) { return a.top - b.top; });
     var ordered = [];
@@ -382,10 +379,6 @@
       s.top = yy * PT;
       s.width = grid.widths[c] * PT;
       s.height = grid.heights[r] * PT;
-    });
-    return context.sync().then(function () {
-      ST.toast("Fitted " + ST.plural(ordered.length, "shape") + ".");
-      ST.refreshSelection();
     });
   }
 

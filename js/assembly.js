@@ -1209,7 +1209,8 @@
   // ---------- Fitting a box: the drawing scaled to fit, callouts set in points ----------
   // The drawing scale k (box points per drawing point) and the callout scale ks depend on each other, because the
   // callouts take room. A few rounds settle them, so text is always pt in the box, whatever the drawing's size.
-  function fit(st, bw, bh, pt) {
+  // k0 keeps a scale the drawing already has, whatever the box.
+  function fit(st, bw, bh, pt, k0) {
     // Detail layout: callouts placed and sized as on the detail sheets, the whole scaled to fit, so text follows the scale
     if (st.out === "drawing") {
       var dst = Object.assign({}, st);
@@ -1220,7 +1221,7 @@
         dy0 = dp.box[1] - 10,
         dW = dp.box[2] - dp.box[0] + 20,
         dH = dp.box[3] - dp.box[1] + 20,
-        dk = Math.min(bw / dW, bh / dH);
+        dk = k0 || Math.min(bw / dW, bh / dH);
       return {
         k: dk,
         ks: 1,
@@ -1234,10 +1235,10 @@
         }
       };
     }
-    var k = 1,
+    var k = k0 || 1,
       svg = "",
       parts = null;
-    for (var r = 0; r < 12; r++) {
+    for (var r = 0; !k0 && r < 12; r++) {
       var _ks = pt / (FS * k);
       svg = draw(Object.assign({}, st, {
         ks: _ks
