@@ -21,7 +21,29 @@ Add part of a check's name to run only matching checks, for example `node tests/
 - `mock-office.js` stands in for PowerPoint. It has two decks: text boxes, shapes and tables (the default), and a picture deck for the tools that rebuild a slide. It counts PowerPoint runs, syncs, slide exports, inserts and deletes.
 - `fixtures/` holds the small decks the simulated PowerPoint exports, as base64. `text-style-font.json` is a plain text style font that checks share (`t.FX.font` in a check, `__fx.font` in the page).
 - `checks/` holds the checks, one file per area.
+- `validate/` and `powerpoint/` are described below.
 - `checks/16-release.js` fails when a file in `taskpane.html` lacks the `?v=` of `version.json`, when a script in `js/` is never loaded, or when the newest changelog entry is another version.
+
+## Checking the slide files
+
+Tools that rebuild a slide hand PowerPoint a whole file. `tests/validate` checks those files with Microsoft's Open XML validator, so a file PowerPoint might refuse or offer to repair fails the run. It needs the .NET 8 SDK. GitHub runs it after the checks.
+
+```bash
+SAVE_SLIDES=slides npm test
+dotnet run --project tests/validate slides
+```
+
+## Real PowerPoint
+
+`tests/powerpoint` runs in PowerPoint for Windows with nobody at the keyboard. The computer needs Slide Tools installed, Node.js, `npm ci`, and someone signed in to Windows with the screen unlocked. Close PowerPoint first: the runner stops if it is open.
+
+```bash
+node tests/powerpoint/run.js          # the files in this folder, before they are published
+node tests/powerpoint/run.js --live   # the published add-in
+node tests/powerpoint/run.js Colours  # only matching checks
+```
+
+It opens a scratch deck, clicks Slide Tools Panel and works the panel. PowerPoint's own automation makes the shapes and reads the results back. `tests/powerpoint/results` then holds `results.txt`, a picture of each slide, the builder's 3D view and the finished deck. Add a check to `tests/powerpoint/checks.js` when a feature depends on how PowerPoint itself behaves.
 
 ## Budgets
 

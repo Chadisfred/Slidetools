@@ -1,1 +1,5 @@
 node_modules/
+tests/powerpoint/results/
+tests/validate/bin/
+tests/validate/obj/
+slides/

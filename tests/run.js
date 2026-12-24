@@ -28,6 +28,15 @@ function serve() {
   return new Promise(r => server.listen(0, '127.0.0.1', () => r(server)));
 }
 
+// SAVE_SLIDES=folder keeps every slide the add-in hands to PowerPoint, for tests/validate to check
+const SAVE = process.env.SAVE_SLIDES;
+let saved = 0;
+async function saveSlides(p, name) {
+  const list = await p.evaluate(() => ((window.__m && __m.inserted) || []).map(i => i.b64)).catch(() => []);
+  fs.mkdirSync(SAVE, { recursive: true });
+  for (const b64 of list) fs.writeFileSync(path.join(SAVE, String(++saved).padStart(3, '0') + ' ' + name.replace(/[^\w -]+/g, '').slice(0, 80) + '.pptx'), Buffer.from(b64, 'base64'));
+}
+
 // Budgets: the most PowerPoint work an action may take. Printed after the run.
 const budgets = [];
 
@@ -101,7 +110,7 @@ const budgets = [];
         failed++;
         console.log('  FAIL  ' + name + '\n      ' + String(e.message || e).split('\n').join('\n      '));
       }
-      for (const p of pages) await p.close();
+      for (const p of pages) { if (SAVE) await saveSlides(p, name); await p.close(); }
     }
   }
 
