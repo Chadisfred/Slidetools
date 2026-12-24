@@ -13,14 +13,14 @@ All notable changes to Slide Tools are listed here, newest first. Version number
 
 1. Grid and Snap: shapes stay selected after Fit selection or Snap crops a picture, so you can try another grid.
 2. Position: a line pasted onto from another line takes its length and keeps its own direction.
-3. `ST.crop.resize` and `ST.crop.place` are the one place that sizes pictures.
+3. Size, Grid Fit and Snap share one way to size pictures, `ST.crop.resize` and `ST.crop.place`.
 
 ### Fixed
 
 1. Snap and Grid Fit no longer stop with an error on shapes turned 90 degrees, or on outlined shapes with Measure to the outline on. Not yet confirmed in PowerPoint itself.
 2. Position: align, Across, Down, Even gaps, Swap and Paste place a shape turned 90 or 270 degrees by the box you see. Before, a 200 by 100 pt shape turned 90 degrees landed 50 pt off the line. Other angles are placed by their frame as before.
 3. Position: Measure to the outline now counts here too, so the outside of an outline sits on the line and gaps are measured between outlines.
-4. Grid and Snap: Fit selection, and Snap when it resizes, crop pictures to fill their new frame instead of stretching them. With Crop pictures to fit off, pictures stay whole and in proportion.
+4. Grid and Snap: Fit selection, and Snap when it resizes, crop pictures, SVG ones included, to fill their new frame instead of stretching them. With Crop pictures to fit off, pictures stay whole and in proportion.
 5. Grid and Snap: the crop starts from Crop position in Images, never brings back what was cropped out by hand, and keeps its place when you try another grid.
 6. Size, Grid and Snap no longer count a picture as done when PowerPoint refused the change.
 

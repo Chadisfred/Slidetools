@@ -24,6 +24,17 @@ const cells = p => p.evaluate(() => {
 
 module.exports = [
   {
+    name: 'an SVG picture, which PowerPoint calls a Graphic, is cropped too',
+    async run(t) {
+      const p = await open(t);
+      await p.evaluate(() => { __m.byId('pic').type = 'Graphic'; });
+      await select(p, ['pic']);
+      await click(p, '#fit');
+      const a = await written(p, 'Photo');
+      t.ok(Math.abs(a.ratio - 2) < 0.03, 'the whole picture keeps 2:1: ' + a.ratio);
+    }
+  },
+  {
     name: 'Fit selection crops pictures and never stretches them',
     async run(t) {
       const p = await open(t);

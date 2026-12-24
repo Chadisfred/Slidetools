@@ -79,14 +79,16 @@
     R.writeBox(pic, frame);
   }
 
+  // PowerPoint calls an SVG picture, such as a placed assembly's drawing, a Graphic
+  function isPicture(type) { return type === "Image" || type === "Graphic"; }
   // Resolves to a list of booleans: true where the shape is a picture.
   function pictureFlags(context, items) {
     var ph = items.filter(function (s) { return s.type === "Placeholder"; });
-    if (!ph.length || !ST.supports("1.8")) return Promise.resolve(items.map(function (s) { return s.type === "Image"; }));
+    if (!ph.length || !ST.supports("1.8")) return Promise.resolve(items.map(function (s) { return isPicture(s.type); }));
     ph.forEach(function (s) { s.placeholderFormat.load("containedType"); });
     return context.sync().then(function () {
-      return items.map(function (s) { return s.type === "Image" || (s.type === "Placeholder" && s.placeholderFormat.containedType === "Image"); });
-    }).catch(function () { return items.map(function (s) { return s.type === "Image"; }); });
+      return items.map(function (s) { return isPicture(s.type) || (s.type === "Placeholder" && isPicture(s.placeholderFormat.containedType)); });
+    }).catch(function () { return items.map(function (s) { return isPicture(s.type); }); });
   }
 
   // jobs: [{ shape, frame, anchor }] where frame is the new size in points. With no anchor the
