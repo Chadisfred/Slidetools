@@ -26,7 +26,7 @@ export default function Scene({ b, light }) {
   // The cavity and its air space stay together, as the framing runs through both
   const [c0, c1] = A.coreRange(S.layers), stay = i => i >= c0 && i < c1;
   // How far each layer runs past the one in front. In the guide's style the cavity gets the most, to show its framing
-  const run = S.layers.map((l, i) => !ink ? (i ? 0.6 / (n - 1) : n > 1 ? 0.4 : 1) : i === c0 ? 3.4 : ST.assemblyLib.M[l.m].k === "gap" ? 0 : i ? 1 : 2.2), whole = run.reduce((a, b) => a + b, 0);
+  const run = S.layers.map((l, i) => !ink ? (i ? 0.6 / (n - 1) : n > 1 ? 0.4 : 1) : i === c0 ? 3.4 : ST.assemblyLib.M[l.m].k === "gap" ? 0 : i ? 1 : 2.2), whole = run.reduce((a, b) => a + b, 0) || 1;
   // A diagonal cut leans back up the wall. c is where each one meets the bottom, spread so every layer still shows
   let z = 0, cavity = 0, to = 0;
   const span = W + slope * H;

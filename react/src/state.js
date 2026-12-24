@@ -30,7 +30,7 @@ function first() {
 // before: the state of the page this one replaces, when a new version is published while it is open
 export function useBuilder(before) {
   const [S, set] = useState(() => before && before.layers ? before : first());
-  const live = useRef(S), past = useRef([]), future = useRef([]), lastPush = useRef(0);
+  const live = useRef(S), past = useRef([]), future = useRef([]), lastPush = useRef(0), grabbed = useRef(false);
   const show = next => { live.current = next; set(next); };
 
   // log: "yes" adds an undo step, "typing" joins quick changes into one step, "no" adds none
@@ -38,7 +38,7 @@ export function useBuilder(before) {
     const next = structuredClone(live.current), now = Date.now();
     fn(next);
     if (log === "yes" || (log === "typing" && now - lastPush.current > 900)) { past.current = [...past.current.slice(-79), live.current]; future.current = []; }
-    if (log !== "no") lastPush.current = now;
+    if (log !== "no") lastPush.current = log === "typing" ? now : 0;
     show(keyed(next));
   }
   const edit = (fn, log) => change(s => { fn(s); s.start = -1; }, log);
@@ -65,12 +65,15 @@ export function useBuilder(before) {
       s.layers.splice(at, 0, L.Ly(id)); s.sel = at; s.ins = null;
     }),
     remove: i => edit(s => { s.layers.splice(i, 1); s.sel = Math.min(s.sel, s.layers.length - 1); }),
+    putBack: (i, l) => { if (!live.current.layers.some(x => x.key === l.key)) edit(s => { s.sel = Math.min(i, s.layers.length); s.layers.splice(s.sel, 0, l); }); },
     move: (i, to) => { if (to >= 0 && to < live.current.layers.length) edit(s => { s.layers.splice(to, 0, s.layers.splice(i, 1)[0]); s.sel = to; }); },
-    reorder: keys => edit(s => {
+    // A drag is one undo step, added at its first move
+    grab: () => { grabbed.current = true; },
+    reorder: keys => { edit(s => {
       const sel = s.layers[s.sel]?.key;
       s.layers = keys.map(k => s.layers.find(l => l.key === k));
       s.sel = s.layers.findIndex(l => l.key === sel);
-    }, "no"),
+    }, grabbed.current ? "yes" : "no"); grabbed.current = false; },
     select: i => { if (i !== live.current.sel) change(s => { s.sel = i; s.ins = null; }, "no"); },
     // Guided questions. A changed answer resets the questions after it, so their defaults fit the new answer
     pick: v => change(s => {

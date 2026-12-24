@@ -79,7 +79,7 @@ function Layer({ b, l, i, framed, last, fresh }) {
     whileDrag={{ zIndex: 5, boxShadow: "var(--float)" }} data-i={i} onClick={() => select(i)} onFocus={() => select(i)}
     className={"group relative rounded-[10px] bg-card " + (on ? "shadow-chosen" : "hover:bg-field")}>
     <div data-i={i} className={"as-row min-h-11 py-1 pr-2 pl-1 " + COLS + PHONE(on) + (on ? "on" : "")}>
-      <span className="as-grip grid h-9 cursor-grab touch-none place-items-center text-muted" title="Drag to reorder" onPointerDown={e => { select(i); b.change(() => {}); drag.start(e); }}><GripVertical /></span>
+      <span className="as-grip grid h-9 cursor-grab touch-none place-items-center text-muted" title="Drag to reorder" onPointerDown={e => { select(i); b.grab(); drag.start(e); }}><GripVertical /></span>
       <Swatch id={l.m} colour={S.colour} className="h-[26px] w-10" />
       <textarea rows={1} data-f="text" value={l.text || ""} title={l.text} placeholder={i > 0 ? "Shares the callout above" : "Label"} aria-label={`Label for layer ${i + 1}`}
         onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }}
@@ -95,9 +95,9 @@ function Layer({ b, l, i, framed, last, fresh }) {
         <button data-mv="-1" className={mv} disabled={i === 0} title="Move this layer up" aria-label={`Move layer ${i + 1} up`} onClick={e => { e.stopPropagation(); move(e, -1); }}><ChevronUp /></button>
         <button data-mv="1" className={mv} disabled={last} title="Move this layer down" aria-label={`Move layer ${i + 1} down`} onClick={e => { e.stopPropagation(); move(e, 1); }}><ChevronDown /></button>
       </span>
-      <button data-del="" className={"as-x grid size-7 cursor-pointer place-items-center rounded-md text-muted hover:bg-field hover:text-ink max-phone:size-9" + tools} title="Remove this layer" aria-label={`Remove layer ${i + 1}`} onClick={e => { e.stopPropagation(); b.remove(i); toast(`Removed ${l.text || m.n}`, { action: { label: "Undo", onClick: b.undo } }); }}><X /></button>
+      <button data-del="" className={"as-x grid size-7 cursor-pointer place-items-center rounded-md text-muted hover:bg-field hover:text-ink max-phone:size-9" + tools} title="Remove this layer" aria-label={`Remove layer ${i + 1}`} onClick={e => { e.stopPropagation(); b.remove(i); toast(`Removed ${l.text || m.n}`, { action: { label: "Undo", onClick: () => b.putBack(i, l) } }); }}><X /></button>
     </div>
-    {on && !thin && !(framed || l.fx) && m.k !== "joist" && <div className="pr-3 pl-16 max-phone:pl-[72px]"><Range label={`Thickness of layer ${i + 1}`} min={0.125} max={Math.max(8, l.t)} step={0.125} value={l.t} onStart={() => b.change(() => {})} onChange={v => edit(s => { s.layers[i].t = v; }, "no")} /></div>}
+    {on && !thin && !(framed || l.fx) && m.k !== "joist" && <div className="pr-3 pl-16 max-phone:pl-[72px]"><Range label={`Thickness of layer ${i + 1}`} min={0.125} max={Math.max(8, l.t)} step={0.125} value={l.t} onChange={v => typing(x => { x.t = v; })} /></div>}
     {l.frame !== undefined || (framed && m.k !== "joist") ? <>
       <input data-f="frame" value={l.frame || ""} aria-label={`Framing for layer ${i + 1}`} placeholder={S.type === "wall" ? 'Studs, size and spacing, e.g. 2x6 wood studs @ 16" o.c.' : 'Framing, e.g. 2x10 joists @ 16" o.c.'}
         onChange={e => { const v = e.target.value; typing(x => { x.frame = v; if (x.fx) x.fx = { ...x.fx, ...A.parseFrame(v) }; delete x.fa; }); }}

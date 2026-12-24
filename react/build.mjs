@@ -27,9 +27,11 @@ writeFileSync(join(out, "LICENSES.txt"), packed.map(d => {
   return `${p.name} ${p.version} (${p.license})\n\n${f ? readFileSync(join(dir, f), "utf8").trim() : "Licence text not included in the package. See " + (p.homepage || p.repository?.url || p.name)}\n`;
 }).join("\n" + "-".repeat(80) + "\n\n"));
 
-// What it was built from, so tests/checks/27-builder.js can tell when a change was not built
+// What it was built from and what came out, so tests/checks/27-builder.js can tell when a change was not built or was made by hand
 const sources = ["build.mjs", "package-lock.json", ...readdirSync(join(here, "src")).sort().map(f => "src/" + f)].map(f => readFileSync(join(here, f), "utf8")).concat(tokens);
-writeFileSync(join(out, "source.txt"), createHash("sha256").update(sources.join("\n").replace(/\r/g, "")).digest("hex") + "\n");
+const hash = texts => createHash("sha256").update(texts.join("\n").replace(/\r/g, "")).digest("hex");
+const built = readdirSync(out).sort().flatMap(f => [f, readFileSync(join(out, f), "utf8")]).concat(read("css/builder.css"));
+writeFileSync(join(out, "source.txt"), hash(sources) + "\n" + hash(built) + "\n");
 
 // ---------- The page on its own ----------
 // js/assembly.js needs one helper from js/core.js

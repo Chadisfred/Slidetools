@@ -1,5 +1,5 @@
 // The assembly builder window: guide or editor on the left, the drawing, its settings on the right
-import { Activity, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Activity, Component, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { motion, MotionConfig } from "motion/react";
 import { toast, Toaster } from "sonner";
@@ -17,6 +17,13 @@ const inOffice = !!window.Office;
 
 // three.js is fetched the first time 3D is opened, so the window opens without it
 const Scene = lazy(() => import("./scene.jsx"));
+
+// 3D needs its own file and a graphics card. Without either, only the 3D view goes and the assembly stays
+class Guard extends Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() { return this.state.failed ? <p id="asNo3d" role="alert" className="p-6 text-sm text-muted">3D could not open. Your assembly is safe and the drawing still works. Place it or copy it, then reopen the builder to try 3D again.</p> : this.props.children; }
+}
 
 function App({ before }) {
   const b = useBuilder(before), { S } = b, guide = S.mode === "guide", sheet = useRef(null), lit = useRef(null);
@@ -69,7 +76,7 @@ function App({ before }) {
         <Activity mode={guide ? "hidden" : "visible"}><Editor b={b} /></Activity></motion.aside>
       <div className="as-stage relative grid place-items-center overflow-auto bg-canvas px-6 pt-16 pb-12 max-phone:sticky max-phone:top-0 max-phone:-order-1 max-phone:z-10 max-phone:border-b max-phone:border-line max-phone:p-3">
         <div className="absolute inset-x-6 top-4 z-10 flex items-center max-phone:static max-phone:mb-2 max-phone:w-full"><Seg id="asLook" label="Look" options={[["flat", "Drawing"], ["solid", "3D"]]} value={solid ? "solid" : "flat"} onPick={v => setSolid(v === "solid")} />{!solid && <Btn id="asZoom" aria-pressed={zoom} title="Magnify the drawing under the pointer" className={"ml-2 !h-8 max-phone:!h-10 " + (zoom ? "!border-transparent shadow-chosen" : "")} onClick={() => setZoom(!zoom)}>Magnify</Btn>}<Total layers={S.layers} /></div>
-        {solid ? <div className="h-full w-full min-w-0 max-phone:aspect-[4/3]"><Suspense fallback={<p className="p-6 text-sm text-muted">Loading the 3D view</p>}><Scene b={b} light={light} /></Suspense></div>
+        {solid ? <div className="h-full w-full min-w-0 max-phone:aspect-[4/3]"><Guard><Suspense fallback={<p className="p-6 text-sm text-muted">Loading the 3D view</p>}><Scene b={b} light={light} /></Suspense></Guard></div>
           : zoom ? <Lens view={<div className="sheet aspect-video" dangerouslySetInnerHTML={{ __html: svg }} />} zoomFactor={2.2} lensSize={wide ? 220 : 150} ariaLabel="Magnified drawing">{paper}</Lens> : paper}
         {!solid && <Hint guide={guide} />}
       </div>

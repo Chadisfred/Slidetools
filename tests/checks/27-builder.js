@@ -42,6 +42,24 @@ module.exports = [
     t.eq(await p.evaluate(() => ST._assemblyDialog.state().sel), 0, "the siding");
     t.eq(await p.locator("#asRows > .lit").getAttribute("data-i"), "0", "and in the list");
   } },
+  { name: "When 3D cannot open, the assembly stays and can still be placed", async run(t) {
+    for (const lost of ["file", "graphics"]) {
+      const p = await edit(t);
+      if (lost === "file") await p.route("**/scene-*.js", r => r.abort()); else await p.evaluate(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+      const was = await layers(p); await p.click('#asLook [data-v="solid"]'); await p.waitForSelector("#asNo3d");
+      t.eq(await layers(p), was, "layers, no " + lost);
+      await p.click('#asLook [data-v="flat"]');
+      t.eq([await p.locator("#asSheet svg").count() > 0, await p.locator("#asPlace").isVisible()], [true, true], "drawing and Place on slide, no " + lost);
+    }
+  } },
+  { name: "Undo: the slider by keyboard, a click on a grip adds no step, a removed layer comes back after other changes", async run(t) {
+    const p = await edit(t), first = () => p.evaluate(() => ST._assemblyDialog.state().layers[0].t), colour = () => p.getAttribute("#asColour", "aria-pressed"), undo = async () => { await p.evaluate(() => document.activeElement.blur()); await p.keyboard.press("Control+z"); };
+    await p.locator(".as-row").first().click(); const t0 = await first(); await p.locator('#asRows [role="slider"]').focus(); await p.keyboard.press("ArrowRight"); await p.keyboard.press("ArrowRight");
+    t.eq(await first() > t0, true, "thicker"); await undo(); t.eq(await first(), t0, "undone");
+    await p.click("#asColour"); await p.locator(".as-grip").first().click(); await undo(); t.eq(await colour(), "false", "the change before the click");
+    const was = await layers(p); await p.hover(".as-row"); await p.locator("[data-del]").first().click(); await p.click("#asColour"); await p.click("[data-sonner-toast] button");
+    t.eq([await layers(p), await colour()], [was, "true"], "the layer is back, the colours stay");
+  } },
   { name: "Every material, starter and kind of framing can be built in 3D", async run(t) {
     const p = await edit(t); p.setDefaultTimeout(15000);
     await p.click('#asLook [data-v="solid"]'); await p.waitForSelector("#asScene canvas");
@@ -85,6 +103,8 @@ module.exports = [
   { name: "Files in js/builder were built from react/src as it is now", async run(t) {
     const root = path.join(__dirname, "../.."), read = f => fs.readFileSync(path.join(root, f), "utf8");
     const sources = ["build.mjs", "package-lock.json", ...fs.readdirSync(path.join(root, "react/src")).sort().map(f => "src/" + f)].map(f => read("react/" + f)).concat(read("css/panel.css").split("* { box-sizing")[0]);
-    t.eq(read("js/builder/source.txt").trim(), crypto.createHash("sha256").update(sources.join("\n").replace(/\r/g, "")).digest("hex"), "run npm run build in react/ and commit the result");
+    const built = fs.readdirSync(path.join(root, "js/builder")).filter(f => f !== "source.txt").sort().flatMap(f => [f, read("js/builder/" + f)]).concat(read("css/builder.css"));
+    const hash = texts => crypto.createHash("sha256").update(texts.join("\n").replace(/\r/g, "")).digest("hex");
+    t.eq(read("js/builder/source.txt").trim().split("\n"), [hash(sources), hash(built)], "run npm run build in react/ and commit the result");
   } }
 ];

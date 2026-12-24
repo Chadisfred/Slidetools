@@ -76,6 +76,7 @@ const ends = (list, cut) => list.flatMap(box => {
 // v along the cut, u into the depth. up = 1 or -1 keeps the hatches leaning right on the page. fit = a whole number of loops
 function pattern2d(kind, a, b, D, up, fit) {
   const out = [], line = (...p) => p.slice(1).forEach((q, i) => out.push([...p[i], ...q]));
+  if (D < 0.2) return out; // too thin to show, and endless loops to draw
   if (kind === "batt") {
     const step = fit ? (b - a) / Math.max(1, Math.round((b - a) / (D / 4))) : D / 4, r = D / 8;
     const arc = (v, u, way) => line(...Array.from({ length: 9 }, (_, k) => { const t = Math.PI * k / 8; return [v + step / 2 - step / 2 * Math.cos(t), u + way * r * Math.sin(t)]; }));
