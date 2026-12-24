@@ -355,8 +355,7 @@
     return out;
   }
   // Scales the text of one shape or table cell: sizes, spacing, indents and margins. Returns its smallest
-  // size in points. A size that comes from the layout or the deck is written on the text first.
-  // shortcut: indents and spacing a placeholder takes from its layout stay, read them from textSources too if scaled bullets look loose
+  // size in points. What comes from the layout or the deck is written on the text first.
   function scaleText(tx, k, src) {
     var doc = tx.ownerDocument, least = Infinity, body = R.kid(tx, R.NS_A, "bodyPr"), fit = body && R.kid(body, R.NS_A, "normAutofit");
     var shrunk = fit ? (+fit.getAttribute("fontScale") || 100000) / 100000 : 1;
@@ -365,12 +364,23 @@
       body.setAttribute(d[0], from ? from.getAttribute(d[0]) : d[1]);
     });
     R.kids(tx, R.NS_A, "p").forEach(function (p) {
-      var ppr = R.kid(p, R.NS_A, "pPr"), tag = "lvl" + ((ppr && +ppr.getAttribute("lvl") || 0) + 1) + "pPr", size = 1800;
-      src.lists.some(function (l) { var d = R.kid(l, R.NS_A, tag), r = d && R.kid(d, R.NS_A, "defRPr"); if (r && r.getAttribute("sz")) size = r.getAttribute("sz"); return r && r.getAttribute("sz"); });
+      var ppr = R.kid(p, R.NS_A, "pPr"), tag = "lvl" + ((ppr && +ppr.getAttribute("lvl") || 0) + 1) + "pPr";
+      var levels = src.lists.map(function (l) { return R.kid(l, R.NS_A, tag); }).filter(Boolean);
+      // The nearest answer to look(level), where the text itself has none
+      var from = function (look) { return levels.reduce(function (v, l) { return v || look(l); }, null); };
+      var size = from(function (l) { var d = R.kid(l, R.NS_A, "defRPr"); return d && d.getAttribute("sz"); }) || 1800;
+      ppr = ppr || p.insertBefore(R.make(doc, R.NS_A, "pPr"), p.firstChild);
+      ["marL", "indent"].forEach(function (n) { var v = from(function (l) { return l.getAttribute(n); }); if (+v && !ppr.hasAttribute(n)) ppr.setAttribute(n, v); });
+      // Last one first, each to the front, which is the order the file format asks for
+      ["spcAft", "spcBef", "lnSpc"].forEach(function (n) {
+        var get = function (l) { return R.kid(l, R.NS_A, n); }, own = get(ppr), v = own || from(get);
+        if (own || (v && R.kid(v, R.NS_A, "spcPts"))) ppr.insertBefore(own || doc.importNode(v, true), ppr.firstChild);
+      });
       var runs = ["r", "br", "fld"].reduce(function (all, n) { return all.concat(R.kids(p, R.NS_A, n)); }, []);
       var ends = R.kid(p, R.NS_A, "endParaRPr") || (runs.length ? null : p.appendChild(R.make(doc, R.NS_A, "endParaRPr")));
       var props = runs.map(function (r) { return R.kid(r, R.NS_A, "rPr") || r.insertBefore(R.make(doc, R.NS_A, "rPr"), r.firstChild); });
-      props.concat(ends || []).forEach(function (r) { if (!r.hasAttribute("sz")) r.setAttribute("sz", size); });
+      each(p, R.NS_A, "rPr", function (r) { if (!r.hasAttribute("sz")) r.setAttribute("sz", size); }); // equations too
+      (ends ? [ends] : []).forEach(function (r) { if (!r.hasAttribute("sz")) r.setAttribute("sz", size); });
       runs.forEach(function (r, i) { if (r.textContent.trim()) least = Math.min(least, props[i].getAttribute("sz") * k * shrunk / 100); });
     });
     if (body) times(body, ["lIns", "tIns", "rIns", "bIns", "spcCol"], k);
@@ -403,8 +413,9 @@
   // True where a shape may hold text, or shapes with text
   function holdsText(context, items, isPic) {
     var frames = items.map(function (s, i) {
-      if (isPic[i] || s.type === "Line") return null;
-      if (["GeometricShape", "TextBox", "Freeform", "Callout"].indexOf(s.type) < 0) return { hasText: true };
+      if (isPic[i]) return null;
+      if (["Group", "Table", "Placeholder"].indexOf(s.type) >= 0) return { hasText: true };
+      if (["GeometricShape", "TextBox", "Freeform", "Callout"].indexOf(s.type) < 0) return null;
       s.textFrame.load("hasText");
       return s.textFrame;
     });
@@ -426,13 +437,14 @@
       if (!(v > 0)) { ST.toast("That formula couldn't be worked out.", true); return; }
       var k = v * PT / all[side], at = anchorOf(all), items = boxes.map(function (b) { return b.shape || b; });
       if (Math.abs(v * PT - all[side]) < 0.05) { ST.toast("Already that size."); return; }
-      // Around its middle, so it holds for any angle. A measured outline keeps its weight, so the shape gives way
-      var plans = boxes.map(function (b, i) {
-        var s = items[i], edge = b.inset ? 2 * b.inset : 0, size = function (n) { return edge ? Math.max(1, (n + edge) * k - edge) : n * k; }, w = size(s.width), h = size(s.height);
-        var f = { left: at.x + (s.left + s.width / 2 - at.x) * k - w / 2, top: at.y + (s.top + s.height / 2 - at.y) * k - h / 2, width: w, height: h };
-        return { shape: s, frame: f, keep: f, anchor: anchorFactors() };
-      });
       return ST.crop.pictureFlags(context, items).then(function (isPic) {
+        // Around its middle, so it holds for any angle. A measured outline keeps its weight, so the shape
+        // gives way, but never a picture, which would stretch
+        var plans = boxes.map(function (b, i) {
+          var s = items[i], edge = b.inset && !isPic[i] ? 2 * b.inset : 0, size = function (n) { return edge ? Math.max(1, (n + edge) * k - edge) : n * k; }, w = size(s.width), h = size(s.height);
+          var f = { left: at.x + (s.left + s.width / 2 - at.x) * k - w / 2, top: at.y + (s.top + s.height / 2 - at.y) * k - h / 2, width: w, height: h };
+          return { shape: s, frame: f, keep: f, anchor: anchorFactors() };
+        });
         return holdsText(context, items, isPic).then(function (texts) {
           if (texts) return scaleSlide(context, plans, k);
           plans.forEach(function (p, i) {
@@ -467,7 +479,8 @@
         els.forEach(function (el, i) {
           var r = scaleInside(el, k, extra);
           least = Math.min(least, r.least); kept += r.kept;
-          R.writeBox(el, plans[i].frame);
+          // A placeholder may take its turn from the layout, and its own frame ends that
+          R.writeBox(el, Object.assign({ rot: plans[i].shape.rotation }, plans[i].frame), { turn: !R.xfrmOf(el) && ST.supports("1.10") });
         });
         return { count: els.length };
       }).then(function (r) {

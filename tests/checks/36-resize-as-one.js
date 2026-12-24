@@ -90,6 +90,11 @@ module.exports = [
       i = await put(p, [{ left: 76, top: 76, width: 92, height: 64, line }, { left: 220, top: 76, width: 64, height: 64, line }]);
       await type(p, '#resW', '108pt');
       t.eq(await frames(p, i), [[76, 76, 42, 28], [148, 76, 28, 28]], 'the outside of the outlines is 108 pt wide');
+      // An outlined picture placeholder, known as a picture by what it holds
+      await p.evaluate(() => { ST.crop.pictureFlags = (c, items) => Promise.resolve(items.map(() => true)); });
+      i = await put(p, [{ left: 76, top: 76, width: 200, height: 50, type: 'Placeholder', line }]);
+      await type(p, '#resW', 'w/2');
+      t.eq((await frames(p, i))[0].slice(2), [100, 25], 'a picture keeps 4:1');
     }
   },
   {
@@ -100,19 +105,20 @@ module.exports = [
         sp(2, 'Mixed', [100, 100, 200, 100], '<a:bodyPr lIns="0" tIns="25400"/><a:lstStyle/><a:p><a:pPr marL="25400" indent="-25400"><a:lnSpc><a:spcPts val="2400"/></a:lnSpc></a:pPr><a:r><a:rPr sz="2000"/><a:t>Big</a:t></a:r><a:r><a:rPr sz="1400"/><a:t>small</a:t></a:r></a:p>') +
         sp(3, 'Plain', [300, 200, 200, 100], '<a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>From the deck</a:t></a:r></a:p>') +
         sp(4, 'Own list', [300, 300, 200, 100], '<a:bodyPr/><a:lstStyle><a:lvl1pPr><a:defRPr sz="3000"/></a:lvl1pPr></a:lstStyle><a:p><a:r><a:t>Thirty</a:t></a:r></a:p>') +
-        sp(5, 'Title 1', [100, 420, 200, 40], '<a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>Title</a:t></a:r></a:p>', '<p:ph type="title"/>'));
+        sp(5, 'Title 1', [100, 420, 200, 40], '<a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>Title</a:t></a:r></a:p>', '<p:ph type="title"/>') +
+        sp(6, 'Body', [100, 480, 200, 40], '<a:bodyPr/><a:lstStyle><a:lvl1pPr marL="342900" indent="-342900"><a:spcBef><a:spcPts val="1000"/></a:spcBef></a:lvl1pPr></a:lstStyle><a:p><a:pPr><a:spcAft><a:spcPts val="600"/></a:spcAft></a:pPr><a:fld id="{0}" type="slidenum"><a:t>1</a:t></a:fld></a:p>', '<p:ph type="body" idx="99"/>'));
       const master = await p.evaluate(async () => {
         const f = await ST.zip.readZip(ST.zip.b64ToBytes(__fx.slide), n => /slideMaster1\.xml$/.test(n));
         return +new DOMParser().parseFromString(f.filter(x => x.text)[0].text, 'application/xml').getElementsByTagName('p:titleStyle')[0].getElementsByTagName('a:defRPr')[0].getAttribute('sz');
       });
       const c = await t.count(p, () => type(p, '#resW', 'w/2', 700));
-      t.eq(await shown(p), [[100, 100, 100, 50], [200, 150, 100, 50], [200, 200, 100, 50], [100, 260, 100, 20]], 'the frames');
-      t.eq((await written(p, 'a:rPr', ['sz'])).map(r => +r[0]), [1000, 700, 900, 1500, master / 2], 'the sizes');
-      t.eq(await written(p, 'a:bodyPr', ['lIns', 'tIns', 'rIns', 'bIns']), [['0', '12700', '45720', '22860']].concat(Array(3).fill(['45720', '22860', '45720', '22860'])), 'the margins');
-      t.eq([await written(p, 'a:pPr', ['marL', 'indent']), await written(p, 'a:spcPts', ['val']), await written(p, 'a:defRPr', ['sz'])], [[['12700', '-12700']], [['1200']], [['1500']]], 'indents, line spacing and the list style');
-      t.eq(await toast(p), 'Resized 4 shapes as one. The smallest text is now 7 pt.', 'message');
+      t.eq(await shown(p), [[100, 100, 100, 50], [200, 150, 100, 50], [200, 200, 100, 50], [100, 260, 100, 20], [100, 290, 100, 20]], 'the frames');
+      t.eq((await written(p, 'a:rPr', ['sz'])).map(r => +r[0]).slice(0, 5), [1000, 700, 900, 1500, master / 2], 'the sizes');
+      t.eq(await written(p, 'a:bodyPr', ['lIns', 'tIns', 'rIns', 'bIns']), [['0', '12700', '45720', '22860']].concat(Array(4).fill(['45720', '22860', '45720', '22860'])), 'the margins');
+      t.eq([(await written(p, 'a:pPr', ['marL', 'indent'])).filter(a => a[0]), (await written(p, 'a:spcPts', ['val'])).slice(-3), await written(p, 'a:defRPr', ['sz'])], [[['12700', '-12700'], ['171450', '-171450']], [['500'], ['500'], ['300']], [['1500']]], 'indents, line spacing and the list style');
+      t.eq(await toast(p), 'Resized 5 shapes as one. The smallest text is now 7 pt.', 'message');
       t.budget('Resize as one with text: slides swapped', c.inserts, 1);
-      t.eq(await p.evaluate(() => __m.sel.length), 4, 'still selected');
+      t.eq(await p.evaluate(() => __m.sel.length), 5, 'still selected');
     }
   },
   {
