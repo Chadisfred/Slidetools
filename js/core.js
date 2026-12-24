@@ -894,6 +894,141 @@
     }
   };
 
+  // ---------- Rows and columns ----------
+  // Works out rows and columns in a rough arrangement of boxes ({ left, top, width, height }).
+  // side is "left" for columns and "top" for rows.
+  var SPAN = { left: "width", top: "height" };
+  // Two boxes share a line when they overlap by at least half of the smaller one
+  function sharesLine(a, b, side) {
+    var span = SPAN[side];
+    return Math.min(a[side] + a[span], b[side] + b[span]) - Math.max(a[side], b[side]) >= Math.min(a[span], b[span]) / 2;
+  }
+  // The lines, as lists of indexes. A box joins a line it shares with half of the boxes there or
+  // more, unless it sits past one of them the other way: under it for a row, beside it for a column.
+  function findLines(boxes, side) {
+    var cross = side === "top" ? "left" : "top", lines = [];
+    var mid = function (i) { return boxes[i][side] + boxes[i][SPAN[side]] / 2; };
+    boxes.map(function (b, i) { return i; }).sort(function (i, j) { return mid(i) - mid(j); }).forEach(function (i) {
+      var line = lines[lines.length - 1], shared = line ? line.filter(function (j) { return sharesLine(boxes[i], boxes[j], side); }) : [];
+      var past = line && line.some(function (j) { return shared.indexOf(j) < 0 && sharesLine(boxes[i], boxes[j], cross); });
+      if (line && !past && shared.length >= line.length / 2) line.push(i); else lines.push([i]);
+    });
+    return lines;
+  }
+  // False when a box also shares a line it isn't in, such as a title above three columns
+  function apart(boxes, lines, side) {
+    return lines.every(function (line, n) {
+      return lines.slice(n + 1).every(function (other) {
+        return line.every(function (i) { return other.every(function (j) { return !sharesLine(boxes[i], boxes[j], side); }); });
+      });
+    });
+  }
+  // Which part of the boxes lines up: 0 the start, 0.5 the middle, 1 the end. The start, unless
+  // another part is already at least twice as well lined up.
+  function bestEdge(boxes, lines, side) {
+    var off = [0, 0.5, 1].map(function (f) {
+      return lines.reduce(function (sum, line) {
+        var at = line.map(function (i) { return boxes[i][side] + f * boxes[i][SPAN[side]]; }).sort(function (a, b) { return a - b; });
+        return sum + at.reduce(function (d, v) { return d + Math.abs(v - at[at.length >> 1]); }, 0);
+      }, 0);
+    });
+    var best = off[1] <= off[2] ? 1 : 2;
+    return off[best] < off[0] / 2 ? best / 2 : 0;
+  }
+  // Where each box goes for clean rows and columns with this gap, from the top left corner of them
+  // all. Gives { at: [{ left, top }], rows, cols }, or null when it can't tell. Columns line up only
+  // when that leaves the gaps along each row even. If not, each row is spaced on its own and cols
+  // is 0. Rows can fail the same way, as beside one tall picture, and then rows is 0. A pile, such
+  // as pictures just pasted, is dealt out in the order given.
+  ST.tidy = function (boxes, gap) {
+    var plan = null, now = boxes, next, moved = true;
+    // Again from the result until nothing moves, so a second click changes nothing
+    for (var n = 0; moved && n < 10 && (next = tidyOnce(now, gap)); n++) {
+      moved = next.at.some(function (a, i) { return Math.abs(a.left - now[i].left) > 0.01 || Math.abs(a.top - now[i].top) > 0.01; });
+      plan = next;
+      now = next.at.map(function (a, i) { return { left: a.left, top: a.top, width: boxes[i].width, height: boxes[i].height }; });
+    }
+    return plan;
+  };
+  function tidyOnce(boxes, gap) {
+    var pile = boxes.filter(function (a) {
+      return boxes.some(function (b) { return a !== b && sharesLine(a, b, "left") && sharesLine(a, b, "top"); });
+    }).length > boxes.length / 2;
+    var across = Math.ceil(Math.sqrt(boxes.length)), rows = [], cols = [];
+    if (pile) boxes.forEach(function (b, i) {
+      var r = Math.floor(i / across), c = i % across;
+      (rows[r] = rows[r] || []).push(i); (cols[c] = cols[c] || []).push(i);
+    });
+    else { rows = findLines(boxes, "top"); cols = findLines(boxes, "left"); }
+    var start = function (side) { return Math.min.apply(null, boxes.map(function (b) { return b[side]; })); };
+    // Lines one after another, each as wide as its largest box
+    function stack(lines, side) {
+      var at = [], f = pile ? 0 : bestEdge(boxes, lines, side), next = start(side);
+      lines.forEach(function (line) {
+        var most = Math.max.apply(null, line.map(function (i) { return boxes[i][SPAN[side]]; }));
+        line.forEach(function (i) { at[i] = next + f * (most - boxes[i][SPAN[side]]); });
+        next += most + gap;
+      });
+      return at;
+    }
+    // The boxes in each line one after another, and the lines against each other as they were
+    function flow(lines, side) {
+      var at = [], span = SPAN[side], from = start(side);
+      var ends = lines.map(function (line) {
+        line.sort(function (i, j) { return pile ? i - j : boxes[i][side] - boxes[j][side]; });
+        var o = {}, a = Math.min.apply(null, line.map(function (i) { return boxes[i][side]; }));
+        o[side] = a; o[span] = Math.max.apply(null, line.map(function (i) { return boxes[i][side] + boxes[i][span]; })) - a;
+        return o;
+      });
+      var f = pile ? 0 : bestEdge(ends, [lines.map(function (l, n) { return n; })], side);
+      var long = lines.map(function (line) { return line.reduce(function (sum, i) { return sum + boxes[i][span] + gap; }, -gap); });
+      var most = Math.max.apply(null, long);
+      lines.forEach(function (line, n) {
+        var next = from + f * (most - long[n]);
+        line.forEach(function (i) { at[i] = next; next += boxes[i][span] + gap; });
+      });
+      return at;
+    }
+    // More columns than the longest row has shapes means a staggered or drifted row, not columns
+    function even(at) {
+      var longest = Math.max.apply(null, rows.map(function (row) { return row.length; }));
+      if (cols.length > longest) return false;
+      var widths = cols.reduce(function (sum, col) { return sum + Math.max.apply(null, col.map(function (i) { return boxes[i].width; })); }, 0);
+      var loose = Math.max(1, gap / 2, widths / cols.length / 10);
+      // Columns that line up already stay, even with a narrow shape or an empty cell in them, unless
+      // a shape in a shorter row is wider, such as a title
+      var full = [].concat.apply([], rows.filter(function (row) { return row.length === longest; }));
+      var lined = cols.every(function (col) {
+        var wide = col.filter(function (i) { return full.indexOf(i) >= 0; }).map(function (i) { return boxes[i].width; });
+        if (col.some(function (i) { return boxes[i].width > Math.max.apply(null, wide) + 1; })) return false;
+        return [0, 0.5, 1].some(function (f) {
+          var v = col.map(function (i) { return boxes[i].left + f * boxes[i].width; });
+          return Math.max.apply(null, v) - Math.min.apply(null, v) <= 1;
+        });
+      });
+      return rows.every(function (row) {
+        var gaps = row.slice().sort(function (i, j) { return at[i] - at[j]; }).map(function (i, n, all) {
+          return n ? at[i] - at[all[n - 1]] - boxes[all[n - 1]].width : null;
+        }).slice(1);
+        // Under 0 is two shapes in one cell
+        return !gaps.length || (Math.min.apply(null, gaps) >= Math.min(gap, 0) - 0.01 && (lined || Math.max.apply(null, gaps) - Math.min.apply(null, gaps) <= loose));
+      });
+    }
+    var rowsApart = pile || apart(boxes, rows, "top"), colsApart = pile || apart(boxes, cols, "left");
+    // Rows that run into each other with nothing to say which shape goes where, such as a stack
+    // beside a tall picture with a title above
+    if (!rowsApart && !colsApart && rows.some(function (row) { return row.length !== rows[0].length; })) return null;
+    // Two or more shapes beside each one, such as a heading and text beside each picture of a list:
+    // spaced on their own, the columns would no longer match up
+    var tall = cols.map(function (col) { return col.length; }), least = Math.min.apply(null, tall);
+    if (!rowsApart && least > 1 && Math.max.apply(null, tall) >= 2 * least) return null;
+    var left = colsApart ? stack(cols, "left") : null, byCol = colsApart && !rowsApart;
+    var grid = rowsApart && colsApart && even(left);
+    var top = byCol ? flow(cols, "top") : stack(rows, "top");
+    if (!grid && !byCol) left = flow(rows, "left");
+    return { at: boxes.map(function (b, i) { return { left: left[i], top: top[i] }; }), rows: byCol ? 0 : rows.length, cols: grid || byCol ? cols.length : 0 };
+  }
+
   // Reads the selection's sizes, and what kind of thing is selected:
   // picture, table, text (the cursor is in a text box), shape, or none.
   // Quick clicks and nudges arrive in bursts, so reading waits for a short pause, and a read
