@@ -1222,7 +1222,8 @@
   // Callouts keep their size in points, so the drawing scale k (box points per drawing point) is the largest at which
   // the drawing and its callouts fit the box. The callouts are laid out as on the detail sheets, unless that takes
   // the drawing under half the size it has alone: then the layout that leaves it largest. fits is false when no layout
-  // leaves a readable drawing. k0 keeps a scale the drawing already has, in the first layout that fits.
+  // leaves a readable drawing. k0 keeps a scale the drawing already has, in the
+  // layout it already has (lay0) or else the first that fits.
   var MIN = 0.25; // the smallest readable drawing: half inch gypsum is 2.25 pt thick
   // The first is the usual layout. Walls always have their key beside them.
   function layouts(st) {
@@ -1234,7 +1235,7 @@
     });
     return out;
   }
-  function fit(st, bw, bh, pt, k0) {
+  function fit(st, bw, bh, pt, k0, lay0) {
     // Detail layout: callouts placed and sized as on the detail sheets, the whole scaled to fit, so text follows the scale
     if (st.out === "drawing") {
       var dst = Object.assign({}, st);
@@ -1266,7 +1267,7 @@
       return { k: k, ks: ks, lay: lay, pt: pt, parts: parts, svg: svg, w: w, h: h, fits: w <= bw + 0.01 && h <= bh + 0.01,
         map: function (x, y) { return [(x - x0) * k, (y - y0) * k]; } };
     };
-    var all = layouts(st), best = at(all[0], k0 || MIN), b = best.parts.body, alone = Math.min(bw / (b[2] - b[0]), bh / (b[3] - b[1]));
+    var all = (lay0 ? [lay0] : []).concat(layouts(st)), best = at(all[0], k0 || MIN), b = best.parts.body, alone = Math.min(bw / (b[2] - b[0]), bh / (b[3] - b[1]));
     for (var i = 0; i < all.length; i++) {
       if (k0) {
         if (best.fits) break;
@@ -1289,9 +1290,11 @@
 
   // What to say when fit() finds no room for a readable drawing, with the text sizes and callout style that would do
   function noRoom(st, bw, bh, pt) {
-    var ok = function (o, size) { return fit(Object.assign({}, st, o), bw, bh, size).fits; };
-    var smaller = [14, 12].filter(function (s) { return s < pt && ok({}, s); })[0], other = st.labels === "text" ? "numbers" : "text";
-    var ways = (smaller ? [smaller + " pt"] : []).concat(ok({ labels: other }, pt) ? [other === "text" ? "Labels" : "Numbers"] : []);
+    var largest = function (labels) {
+      return [18, 14, 12].filter(function (s) { return s <= pt && fit(Object.assign({}, st, { labels: labels }), bw, bh, s).fits; })[0] || 0;
+    };
+    var other = st.labels === "text" ? "numbers" : "text", same = largest(st.labels), size = largest(other), ways = same ? [same + " pt"] : [];
+    if (size > same) ways.push((other === "text" ? "Labels" : "Numbers") + (size < pt ? " at " + size + " pt" : ""));
     return pt + " pt callouts leave no room for a readable drawing. Choose " + (ways.join(" or ") || "a larger area or fewer layers") + ".";
   }
 
@@ -1517,6 +1520,7 @@
     swatch: swatch,
     fit: fit,
     noRoom: noRoom,
+    MIN: MIN,
     inch: inch,
     parseLen: parseLen,
     soft: soft,
