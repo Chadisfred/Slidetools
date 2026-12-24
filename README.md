@@ -169,12 +169,12 @@ If shapes drift a little further from the guides the further they are across the
 
 ### Size
 
-Sets the width and height of every selected shape, using plain numbers or formulas, and matches sizes.
+Sets the width and height of every selected shape, and the place of the selection on the slide, using plain numbers or formulas, and matches sizes.
 
 | Level | Shows |
 | --- | --- |
 | Basic | Width, Height, Resize |
-| More | Live result, lock aspect ratio, reference point, Use selection, match to largest or smallest |
+| More | Live result, X, Y and Move, lock aspect ratio, reference point, Use selection, match size, width or height to largest or smallest |
 | Full | Recent formulas |
 
 Hover over the small i in the tool's header, or tab to it, to read how formulas work.
@@ -184,11 +184,12 @@ Tips:
 1. Press Enter in Width or Height to apply just that one.
 2. With Lock aspect ratio on, the other side follows. If both boxes are filled, Resize uses Width.
 3. The reference point sets which point stays still: a corner, an edge or the centre. Copies and the size shortcuts use the same point.
-4. Match makes every selected shape the size of the largest or smallest one by area. Lines are matched to each other by length.
+4. Match makes every selected shape the size of the largest or smallest one by area, or matches only the width or the height. Lines are matched to each other by length.
 5. Recent formulas keeps your last six. Click one to put it back in the boxes.
 6. At More, the line under the boxes shows what a formula works out to, the length of a selected line, or the first shape's size when several are selected, in inches and in steps of g, such as `6g x 2.5g`. Sizes that land on whole, half, quarter or eighth steps show exactly, such as `3.375g`, and others with ≈ in front, for example `≈3.33g`.
 7. Lines are resized by length, whichever box you type in. Horizontal, vertical and diagonal lines keep their direction.
-8. With Crop pictures to fit on (in Images), a picture whose frame changes shape is cropped to fill it instead of being stretched. PowerPoint add-ins can't crop directly, so the slide is swapped for an identical copy with the new crop. This happens in memory inside the panel and nothing is sent anywhere. Slide comments may not carry over, and Undo takes more than one step. Turn it off to keep pictures in proportion instead.
+8. X and Y are where the reference point goes, from the top left corner of the slide. Several shapes move together as one. To put a drawing at the same spot on another slide, click Use selection, select the drawing there and click Move.
+9. With Crop pictures to fit on (in Images), a picture whose frame changes shape is cropped to fill it instead of being stretched. PowerPoint add-ins can't crop directly, so the slide is swapped for an identical copy with the new crop. This happens in memory inside the panel and nothing is sent anywhere. Slide comments may not carry over, and Undo takes more than one step. Turn it off to keep pictures in proportion instead.
 
 ### Copies
 
@@ -607,7 +608,7 @@ js/core.js               Shared state, saved settings, formula evaluator, grid m
 js/panels.js             Panel framework: tool buttons, pins, following the selection, headers, detail levels, folding, drag to reorder, menus
 js/tools/snap.js         Snap tool (guides, columns, steps)
 js/tools/layout.js       Grid tool (id layout)
-js/tools/resize.js       Size tool (id resize: resize, lines, crop, match size, shared reference point)
+js/tools/resize.js       Size tool (id resize: resize, move to X and Y, lines, crop, match size, shared reference point)
 js/tools/copies.js       Copies tool
 js/animcore.js           Eases (GSAP-style names) and slide timing XML for animations
 js/chartcore.js          Chart XML: finds the charts on a slide, reads their series and formats them
