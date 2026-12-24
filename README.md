@@ -136,7 +136,7 @@ Lines shapes up, spaces them exactly, nudges them by the grid step, and copies o
 
 | Level | Shows |
 | --- | --- |
-| Basic | Align buttons (left, centre, right, top, middle, bottom), distribute across or down with a gap, Nudge by an amount, Copy and Paste with Position, Size or Both. Nudge has [keyboard shortcuts](#keyboard-shortcuts) |
+| Basic | Align buttons (left, centre, right, top, middle, bottom), distribute across or down with a gap, Tidy rows and columns, Nudge by an amount, Copy and Paste with Position, Size or Both. Nudge has [keyboard shortcuts](#keyboard-shortcuts) |
 | More | Align to the selection, the grid area or the largest shape, gap result, even gaps, Paste from (anchor point) |
 | Full | Swap two shapes |
 
@@ -148,6 +148,7 @@ Tips:
 4. Copy position and size: select a shape and click Copy. The panel shows its position and size until it is closed. Go to another slide, select one or more shapes, choose Position, Size or Both, and click Paste.
 5. At More, Paste from chooses which point lines up when the sizes differ. Centre places shapes on the copied shape's centre, and with Size only, keeps each shape's own centre still while it is resized.
 6. Shapes turned 90 or 270 degrees are placed by the box you see. Other angles are placed by their frame from before the turn. A pasted size goes by the shape's own sides, so a turned label keeps its length along its text.
+7. Tidy turns a rough layout into rows and columns with the gap in Gap between shapes, and never resizes. Columns line up when that keeps the gaps along each row even, as with cards. Photos of different sizes get equal gaps along each row instead. Text on a card moves with the card, a line on its own stays, and pictures pasted in a pile are dealt out in order. The message says when shapes run off the slide.
 
 ### Snap
 
@@ -624,7 +625,7 @@ js/shortcuts.js          Keyboard shortcuts: names each action and connects it t
 js/update.js             Versions and updates in the settings menu
 js/selfcheck.js          Check this PowerPoint in the settings menu: tries the real PowerPoint on a scratch slide
 js/tools/corners.js      Corners tool
-js/tools/arrange.js      Position tool (id arrange: align, distribute, nudge, swap, copy and paste position)
+js/tools/arrange.js      Position tool (id arrange: align, distribute, tidy, nudge, swap, copy and paste position)
 js/tools/match.js        Select similar tool (id match)
 js/tools/deckcheck.js    Deck check tool (id deckcheck)
 js/tools/styles.js       Styles tool (character styles)
