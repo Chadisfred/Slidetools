@@ -68,22 +68,31 @@ module.exports = [
       await click(p, '#arrSwap');
       const [, x2, y2] = await all(p);
       t.eq([x2.l, x2.t, y2.l, y2.t], [y.l, y.t, x.l, x.t], 'Swap trades the corners you see');
-      // Copy the turned label, paste position and size onto the outlined card
-      await setUp(p, true); await select(p, ['101']); await click(p, '#posCopy');
+      // Paste onto a shape turned the same way fills the copied box, and 270 degrees counts as 90
+      const turn = (id, deg) => p.evaluate(([id, deg]) => { __m.byId(id).rotation = deg; }, [id, deg]);
+      const own = id => p.evaluate(id => { var s = __m.byId(id); return [s.width, s.height]; }, id);
+      await setUp(p, true); await turn('103', 270); await select(p, ['101']); await click(p, '#posCopy');
       const label = await seen(p, '101');
+      t.ok(/2\.78 x 0\.56 in/.test(await p.$eval('#posCopied', e => e.textContent)), 'the copied size reads as in the ruler');
       await select(p, ['103']); await click(p, '#posPaste');
       t.eq(await seen(p, '103'), label, 'Paste fills the box of the copied label');
-      // and back onto a turned shape
-      await setUp(p, true); await select(p, ['103']); await click(p, '#posCopy');
-      const card = await seen(p, '103');
+      // Only one is turned: the sides stay the shape's own, so the text isn't squeezed
+      await setUp(p, false); await select(p, ['100']); await click(p, '#posCopy');
+      const plain = await seen(p, '100');
       await select(p, ['101']); await click(p, '#posPaste');
-      t.eq(await seen(p, '101'), card, 'Paste fills the box of the copied card on a turned label');
+      const up = await seen(p, '101');
+      t.eq(await own('101'), [100, 60], 'a turned label takes the length of a flat one along its text');
+      t.eq([up.l, up.t], [plain.l, plain.t], 'and its seen corner lands on the copied one');
       // Size only, from the bottom right: that corner stays still
       await setUp(p, true); await p.evaluate(() => { ST.state.pasteWhat = 'size'; ST.state.pasteAnchor = 8; });
       const old = await seen(p, '101');
       await click(p, '#posPaste');
       const now = await seen(p, '101');
-      t.eq([now.r, now.b, now.r - now.l, now.b - now.t], [old.r, old.b, card.r - card.l, card.b - card.t], 'Size only keeps the seen corner still');
+      t.eq([await own('101'), now.r, now.b], [[100, 60], old.r, old.b], 'Size only keeps the seen corner still');
+      // Other angles go by the frame
+      await setUp(p, true); await turn('101', 45); await select(p, ['100', '101']);
+      await click(p, '#arrAlign [aria-label="Align left"]');
+      t.eq(await p.evaluate(() => __m.byId('101').left), 60, 'a 45 degree shape is aligned by its frame');
     }
   },
   {
@@ -95,6 +104,9 @@ module.exports = [
       await select(p, ['101']); await click(p, '#posCopy');
       await select(p, ['100']); await click(p, '#posPaste');
       t.eq(await p.evaluate(() => [__m.byId('100').width, __m.byId('100').height]), [140, 0], 'a pasted line keeps its zero side');
+      await p.evaluate(() => { Object.assign(__m.byId('100'), { width: 90, height: 0, rotation: 0 }); });
+      await select(p, ['100']); await click(p, '#posCopy'); await select(p, ['101']); await click(p, '#posPaste');
+      t.eq(await p.evaluate(() => [__m.byId('101').width, __m.byId('101').height]), [90, 0], 'so does a flat line pasted onto a turned one');
       await p.evaluate(() => { [['100'], ['101']].forEach(([id]) => { __m.byId(id).type = 'GeometricShape'; }); });
       await setUp(p, false); await select(p, IDS);
       // PowerPoint throws on a property that wasn't loaded, and the stand in doesn't

@@ -9,7 +9,7 @@
   ST.addDefaults(defaults);
 
   var ANCHOR_NAMES = ["top left", "top", "top right", "left", "centre", "right", "bottom left", "bottom", "bottom right"];
-  var copied = null; // { left, top, width, height } of the box you see, in points, for this session only
+  var copied = null; // { left, top, width, height, turned } of the box you see, in points, for this session only
 
   // Lucide icon "align-start-vertical" (ISC licence, see THIRD-PARTY-NOTICES.md)
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="9" height="6" x="6" y="14" rx="2" /><rect width="16" height="6" x="6" y="4" rx="2" /><path d="M2 2v20" /></svg>';
@@ -170,24 +170,26 @@
   function inches(pt) { return ST.nice(Math.round(pt / PT * 100) / 100); }
   function showCopied() {
     $("posPaste").disabled = !copied;
+    // The size reads as in the ruler, by the shape's own sides
     $("posCopied").textContent = copied
-      ? "Copied: left " + inches(copied.left) + ", top " + inches(copied.top) + " in. " + inches(copied.width) + " x " + inches(copied.height) + " in."
+      ? "Copied: left " + inches(copied.left) + ", top " + inches(copied.top) + " in. " + inches(copied.turned ? copied.height : copied.width) + " x " + inches(copied.turned ? copied.width : copied.height) + " in."
       : "Nothing copied yet";
   }
   function copy() {
     withBoxes(function (context, items) {
       var s = items[0];
-      copied = { left: s.left, top: s.top, width: s.width, height: s.height };
+      copied = { left: s.left, top: s.top, width: s.width, height: s.height, turned: !!s.turned };
       showCopied();
       ST.toast(items.length > 1 ? "Copied the first selected shape." : "Copied position and size.");
     }, "Select the shape to copy first.");
   }
   // Works out where a shape goes. The chosen anchor point of the shape lands on the same
-  // point of the copied box (Position), or stays where it is (Size only).
-  function placement(s, box, what, anchor) {
+  // point of the copied box (Position), or stays where it is (Size only). flip: only one of the
+  // two is turned, so the sides trade places and a label keeps its length along its text.
+  function placement(s, box, what, anchor, flip) {
     var fx = (anchor % 3) / 2, fy = Math.floor(anchor / 3) / 2;
     var size = what !== "position", pos = what !== "size";
-    var w = size ? box.width : s.width, h = size ? box.height : s.height;
+    var w = size ? (flip ? box.height : box.width) : s.width, h = size ? (flip ? box.width : box.height) : s.height;
     var ax = pos ? box.left + box.width * fx : s.left + s.width * fx;
     var ay = pos ? box.top + box.height * fy : s.top + s.height * fy;
     return { left: ax - w * fx, top: ay - h * fy, width: w, height: h };
@@ -197,10 +199,9 @@
     withBoxes(function (context, items) {
       var what = ST.state.pasteWhat || "both", anchor = ST.state.pasteAnchor || 0;
       items.forEach(function (s) {
-        var p = placement(s, copied, what, anchor);
-        // Only a side that changes is written, so a line keeps its zero side
-        if (s.width !== p.width) s.width = p.width;
-        if (s.height !== p.height) s.height = p.height;
+        var p = placement(s, copied, what, anchor, !!s.turned !== copied.turned);
+        // A line's zero side isn't written, because a turned box makes every side at least 1 pt
+        if (what !== "position") { if (s.width || p.width) s.width = p.width; if (s.height || p.height) s.height = p.height; }
         s.left = p.left; s.top = p.top;
       });
       return context.sync().then(function () {

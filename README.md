@@ -145,6 +145,7 @@ Tips:
 3. Aligning a single shape to the selection aligns it to the grid area instead.
 4. Copy position and size: select a shape and click Copy. The panel shows its position and size until it is closed. Go to another slide, select one or more shapes, choose Position, Size or Both, and click Paste.
 5. At More, Paste from chooses which point lines up when the sizes differ. Centre places shapes on the copied shape's centre, and with Size only, keeps each shape's own centre still while it is resized.
+6. Shapes turned 90 or 270 degrees are placed by the box you see. Other angles are placed by their frame from before the turn. A pasted size goes by the shape's own sides, so a turned label keeps its length along its text.
 
 ### Snap
 
