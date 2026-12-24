@@ -103,15 +103,15 @@ function pebbles(g) {
 // The whole tile is one washer: dark ribs out from a pale centre
 function rays(g) {
   const r = dice(31);
-  for (let i = 0; i < 420; i++) { const a = Math.round(r() * 26) / 26 * Math.PI * 2 + r() * 0.06, d = N * (0.09 + r() * 0.36), e = d + N * (0.015 + r() * 0.04); g.strokeStyle = `rgba(96,34,14,${0.35 + r() * 0.5})`; g.lineWidth = N * 0.022; g.beginPath(); g.moveTo(N / 2 + d * Math.cos(a), N / 2 + d * Math.sin(a)); g.lineTo(N / 2 + e * Math.cos(a), N / 2 + e * Math.sin(a)); g.stroke(); }
-  g.fillStyle = "#E9A88A"; g.beginPath(); g.arc(N / 2, N / 2, N * 0.045, 0, 7); g.fill();
+  for (let i = 0; i < 420; i++) { const a = Math.round(r() * 26) / 26 * Math.PI * 2 + r() * 0.06, d = N * (0.09 + r() * 0.36), e = d + N * (0.015 + r() * 0.04); g.strokeStyle = `rgba(10,11,12,${0.35 + r() * 0.5})`; g.lineWidth = N * 0.022; g.beginPath(); g.moveTo(N / 2 + d * Math.cos(a), N / 2 + d * Math.sin(a)); g.lineTo(N / 2 + e * Math.cos(a), N / 2 + e * Math.sin(a)); g.stroke(); }
+  g.fillStyle = "#8B9093"; g.beginPath(); g.arc(N / 2, N / 2, N * 0.045, 0, 7); g.fill();
 }
 export const SURFACE = {
   batt: ["#D3BC84", 26, 0.085, wool, fibres], board: ["#D5BF87", 26, 0.085, wool, fibres],
   wood: ["#F0CB98", 16, 0.12, lumber], plywood: ["#F7D2A0", 64, 0.07, plywood, figure], ply: ["#E8C88F", 24, 0.06, paper, strands], zip: ["#86A878", 24, 0.05, paper], tape: ["#4B4F50", 24, 0.05, paper],
   siding: ["#9AA3AF", 30, 0.09, brushed], brick: ["#C08A73", 12, 0.15, speck(0.02)], mortar: ["#DEDAD0", 12, 0.08, paper], stucco: ["#F1EADC", 14, 0.1, speck(0.02)],
   metal: ["#C6C9CB", 24, 0.06, brushed], panel: ["#E3E6E7", 30, 0.05, brushed], cladding: ["#C2C8CC", 24, 0.06, brushed], roofing: ["#8D9296", 24, 0.07, brushed],
-  washer: ["#BF6431", 24, 0.12, speck(0.05), rays],
+  washer: ["#3A3D3F", 24, 0.12, speck(0.05), rays],
   concrete: ["#D3D0C9", 22, 0.1, speck(0.015)], stone: ["#A39A8A", 13, 0.06, paper, pebbles], shingle: ["#7B7B7A", 14, 0.16, speck(0.03)],
   gypsum: ["#FAFAF8", 30, 0.03, paper], kraft: ["#E4D2B9", 30, 0.06, paper], sheath: ["#DAD9D1", 24, 0.07, paper], glassmat: ["#DCE3D2", 24, 0.07, paper], deck: ["#CFCDC7", 24, 0.08, paper],
   foam: ["#F5E9C2", 22, 0.07, bumps], wrb: ["#A9AFB2", 30, 0.05, paper], abi: ["#6EA5CF", 24, 0.1, wash], under: ["#D9DADB", 24, 0.06, paper], bpaper: ["#C2A988", 30, 0.09, paper],

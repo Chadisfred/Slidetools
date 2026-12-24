@@ -14,7 +14,7 @@ All notable changes to Slide Tools are listed here, newest first. Version number
 2. Assembly builder, 3D with Material colours: membranes outside the framing are opaque. The sheathing membrane is a matte grey instead of a pale blue that looked clear, and a vapor control layer or polyethylene placed there is drawn the same way.
 3. Assembly builder, 3D: the floor between units shows its Safe'n'Sound, which was named but left out.
 4. Assembly builder, 3D with Material colours: sheets follow their real sizes. Insulation boards are 24 by 48 inches with staggered ends, TOPROCK is 48 by 48 inches, a second layer is offset from the first, and sheathing shows the joints between panels.
-5. Assembly builder, 3D with Material colours: insulation washers sit on the studs where there is no strapping, plywood subfloor grain runs across the joists, OSB shows its strands, steel and composite panels have rails behind them, and double stud walls show three batts.
+5. Assembly builder, 3D with Material colours: insulation washers are black, 2 inches wide, and sit on the studs where there is no strapping, plywood subfloor grain runs across the joists, OSB shows its strands, steel and composite panels have rails behind them, and double stud walls show three batts.
 6. Assembly builder, 3D: strapping is 2½ inches wide and shingles have the size that goes with their exposure.
 
 ## [4.29.0] 2026-12-23

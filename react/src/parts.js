@@ -206,7 +206,7 @@ function washers(w, h, cut, over, first) {
   const at = every(24, h, 0).flatMap(y => [y + 6, y + 18]).filter(y => y < h - 2).flatMap(y => every(16, w - 2, first).filter(x => x + 2.2 < (!cut ? w : Math.min(edgeAt(cut, y - 1.4), edgeAt(cut, y + 1.4))))
     .filter(x => !over || x + 0.3 - edgeAt(over, y) > 2.6).map(x => [x, y])); // not under a sheet lying on them
   if (!at.length) return [];
-  const geo = mergeGeometries(at.map(([x, y]) => new CylinderGeometry(1.25, 1.25, 0.06, 28).rotateX(Math.PI / 2).translate(x, y, 0.03)));
+  const geo = mergeGeometries(at.map(([x, y]) => new CylinderGeometry(1, 1, 0.06, 28).rotateX(Math.PI / 2).translate(x, y, 0.03)));
   geo.setAttribute("color", new Float32BufferAttribute(Array(geo.attributes.position.count * 3).fill(1), 3));
   return [{ look: "washer", geo, joints: [] }];
 }
