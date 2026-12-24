@@ -1,5 +1,5 @@
-/* Shared dialogs: share settings as a code, confirm before a slide swap, and the
-   top bar Repeat button. Everything stays in the panel: the settings code is plain
+/* Shared dialogs: share settings as a code, confirm before a slide swap, the
+   top bar Repeat button and the recent actions. Everything stays in the panel: the settings code is plain
    text the person copies and pastes themselves. */
 (function () {
   "use strict";
@@ -54,14 +54,55 @@
   };
   ST.resetSwapConfirm = function () { try { localStorage.removeItem(SWAP_KEY); } catch (e) { /* storage unavailable */ } };
 
-  // ---------- Repeat last action ----------
-  var repeat = null;
+  // ---------- Repeat and recent actions ----------
+  // The last five actions, in the order they were first done. An action done again keeps its
+  // place, so a run of steps reads left to right and no button moves under the pointer. A sixth
+  // takes the place of the one used longest ago. The list lasts until the panel closes.
+  var LIMIT = 5, recent = [], uses = 0, waiting = Promise.resolve();
+  function byUse() { return recent.slice().sort(function (a, b) { return b.used - a.used; }); }
   ST.setRepeat = function (label, run) {
-    repeat = { label: label, run: run };
+    var hit = recent.filter(function (r) { return r.label === label; })[0];
+    if (!hit) {
+      if (recent.length === LIMIT) recent.splice(recent.indexOf(byUse()[LIMIT - 1]), 1);
+      hit = { label: label };
+      recent.push(hit);
+    }
+    hit.run = run; hit.used = ++uses;
     var b = $("repeatBtn");
     if (b) { b.disabled = false; b.title = "Repeat: " + label; b.setAttribute("aria-label", "Repeat " + label); }
+    renderRecent();
   };
-  ST.runRepeat = function () { if (repeat) repeat.run(); };
+  ST.runRepeat = function () { inTurn(function () { return byUse()[0]; }); };
+  // Steps clicked quickly run one after another, so each one reads the shapes as the last left them
+  function inTurn(pick) {
+    waiting = waiting.then(function () {
+      var r = pick(), was = ST.run, jobs = [];
+      if (!r) return;
+      ST.setRepeat(r.label, r.run); // most tools only record a click on their own button
+      ST.run = function (task) { var job = was(task); jobs.push(job); return job; };
+      try { r.run(); } catch (e) { if (window.console) console.error(e); } finally { ST.run = was; }
+      return Promise.all(jobs);
+    });
+  }
+  // Shown from the second action, since the Repeat button already covers one
+  function renderRecent() {
+    var box = $("recentActions"), row = $("recentRow");
+    if (!box) return;
+    box.hidden = recent.length < 2;
+    recent.forEach(function (r, i) {
+      if (!r.btn) {
+        r.btn = document.createElement("button");
+        r.btn.className = "mini-chip"; r.btn.textContent = r.label; r.btn.title = "Repeat: " + r.label;
+        r.btn.addEventListener("click", function () { inTurn(function () { return r; }); });
+      }
+      if (row.children[i] !== r.btn) row.insertBefore(r.btn, row.children[i] || null);
+      r.btn.classList.toggle("on", r.used === uses);
+      if (r.used === uses) r.btn.setAttribute("aria-current", "step"); else r.btn.removeAttribute("aria-current");
+    });
+    while (row.children.length > recent.length) row.lastElementChild.remove();
+  }
+  // Messages, the page's end and sticky tool footers stay clear of the bar
+  if ($("recentActions")) new ResizeObserver(function () { document.documentElement.style.setProperty("--dock", $("recentActions").offsetHeight + "px"); }).observe($("recentActions"));
 
   // ---------- Settings code ----------
   var clone = ST.deepCopy;
