@@ -39,6 +39,7 @@
   function roundSelection() {
     if (!ST.needOffice()) return;
     if (!ST.require(ST.cornersSupported(), "change corners", "1.10", "Use Round in your VBA Slide Tools.")) return;
+    ST.setRepeat("Round corners", roundSelection);
     ST.withSelection(["type", "width", "height", "adjustments/count"], function (context, items) {
       var changed = 0;
       items.forEach(function (s) {
@@ -75,7 +76,7 @@
   function build(body) {
     body.appendChild(ST.html(MARKUP));
     ST.bindField($("radius"), "radius", { number: true });
-    $("round").addEventListener("click", function () { ST.setRepeat("Round corners", roundSelection); roundSelection(); });
+    $("round").addEventListener("click", roundSelection);
     $("readRadius").addEventListener("click", readRadius);
     $("radius").addEventListener("keydown", function (e) { if (e.key === "Enter") roundSelection(); });
     ST.on("change", renderChips, "corners");

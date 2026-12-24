@@ -1,12 +1,12 @@
-/* Size tool (id "resize"): set sizes with formulas, lock aspect, reference point,
-   match sizes and crop pictures. The reference point is shared with Copies. */
+/* Size tool (id "resize"): set sizes and positions with formulas, lock aspect,
+   reference point, match sizes and crop pictures. The reference point is shared with Copies. */
 (function () {
   "use strict";
 
   var ST = window.ST, PT = ST.PT, $ = ST.$;
   var MAX_RECENT = 6;
 
-  var defaults = { resW: "", resH: "", lockAspect: false, anchor: 0, cropPictures: true };
+  var defaults = { resW: "", resH: "", resX: "", resY: "", lockAspect: false, anchor: 0, matchSides: "both", cropPictures: true };
   ST.addDefaults(defaults);
   ST.addDefaults({ recentFormulas: [] });
 
@@ -20,13 +20,19 @@
       '<label class="field">Height<input type="text" id="resH" placeholder="e.g. 10g"></label>' +
     '</div>' +
     '<div class="calc" id="calc" data-min="2"></div>' +
+    '<div class="inline" data-min="2"><div class="row">' +
+      '<label class="field"><span class="label-row">X' + ST.info("Where the reference point goes, from the top left corner of the slide. Several shapes move together as one. Takes the same formulas, and <code>x</code> in X or <code>y</code> in Y is where the point is now: <code>x-g</code> moves left one step, <code>+g</code> moves right. <code>-g</code> alone is a place off the slide.", "About position") + '</span><input type="text" id="resX" placeholder="e.g. 2g"></label>' +
+      '<label class="field">Y<input type="text" id="resY" placeholder="e.g. y+g"></label>' +
+    '</div><button class="btn" id="resMove" title="Move the selection to X and Y">Move</button></div>' +
+    '<div class="calc" id="moveCalc" data-min="2"></div>' +
     '<div class="toggle" data-min="2">Lock aspect ratio<label class="switch"><input type="checkbox" id="lockAspect"><span></span></label></div>' +
-    '<div class="anchor-row" data-min="2"><span class="anchor-text"><span class="label-row">Reference point' + ST.info("The point that stays still when shapes are resized, matched or scaled, and the point copies rotate and reflect around. Size and Copies share it.", "About the reference point") + '</span><b id="anchorName"></b></span><div class="anchor" id="anchor"></div></div>' +
+    '<div class="anchor-row" data-min="2"><span class="anchor-text"><span class="label-row">Reference point' + ST.info("The point that stays still when shapes are resized, matched or scaled, the point X and Y place, and the point copies rotate and reflect around. Size and Copies share it.", "About the reference point") + '</span><b id="anchorName"></b></span><div class="anchor" id="anchor"></div></div>' +
     '<div class="btn-row res-actions">' +
-      '<button class="btn" id="useSel" data-min="2" title="Copy the selected shape\'s size into the boxes">Use selection</button>' +
+      '<button class="btn" id="useSel" data-min="2" title="Copy the selection\'s size and position into the boxes">Use selection</button>' +
       '<button class="btn primary" id="resize">Resize</button>' +
     '</div>' +
     '<div class="group-label" data-min="2">Match size to</div>' +
+    '<div class="seg seg3" id="matchSides" data-min="2"></div>' +
     '<div class="btn-row" data-min="2">' +
       '<button class="btn small" id="matchLarge">Largest</button>' +
       '<button class="btn small" id="matchSmall">Smallest</button>' +
@@ -59,7 +65,40 @@
     return { shape: s, frame: frameFor(s, w, h), keep: nw !== null ? frameFor(s, w, s.height * w / s.width) : frameFor(s, s.width * h / s.height, h), anchor: anchorFactors() };
   }
 
+  // A formula in the X or Y box. at: where the reference point is now, in inches. Each box knows only
+  // its own name, x or y, which ST.evalLength then reads as a length.
+  function evalPlace(text, vars, own, at) {
+    vars[own] = at;
+    var v = ST.evalLength(text, vars, own);
+    delete vars[own];
+    return v;
+  }
+  // A place to put in the X or Y box. Rounded only when that moves nothing, so the same numbers
+  // on the next slide put a drawing on exactly the same spot. In inches also when plain numbers are
+  // steps of g, so the place stays put when the grid changes.
+  function placeValue(inches) {
+    var short = ST.nice(inches);
+    return (Math.abs(short - inches) < 0.0001 ? short : ST.exact(inches)) + (ST.lengthOpts() ? "in" : "");
+  }
+  function updateMoveCalc() {
+    var parts = [], tips = [], bad = false;
+    [["resX", "X", "x"], ["resY", "Y", "y"]].forEach(function (f) {
+      var text = String(ST.state[f[0]] || "").trim();
+      if (!text) return;
+      var v = ST.evalLength(text, ST.formulaVars(), f[2]);
+      if (v !== null) { parts.push(f[1] + " = " + ST.lenText(v)); tips.push(ST.lenAlt(v)); }
+      else if (evalPlace(text, ST.formulaVars(2, 3), f[2], 5) === null) { parts.push(f[1] + ": check the formula"); bad = true; }
+      // Worked out on Move, which reads the turn and outline of the shapes
+      else parts.push(f[1] + ": from the selection");
+    });
+    var calc = $("moveCalc");
+    ST.readout(calc, parts.join("   "));
+    calc.title = tips.join("   ");
+    calc.className = bad ? "calc bad" : "calc";
+  }
+
   function updateCalc() {
+    updateMoveCalc();
     var parts = [], tips = [], bad = false, sel = ST.selection, gFirst = !!ST.lengthOpts();
     [["resW", "Width", "w"], ["resH", "Height", "h"]].forEach(function (f) {
       var text = ST.state[f[0]];
@@ -96,7 +135,11 @@
       var b = document.createElement("button");
       b.title = "Use the " + name + " as the reference point";
       b.setAttribute("aria-label", b.title);
-      b.addEventListener("click", function () { ST.state.anchor = i; ST.changed(); renderAnchor(); });
+      b.addEventListener("click", function () {
+        ST.state.anchor = i;
+        if (placed) showPlace(placed.box, placed.resX === ST.state.resX, placed.resY === ST.state.resY);
+        ST.changed(); renderAnchor();
+      });
       el.appendChild(b);
     });
     anchorGrids.push([gridId, nameId]);
@@ -138,14 +181,74 @@
     renderRecent();
   }
 
+  // Runs task(context, boxes, all): each selected shape as the box you see, as in Position, and the box around them all
+  function withPlaces(task) {
+    ST.withSelection(ST.edges.props(["id", "name", "type", "left", "top", "width", "height"]), function (context, items) {
+      return ST.edges.wrap(context, items, null, { turns: true }).then(function (boxes) {
+        var low = function (k) { return Math.min.apply(null, boxes.map(function (b) { return b[k]; })); };
+        var high = function (k, size) { return Math.max.apply(null, boxes.map(function (b) { return b[k] + b[size]; })); };
+        var l = low("left"), t = low("top");
+        return task(context, boxes, { left: l, top: t, width: high("left", "width") - l, height: high("top", "height") - t });
+      });
+    });
+  }
+  // Where the reference point of a box is, in points
+  function anchorOf(box) { var f = anchorFactors(); return { x: box.left + box.width * f.x, y: box.top + box.height * f.y }; }
+  function fill(key, text) { ST.state[key] = text; $(key).value = text; }
+
+  // The box that X and Y were last read from, with what they showed, so a new reference point can
+  // show the same place while they still show it
+  var placed = null;
+  function showPlace(box, doX, doY) {
+    var at = anchorOf(box);
+    if (doX) fill("resX", placeValue(at.x / PT));
+    if (doY) fill("resY", placeValue(at.y / PT));
+    placed = { box: box, resX: doX && ST.state.resX, resY: doY && ST.state.resY };
+  }
+
   function useSelection() {
+    withPlaces(function (context, boxes, all) {
+      var s = boxes[0].shape || boxes[0], one = boxes.length === 1;
+      return ST.crop.pictureFlags(context, [s]).then(function (isPic) {
+        // The size as Resize sets it: by the shape's own sides, with the outline when that is measured.
+        // Several shapes have no one size, and the first one's would squash a drawing on Resize.
+        var edge = isPic[0] ? 0 : 2 * (boxes[0].inset || 0), line = isLine(s) && !isPic[0];
+        fill("resW", one ? ST.lenValue(line ? lengthOf(s) / PT : (s.width + edge) / PT) : "");
+        fill("resH", one && !line ? ST.lenValue((s.height + edge) / PT) : "");
+        showPlace(all, true, true);
+        ST.changed();
+        ST.toast(one ? "Copied the size and place." : "Copied the place of " + boxes.length + " shapes.");
+      });
+    });
+  }
+
+  // Use selection fills in five decimals, too long for a Recent actions button
+  function brief(text) { return text.replace(/\d*\.\d{4,}/g, function (n) { return ST.nice(+n); }); }
+
+  // Moves the selection as one, so its reference point lands on X and Y. over: { x, y } as in resizeSelection.
+  function moveSelection(doX, doY, over) {
     if (!ST.needOffice()) return;
-    if (!ST.selection.count) { ST.toast("Select a shape first.", true); return; }
-    var sw = ST.selection.w, sh = ST.selection.h;
-    if (ST.selection.line) { ST.state.resW = ST.lenValue(Math.sqrt(sw * sw + sh * sh)); ST.state.resH = ""; } // a line: its length
-    else { ST.state.resW = ST.lenValue(sw); ST.state.resH = ST.lenValue(sh); }
-    $("resW").value = ST.state.resW; $("resH").value = ST.state.resH;
-    ST.changed();
+    ST.calculate();
+    var xText = doX ? String(over ? over.x : ST.state.resX || "").trim() : "", yText = doY ? String(over ? over.y : ST.state.resY || "").trim() : "";
+    if (!xText && !yText) { ST.toast("Type an X or Y first.", true); return; }
+    ST.setRepeat("Move" + (xText ? " X " + brief(xText) : "") + (yText ? " Y " + brief(yText) : ""), function () { moveSelection(!!xText, !!yText, { x: xText, y: yText }); });
+    withPlaces(function (context, boxes, all) {
+      var at = anchorOf(all), vars = ST.formulaVars(all.width / PT, all.height / PT);
+      var x = xText ? evalPlace(xText, vars, "x", at.x / PT) : at.x / PT;
+      var y = yText ? evalPlace(yText, vars, "y", at.y / PT) : at.y / PT;
+      if (x === null || y === null) { ST.toast("That formula couldn't be worked out.", true); return; }
+      var dx = x * PT - at.x, dy = y * PT - at.y, still = Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01;
+      boxes.forEach(function (b) {
+        if (xText) b.left += dx;
+        if (yText) b.top += dy;
+      });
+      return context.sync().then(function () {
+        showPlace({ left: all.left + dx, top: all.top + dy, width: all.width, height: all.height }, !!xText, !!yText);
+        ST.changed();
+        ST.toast(still ? "Already there." : "Moved " + ST.plural(boxes.length, "shape") + (boxes.length > 1 ? " together." : "."));
+        ST.refreshSelection();
+      });
+    });
   }
 
   // over: { w, h } formula texts to use instead of the boxes (Repeat passes the original ones).
@@ -160,7 +263,7 @@
     if (!doW && !doH) { ST.toast("Type a width or height first.", true); return; }
     var lineText = doW ? wText : hText; // a line's length comes from whichever box is used
     var rw = doW ? wText : "", rh = doH ? hText : "";
-    ST.setRepeat("Resize" + (rw ? " W " + rw : "") + (rh ? " H " + rh : ""), function () { resizeSelection(!!rw, !!rh, { w: rw, h: rh }); });
+    ST.setRepeat("Resize" + (rw ? " W " + brief(rw) : "") + (rh ? " H " + brief(rh) : ""), function () { resizeSelection(!!rw, !!rh, { w: rw, h: rh }); });
     ST.withSelection(["id", "name", "type", "left", "top", "width", "height"], function (context, items) {
       return ST.crop.pictureFlags(context, items).then(function (isPic) {
         return ST.edges.wrap(context, items, isPic).then(function (boxes) { items = boxes; return isPic; });
@@ -207,8 +310,9 @@
     });
   }
 
-  function matchSize(largest) {
-    ST.setRepeat("Match size to " + (largest ? "largest" : "smallest"), function () { matchSize(largest); });
+  // sides: "both", "width" or "height"
+  function matchSize(largest, sides) {
+    ST.setRepeat("Match " + (sides === "both" ? "size" : sides) + " to " + (largest ? "largest" : "smallest"), function () { matchSize(largest, sides); });
     ST.withSelection(["id", "name", "type", "left", "top", "width", "height"], function (context, items) {
       if (items.length < 2) { ST.toast("Select at least two shapes to match.", true); return; }
       return ST.crop.pictureFlags(context, items).then(function (isPic) {
@@ -224,21 +328,24 @@
           lineItems.forEach(function (s) { if (s === lt) return; var ls = lineSize(s, L); applySize(s, ls[0], ls[1]); n++; });
           parts.push("Matched " + ST.plural(n, "line") + " to " + ST.nice(L / PT) + " in long.");
         }
-        var tw, th;
+        var tw, th, measure = function (s) { return sides === "both" ? s.width * s.height : s[sides]; };
         if (others.length >= 2) {
           var target = others.reduce(function (best, o) {
-            var a = o.s.width * o.s.height, b = best.s.width * best.s.height;
+            var a = measure(o.s), b = measure(best.s);
             return (largest ? a > b : a < b) ? o : best;
           }).s;
           tw = target.width; th = target.height;
           others.forEach(function (o) {
             if (o.s === target) return;
-            if (o.pic) pics.push(picturePlan(o.s, tw, th)); else { applySize(o.s, tw, th); changed++; }
+            // One side only: the other stays, or follows with the lock on, as in Resize
+            var k = ST.state.lockAspect && sides !== "both" ? target[sides] / o.s[sides] : 0;
+            var nw = sides === "height" ? (k ? o.s.width * k : null) : tw, nh = sides === "width" ? (k ? o.s.height * k : null) : th;
+            if (o.pic) pics.push(picturePlan(o.s, nw, nh)); else { applySize(o.s, nw, nh); changed++; }
           });
         }
         return context.sync().then(function () { return ST.crop.resize(context, pics); }).then(function (r) {
           changed += r.resized + r.kept;
-          if (others.length >= 2 && (changed || !pics.length)) parts.unshift("Matched " + ST.plural(changed, "shape") + " to " + ST.nice(tw / PT) + " x " + ST.nice(th / PT) + " in.");
+          if (others.length >= 2 && (changed || !pics.length)) parts.unshift("Matched " + ST.plural(changed, "shape") + " to " + (sides === "both" ? ST.nice(tw / PT) + " x " + ST.nice(th / PT) + " in." : ST.nice((sides === "width" ? tw : th) / PT) + (sides === "width" ? " in wide." : " in high.")));
           ST.toast((parts.join(" ") + r.text).trim(), r.failed);
           ST.refreshSelection();
         });
@@ -253,13 +360,20 @@
     ST.bindField($("resH"), "resH");
     $("resW").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); resizeSelection(true, false); } });
     $("resH").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); resizeSelection(false, true); } });
+    ST.bindField($("resX"), "resX");
+    ST.bindField($("resY"), "resY");
+    $("resX").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); moveSelection(true, false); } });
+    $("resY").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); moveSelection(false, true); } });
+    $("resMove").addEventListener("click", function () { moveSelection(true, true); });
     var lock = $("lockAspect");
     lock.checked = !!ST.state.lockAspect;
     lock.addEventListener("change", function () { ST.state.lockAspect = lock.checked; ST.save(); });
     $("useSel").addEventListener("click", useSelection);
     $("resize").addEventListener("click", function () { resizeSelection(true, true); });
-    $("matchLarge").addEventListener("click", function () { matchSize(true); });
-    $("matchSmall").addEventListener("click", function () { matchSize(false); });
+    $("matchLarge").addEventListener("click", function () { matchSize(true, ST.state.matchSides); });
+    $("matchSmall").addEventListener("click", function () { matchSize(false, ST.state.matchSides); });
+    ST.ui.seg($("matchSides"), [["both", "Both"], ["width", "Width", "Match only the width"], ["height", "Height", "Match only the height"]], function (v) { ST.state.matchSides = v; ST.save(); ST.ui.mark($("matchSides"), v); });
+    ST.ui.mark($("matchSides"), ST.state.matchSides);
     ST.anchorGrid("anchor", "anchorName");
     renderRecent();
     ST.on("change", updateCalc, "resize");
@@ -267,6 +381,7 @@
     ST.on("reset", function () {
       lock.checked = !!ST.state.lockAspect;
       renderAnchor();
+      ST.ui.mark($("matchSides"), ST.state.matchSides);
     });
   }
 
@@ -277,7 +392,7 @@
     levels: [1, 2, 3],
     defaultLevel: 2,
     defaults: defaults,
-    tip: { what: "Sets exact sizes with numbers or formulas, and matches sizes.", steps: ["Select shapes.", "Type a width or height, such as 2col+gap, and press Enter.", "Or click Largest or Smallest to match sizes."] },
+    tip: { what: "Sets exact sizes and positions with numbers or formulas, and matches sizes.", steps: ["Select shapes.", "Type a width or height, such as 2col+gap, and press Enter.", "Or type X and Y and click Move.", "Or click Largest or Smallest to match sizes."] },
     build: build
   });
 })();

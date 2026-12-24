@@ -106,7 +106,8 @@
     var n = copyCount(S), rows = rowCount(S);
     if (n === null) { ST.toast("Copies must be 1 to " + MAX_COPIES + ".", true); return; }
     if (rows === null) { ST.toast("Rows must be 1 to " + MAX_ROWS + ".", true); return; }
-    ST.setRepeat("Make " + copiesText(totalCopies(n, rows)), function () { makeCopies(S); });
+    var across = String(S.cpMoveH || "").trim(), down = String(S.cpMoveV || "").trim();
+    ST.setRepeat("Make " + copiesText(totalCopies(n, rows)) + (across && !down && rows === 1 ? " across" : down && !across ? " down" : ""), function () { makeCopies(S); });
     ST.withSelection(["id", "name", "type", "left", "top", "width", "height"], function (context, items) {
       var jobs = [];
       for (var i = 0; i < items.length; i++) {

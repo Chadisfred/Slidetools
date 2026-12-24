@@ -1,4 +1,4 @@
-/* Position tool (id "arrange"): align, distribute with exact gaps, nudge, swap, and copy
+/* Position tool (id "arrange"): align, distribute with exact gaps, tidy, nudge, swap, and copy
    and paste position and size. */
 (function () {
   "use strict";
@@ -30,11 +30,12 @@
     '<div class="icon-row" id="arrAlign"></div>' +
     '<div data-min="2"><div class="sublabel">Align to</div></div>' +
     '<div class="seg seg3" id="arrAlignTo" data-min="2"></div>' +
-    '<div class="group-label label-row">Distribute' + ST.info("Across and Down place shapes one after another with exactly this gap. Even gaps keeps the outer shapes still and shares the space.", "About distribute") + '</div>' +
+    '<div class="group-label label-row">Distribute' + ST.info("Across and Down place shapes one after another with exactly this gap. Even gaps keeps the outer shapes still and shares the space. Tidy lines up a rough layout in rows and columns with this gap, without resizing.", "About distribute") + '</div>' +
     '<div class="inline"><label class="field">Gap between shapes<input type="text" id="arrGap" placeholder="e.g. g"></label>' +
       '<div class="pair"><button class="btn small" id="arrDistH" title="Place shapes left to right with this gap">Across</button><button class="btn small" id="arrDistV" title="Place shapes top to bottom with this gap">Down</button></div></div>' +
     '<div class="calc" id="arrGapCalc" data-min="2"></div>' +
     '<div class="btn-row" data-min="2"><button class="btn small" id="arrSpreadH" title="Equal gaps, keeping the outer shapes where they are">Even gaps across</button><button class="btn small" id="arrSpreadV" title="Equal gaps, keeping the outer shapes where they are">Even gaps down</button></div>' +
+    '<button class="btn small" id="arrTidy" title="Line up rows and columns with this gap">Tidy rows and columns</button>' +
     '<div class="group-label">Move</div>' +
     '<div class="nudge-row">' +
       '<label class="field">Nudge by<input type="text" id="arrNudge" placeholder="e.g. g"></label>' +
@@ -123,6 +124,54 @@
       items.forEach(function (s) { s[pos] = at; at += s[size] + gap; });
       return context.sync().then(function () {
         ST.toast("Spread " + ST.plural(items.length, "shape") + " with " + ST.nice(gap / PT) + " in gaps." + (gap < 0 ? " They overlap, the shapes don't fit." : ""));
+        ST.refreshSelection();
+      });
+    });
+  }
+
+  // ---------- Tidy ----------
+  // The largest shape this one sits on, such as the card under a label, if any. A little may
+  // stick out, and a text box may be exactly the size of its card. A picture on a picture is only a pile of photos, so those are told apart.
+  function under(s, items) {
+    var area = function (b) { return b.width * b.height; };
+    var on = function (o, side, size) { return Math.min(s[side] + s[size], o[side] + o[size]) - Math.max(s[side], o[side]) >= 0.9 * s[size]; };
+    return items.filter(function (o) {
+      return o.type !== "Line" && (area(o) > area(s) || (area(o) === area(s) && s.type === "TextBox" && o.type !== "TextBox")) && !(s.type === "Image" && o.type === "Image") && on(o, "left", "width") && on(o, "top", "height");
+    }).sort(function (a, b) { return area(b) - area(a); })[0];
+  }
+  function tidy() {
+    var gap = amount("arrGap");
+    if (gap === null) { ST.toast("Check the gap. Use a number or a formula like g or 0.5g.", true); return; }
+    withBoxes(function (context, items) {
+      if (items.length < 2) { ST.toast("Select at least two shapes.", true); return; }
+      var hosts = items.map(function (s) {
+        var h = under(s, items), up = h;
+        while (up) { h = up; up = under(h, items); } // a label on a card on a panel goes with the panel
+        return h;
+      });
+      // A line on its own, such as a timeline's, stays where it is. A slanted one has a type but no zero side.
+      var stays = function (s, i) { return !hosts[i] && (s.type === "Line" || isLine(s)); };
+      var movers = items.filter(function (s, i) { return !hosts[i] && !stays(s, i); });
+      var still = items.filter(stays), riders = items.length - movers.length - still.length;
+      if (movers.length < 2) { ST.toast(riders ? "Everything selected sits on one shape. Leave that shape out and retry." : "Select at least two shapes that aren't lines.", true); return; }
+      var plan = ST.tidy(movers, gap), off = 0, page = null;
+      if (!plan) { ST.toast("Can't tell the rows from the columns. Tidy a few shapes at a time, or group the ones that belong together.", true); return; }
+      var moves = items.map(function (s, i) {
+        var m = hosts[i] || s, to = plan.at[movers.indexOf(m)];
+        return to && { left: s.left + to.left - m.left, top: s.top + to.top - m.top, width: s.width, height: s.height };
+      });
+      // Flat lines that will run through a shape they were clear of, such as dividers
+      var over = function (l, b) { return Math.min(l.left + l.width, b.left + b.width - 0.5) >= Math.max(l.left, b.left + 0.5) && Math.min(l.top + l.height, b.top + b.height - 0.5) >= Math.max(l.top, b.top + 0.5); };
+      var crossed = still.filter(function (l) { return isLine(l) && items.some(function (s, i) { return moves[i] && over(l, moves[i]) && !over(l, s); }); }).length;
+      items.forEach(function (s, i) { if (moves[i]) { s.left = moves[i].left; s.top = moves[i].top; } });
+      if (ST.supports("1.10")) { page = context.presentation.pageSetup; page.load("slideWidth,slideHeight"); }
+      return context.sync().then(function () {
+        if (page) off = moves.filter(function (m) { return m && (m.left < -0.5 || m.top < -0.5 || m.left + m.width > page.slideWidth + 0.5 || m.top + m.height > page.slideHeight + 0.5); }).length;
+        var into = [plan.rows && ST.plural(plan.rows, "row"), plan.cols && ST.plural(plan.cols, "column")].filter(Boolean);
+        ST.toast("Tidied " + ST.plural(movers.length, "shape") + " into " + ST.joinWords(into) + " with " + ST.nice(gap / PT) + " in gaps." +
+          (riders ? " " + ST.plural(riders, "shape") + " moved with the shape under " + (riders === 1 ? "it" : "them") + "." : "") +
+          (still.length ? " " + ST.plural(still.length, "line") + " stayed" + (crossed ? ", and " + crossed + " now " + (crossed === 1 ? "crosses" : "cross") + " a shape" : "") + "." : "") +
+          (off ? " " + ST.plural(off, "shape") + (off === 1 ? " runs" : " run") + " off the slide." : ""));
         ST.refreshSelection();
       });
     });
@@ -273,6 +322,7 @@
     ST.bindField($("arrNudge"), "arrNudge");
     $("arrDistH").addEventListener("click", function () { ST.setRepeat("Distribute across", function () { distribute(true); }); distribute(true); });
     $("arrDistV").addEventListener("click", function () { ST.setRepeat("Distribute down", function () { distribute(false); }); distribute(false); });
+    $("arrTidy").addEventListener("click", function () { ST.setRepeat("Tidy", tidy); tidy(); });
     $("arrGap").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); distribute(true); } });
     $("arrSpreadH").addEventListener("click", function () { ST.setRepeat("Even gaps across", function () { spread(true); }); spread(true); });
     $("arrSpreadV").addEventListener("click", function () { ST.setRepeat("Even gaps down", function () { spread(false); }); spread(false); });
@@ -305,7 +355,7 @@
     levels: [1, 2, 3],
     defaultLevel: 1,
     defaults: defaults,
-    tip: { what: "Lines up, spaces, nudges and copies the position of shapes.", steps: ["Select shapes.", "Click an align button, Across or Down.", "Or copy one shape's position and paste it onto others."] },
+    tip: { what: "Lines up, spaces, nudges and copies the position of shapes.", steps: ["Select shapes.", "Click an align button, Across, Down or Tidy.", "Or copy one shape's position and paste it onto others."] },
     build: build
   });
 })();

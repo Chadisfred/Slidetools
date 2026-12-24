@@ -110,7 +110,7 @@
 
     function apply(s) {
       var sid = s.id;
-      ST.setRepeat(o.repeat + s.name, function () { var cur = o.lib.byId(sid); if (cur) o.apply(cur); });
+      ST.setRepeat(o.repeat + s.name, function () { var cur = o.lib.byId(sid); if (cur) o.apply(cur); else ST.toast(s.name + " was deleted, so it can't be repeated.", true); });
       o.apply(s);
     }
 

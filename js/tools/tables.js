@@ -1012,15 +1012,16 @@
     return same ? names + " = " + ST.nice(vals[0] / PT) + " in (" + inG(vals[0]) + ")" + (items.length > 1 ? " each" : "")
                 : items.map(function (i) { return D.name(i) + " " + inG(out[i]); }).join(", ");
   }
-  function setSizes(kind, mode, text) {
+  // again: the columns or rows of a repeated step. Their sizes are then read from the table selected now
+  function setSizes(kind, mode, text, again) {
     var D = DIMS[kind];
     if (!ST.needOffice()) return;
     if (!canInsert()) { ST.toast(D.Word + " sizes need PowerPoint API 1.8. Update PowerPoint.", true); return; }
-    if (!current) { ST.toast("Select a table first.", true); return; }
-    var items = picked(D), r = plannedSizes(D, mode, text, items, current[D.list] || []);
+    if (!again && !current) { ST.toast("Select a table first.", true); return; }
+    var items = again || picked(D), r = again ? {} : plannedSizes(D, mode, text, items, current[D.list] || []);
     if (r.bad) { ST.toast(r.bad, true); return; }
-    var label = mode === "equal" ? "Equal " + D.word + " " + D.size + "s" : mode === "round" ? "Round " + D.word + "s to g" : D.Word + " " + D.size + "s " + text;
-    ST.setRepeat(label, function () { setSizes(kind, mode, text); });
+    var names = D.word + (items.length > 1 ? "s " : " ") + items.map(D.name).join(", ");
+    ST.setRepeat(mode === "equal" ? "Equal " + names : mode === "round" ? "Round " + names + " to g" : names.replace(D.word, D.Word) + " to " + text, function () { setSizes(kind, mode, text, items); });
     ST.run(function (context) {
       return findTable(context).then(function (shape) {
         if (!shape) { ST.toast("Select a table first.", true); return; }
@@ -1029,7 +1030,7 @@
         return context.sync().then(function () {
           var n = kind === "row" ? table.rowCount : table.columnCount, use = items.filter(function (i) { return i < n; });
           if (!use.length) { ST.toast("This table doesn't have those " + D.word + "s. Pick them again.", true); return; }
-          var plan = use.length === items.length ? Promise.resolve(r) : readSizes(context, table, n, kind).then(function (sz) { return plannedSizes(D, mode, text, use, sz); });
+          var plan = !again && use.length === items.length ? Promise.resolve(r) : readSizes(context, table, n, kind).then(function (sz) { return plannedSizes(D, mode, text, use, sz); });
           return plan.then(function (pl) {
             if (pl.bad) { ST.toast(pl.bad, true); return; }
             use.forEach(function (i) { if (kind === "row") table.rows.getItemAt(i).height = pl.sizes[i]; else table.columns.getItemAt(i).width = pl.sizes[i]; });

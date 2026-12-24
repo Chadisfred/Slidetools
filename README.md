@@ -91,7 +91,7 @@ Every tool header has the same controls:
 
 The sliders button at the top right shows the versions and updates, and lists every tool so you can show or hide each one. It also has Show all tools in one list, Open tools with the selection, Plain numbers are steps of g, Unpin all (or Unfold all and Fold all in the one list view), Share settings, Keyboard shortcuts, Ask before replacing a slide again and Reset panel arrangement.
 
-The circular arrow next to it repeats the last action on the current selection, with the same values. Hover it to see what it will do. It covers Resize, Match size, Make copies, Align, Distribute, Even gaps, Snap, Round corners, and applying a style or colour.
+The circular arrow next to it repeats the last action on the current selection, with the same values. Hover it to see what it will do. It covers Resize, Move, Match size, Make copies, Align, Distribute, Even gaps, Snap, Round corners, and applying a style or colour.
 
 Share settings copies a settings code for your text styles, shape styles, table styles, chart styles, colours, grid presets and animation presets. Send it to someone, and they paste it under Import, then choose Merge (add new items and update ones with the same name) or Replace. The code is plain text you copy and paste yourself.
 
@@ -116,7 +116,7 @@ Works out an evenly spaced grid, draws it on the slide, and fits selected shapes
 | Level | Shows |
 | --- | --- |
 | Basic | Presets, columns and rows, Draw on slide, Fit selection |
-| More | Preview, cell size, grid spacing, area width and height, Use selection as area, gap sizes, ratios |
+| More | Preview, cell size, grid spacing, area width and height, Use selection as area, gap sizes, ratios, the grid saved in the deck |
 | Full | Gap and grid tiles, left and top position, draw with rounded corners, group after drawing, save your own presets |
 
 Tips:
@@ -129,6 +129,7 @@ Tips:
 6. Choose None for a gap to put cells edge to edge.
 7. Column ratio and Row ratio make unequal columns and rows. Type `2:1:1` for a first column twice as wide as the other two. The number of parts sets Columns or Rows, and changing the count by hand clears the ratio.
 8. Fit crops pictures to fill their cells and never stretches them. It trims from Crop position in Images, the centre unless you change it, and never brings back what you cropped out by hand. Trying another grid starts again from what showed before, until the panel closes. To keep a head or a tower in view, select the picture and click a Crop position. The next grid keeps that choice, and pictures fitted for the first time start from the last one clicked. This replaces the slide with an edited copy, as Size does when it crops. With Crop pictures to fit off, or if you cancel that message, each picture stays whole and in proportion inside its cell. A group takes its cell's size as a whole, so ungroup a photo and its caption first.
+9. Save in deck keeps the grid in the presentation. A colleague whose grid differs sees an offer at the top of the panel when they open it, and nothing changes until they click Use deck grid. Back to my grid returns the one they had. After Keep mine the offer comes back only when the deck's grid is saved again, or when their own spacing, area or gaps change. Replacing a grid already in the deck asks first.
 
 ### Position
 
@@ -136,7 +137,7 @@ Lines shapes up, spaces them exactly, nudges them by the grid step, and copies o
 
 | Level | Shows |
 | --- | --- |
-| Basic | Align buttons (left, centre, right, top, middle, bottom), distribute across or down with a gap, Nudge by an amount, Copy and Paste with Position, Size or Both. Nudge has [keyboard shortcuts](#keyboard-shortcuts) |
+| Basic | Align buttons (left, centre, right, top, middle, bottom), distribute across or down with a gap, Tidy rows and columns, Nudge by an amount, Copy and Paste with Position, Size or Both. Nudge has [keyboard shortcuts](#keyboard-shortcuts) |
 | More | Align to the selection, the grid area or the largest shape, gap result, even gaps, Paste from (anchor point) |
 | Full | Swap two shapes |
 
@@ -148,6 +149,7 @@ Tips:
 4. Copy position and size: select a shape and click Copy. The panel shows its position and size until it is closed. Go to another slide, select one or more shapes, choose Position, Size or Both, and click Paste.
 5. At More, Paste from chooses which point lines up when the sizes differ. Centre places shapes on the copied shape's centre, and with Size only, keeps each shape's own centre still while it is resized.
 6. Shapes turned 90 or 270 degrees are placed by the box you see. Other angles are placed by their frame from before the turn. A pasted size goes by the shape's own sides, so a turned label keeps its length along its text.
+7. Tidy turns a rough layout into rows and columns with the gap in Gap between shapes, and never resizes. Columns line up when that keeps the gaps along each row even, as with cards. Photos of different sizes get equal gaps along each row instead. Text on a card moves with the card, a line on its own stays, and pictures pasted in a pile are dealt out in order. The message says when shapes run off the slide.
 
 ### Snap
 
@@ -169,12 +171,12 @@ If shapes drift a little further from the guides the further they are across the
 
 ### Size
 
-Sets the width and height of every selected shape, using plain numbers or formulas, and matches sizes.
+Sets the width and height of every selected shape, and the place of the selection on the slide, using plain numbers or formulas, and matches sizes.
 
 | Level | Shows |
 | --- | --- |
 | Basic | Width, Height, Resize |
-| More | Live result, lock aspect ratio, reference point, Use selection, match to largest or smallest |
+| More | Live result, X, Y and Move, lock aspect ratio, reference point, Use selection, match size, width or height to largest or smallest |
 | Full | Recent formulas |
 
 Hover over the small i in the tool's header, or tab to it, to read how formulas work.
@@ -184,11 +186,12 @@ Tips:
 1. Press Enter in Width or Height to apply just that one.
 2. With Lock aspect ratio on, the other side follows. If both boxes are filled, Resize uses Width.
 3. The reference point sets which point stays still: a corner, an edge or the centre. Copies and the size shortcuts use the same point.
-4. Match makes every selected shape the size of the largest or smallest one by area. Lines are matched to each other by length.
+4. Match makes every selected shape the size of the largest or smallest one by area, or matches only the width or the height. Lines are matched to each other by length.
 5. Recent formulas keeps your last six. Click one to put it back in the boxes.
 6. At More, the line under the boxes shows what a formula works out to, the length of a selected line, or the first shape's size when several are selected, in inches and in steps of g, such as `6g x 2.5g`. Sizes that land on whole, half, quarter or eighth steps show exactly, such as `3.375g`, and others with ≈ in front, for example `≈3.33g`.
 7. Lines are resized by length, whichever box you type in. Horizontal, vertical and diagonal lines keep their direction.
-8. With Crop pictures to fit on (in Images), a picture whose frame changes shape is cropped to fill it instead of being stretched. PowerPoint add-ins can't crop directly, so the slide is swapped for an identical copy with the new crop. This happens in memory inside the panel and nothing is sent anywhere. Slide comments may not carry over, and Undo takes more than one step. Turn it off to keep pictures in proportion instead.
+8. X and Y are where the reference point goes, from the top left corner of the slide. Several shapes move together as one. To put a drawing at the same spot on another slide, click Use selection, select the drawing there and click Move.
+9. With Crop pictures to fit on (in Images), a picture whose frame changes shape is cropped to fill it instead of being stretched. PowerPoint add-ins can't crop directly, so the slide is swapped for an identical copy with the new crop. This happens in memory inside the panel and nothing is sent anywhere. Slide comments may not carry over, and Undo takes more than one step. Turn it off to keep pictures in proportion instead.
 
 ### Copies
 
@@ -543,7 +546,7 @@ These work while the slide has focus. On a Mac use Cmd+Option+Shift instead of C
 | Repeat last action | Ctrl+Alt+Shift+D |
 | Show the Slide Tools panel | Ctrl+Alt+Shift+P |
 
-Nudge and the size keys step by the Nudge by amount in Position, and sizes change around the reference point in Size. I, J, K and L are laid out like the arrow keys. Repeat covers panel actions only. To repeat a copy dragged with the mouse, use PowerPoint's Ctrl+D: duplicate, drag the copy into place, and each further Ctrl+D uses the same offset. Shortcuts were added in 2.25.0 with a change to the install file, so an install from before 2.25.0 needs the installer run once more.
+Nudge and the size keys step by the Nudge by amount in Position, and sizes change around the reference point in Size. I, J, K and L are laid out like the arrow keys. Repeat covers panel actions only. From the second action, the last five are also buttons at the bottom of the panel (Recent actions), so a run of steps can be repeated on the next slide: select the shapes there and click the buttons from left to right. They keep the order they were first done in, a sixth action drops the one used longest ago, and Clear or closing the panel empties the list. Quick clicks run one after another (`inTurn` in `js/share.js`), and a step that fails, or takes over 30 seconds, stops the ones waiting. The label given to `ST.setRepeat` is the action's identity, so it must name what sets two actions apart. To repeat a copy dragged with the mouse, use PowerPoint's Ctrl+D: duplicate, drag the copy into place, and each further Ctrl+D uses the same offset. Shortcuts were added in 2.25.0 with a change to the install file, so an install from before 2.25.0 needs the installer run once more.
 
 The keys are declared in `shortcuts.json`, which the manifest links with `ExtendedOverrides`, and connected to the tools in `js/shortcuts.js`. Shortcuts need the shared runtime set in the manifest. Keep the two files in step when adding one. When the keys change, raise the `?v=` on the `shortcuts.json` address in the manifest and the manifest `<Version>`, so PowerPoint fetches the new list, and ask users to run the installer again.
 
@@ -607,7 +610,7 @@ js/core.js               Shared state, saved settings, formula evaluator, grid m
 js/panels.js             Panel framework: tool buttons, pins, following the selection, headers, detail levels, folding, drag to reorder, menus
 js/tools/snap.js         Snap tool (guides, columns, steps)
 js/tools/layout.js       Grid tool (id layout)
-js/tools/resize.js       Size tool (id resize: resize, lines, crop, match size, shared reference point)
+js/tools/resize.js       Size tool (id resize: resize, move to X and Y, lines, crop, match size, shared reference point)
 js/tools/copies.js       Copies tool
 js/animcore.js           Eases (GSAP-style names) and slide timing XML for animations
 js/chartcore.js          Chart XML: finds the charts on a slide, reads their series and formats them
@@ -624,7 +627,7 @@ js/shortcuts.js          Keyboard shortcuts: names each action and connects it t
 js/update.js             Versions and updates in the settings menu
 js/selfcheck.js          Check this PowerPoint in the settings menu: tries the real PowerPoint on a scratch slide
 js/tools/corners.js      Corners tool
-js/tools/arrange.js      Position tool (id arrange: align, distribute, nudge, swap, copy and paste position)
+js/tools/arrange.js      Position tool (id arrange: align, distribute, tidy, nudge, swap, copy and paste position)
 js/tools/match.js        Select similar tool (id match)
 js/tools/deckcheck.js    Deck check tool (id deckcheck)
 js/tools/styles.js       Styles tool (character styles)

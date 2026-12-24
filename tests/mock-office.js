@@ -291,6 +291,7 @@ if (window.__deck === "picture") (function(){
       slides: list(function () { return M.slides; }, slide, { getItem: function (id) { return slide(byId(id)); }, add: function () { jobs.push(function () { refuse("add"); M.add(); }); } }),
       getSelectedSlides: function () { return list(function () { return M.slides.filter(function (s) { return M.sel.slides.indexOf(s.id) >= 0; }); }, slide); },
       getSelectedShapes: function () { return list(function () { return byId(M.sel.slides[0])().shapes.filter(function (s) { return M.sel.shapes.indexOf(s.id) >= 0; }); }, shape); },
+      pageSetup: proxy(["slideWidth", "slideHeight"], function (p) { return p === "slideWidth" ? 960 : 540; }),
       setSelectedSlides: function (ids) { jobs.push(function () { byId(ids[0])(); M.sel = { slides: ids.slice(), shapes: [] }; }); },
       insertSlidesFromBase64: function (b64, o) {
         window.__count.inserts++;

@@ -2,6 +2,27 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.32.0] 2026-12-24
+
+### Added
+
+1. Size, at More: X, Y and Move put the selection at a typed place, measured from the slide's top left corner to the reference point. Several shapes move together as one. The boxes take the same formulas as Width and Height, with x and y for where the point is now.
+2. Size: Match size can match only the width or only the height.
+3. Grid: Save in deck keeps your grid in the presentation. A colleague who opens the deck with a different grid is offered it at the top of the panel, and nothing changes until they click Use deck grid. Replacing a grid that is already in the deck asks first.
+4. Grid: Back to my grid returns the grid you had before you used a deck's.
+5. Position: Tidy rows and columns turns a rough layout into rows and columns with the gap in Gap between shapes, without resizing. Photos of different sizes get equal gaps along each row, and text on a card moves with it. Lines stay where they are, and the message says when shapes run off the slide or a divider now crosses one. When Tidy can't tell which shapes belong together, it moves nothing.
+6. Recent actions: the last five actions are buttons at the bottom of the panel, so a run of steps can be repeated on the next slide. Clear empties the list. Nudge, Swap and Paste in Position aren't recorded.
+
+### Changed
+
+1. Size: Use selection also reads the place. With several shapes selected it leaves Width and Height empty, so Resize can't give a whole drawing the first shape's size.
+2. Repeated steps run one after another, and a step that can't be done, or waits for an answer for 30 seconds, stops the ones waiting.
+
+### Fixed
+
+1. Size: with Measure to the outline on, Use selection includes the outline, so Resize gives the same size back.
+2. Repeating a colour uses the fill, outline or text it was first used on. Repeating column widths or row heights uses the columns or rows first chosen. Round corners with Enter can be repeated.
+
 ## [4.31.0] 2026-12-24
 
 ### Added
