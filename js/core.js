@@ -1043,12 +1043,12 @@
   // Finds boxes ({ type, left, top, width, height, rotation }) almost in line with others, and rows
   // and columns with almost equal gaps. near is the most that still counts as almost, and
   // stays(i, side) is true for a box that must not move that way. Gives [{ kind: "align" or "gaps",
-  // side, boxes, moves: [{ i, side, by }] }], with off and part (0 start, 0.5 middle, 1 end) for
-  // align, low and high for gaps. All moves together leave every finding put right.
+  // side, boxes, line, moves: [{ i, side, by }] }], with low and high for gaps. line holds what the
+  // moves were measured against. kinds is { align, gaps }, true for what to look for. All moves together leave every finding put right.
   var EXACT = 0.25; // points. Less than this can't be seen
-  ST.nearMisses = function (boxes, near, stays) {
+  ST.nearMisses = function (boxes, near, kinds, stays) {
     var now = boxes.map(function (b) { return { type: b.type, left: b.left, top: b.top, width: b.width, height: b.height }; });
-    var all = now.map(function (b, i) { return i; }), out = [];
+    var all = now.map(function (b, i) { return i; }), out = [], aligned = { left: {}, top: {} };
     // Lines, and shapes at an angle, whose frame isn't what you see
     var usable = all.filter(function (i) { return now[i].type !== "Line" && now[i].width > 0 && now[i].height > 0 && !((boxes[i].rotation || 0) % 90); });
     var riders = all.map(function (i) { return usable.indexOf(i) < 0 ? [] : all.filter(function (j) { return ST.sitsOn(now[j], now[i]); }); });
@@ -1082,7 +1082,7 @@
     // lengths are, or in a rhythm such as icon, number, icon, number
     function even(run, side) {
       var gaps = gapsOf(run, side);
-      if (spread(gaps) <= 2 * EXACT) return true;
+      if (spread(gaps) <= Math.max(2 * EXACT, 0.02 * Math.max.apply(null, gaps))) return true;
       if ([0, 0.5, 1].some(function (p) { return spread(run.slice(1).map(function (i, n) { return at(i, side, p) - at(run[n], side, p); })) <= 2 * EXACT; })) return true;
       for (var p = 2; p < gaps.length && (p === 2 || 2 * p <= gaps.length); p++) {
         if (gaps.every(function (g, n) { return n < p || Math.abs(g - gaps[n - p]) <= 2 * EXACT; })) return true;
@@ -1106,15 +1106,26 @@
       done();
       return runs;
     }
-    function evenRow(i, rows, side) { return rows[i].length > 2 && even(rows[i], side); }
+    // True when this one and two others in its row keep one rhythm, whatever the rest does. So in a
+    // row of four with one dragged away, the other three are in place.
+    function inPlace(i, rows, side) {
+      var row = rows[i], n = row.indexOf(i), before = 0;
+      var filled = row.map(function (j) { var b = before; before += now[j][SPAN[side]]; return b; });
+      return [0, 0.5, 1, null].some(function (p) {
+        var v = row.map(function (j, m) { return p === null ? at(j, side, 0) - filled[m] : at(j, side, p); });
+        return row.some(function (a, j) {
+          return j !== n && row.some(function (b, k) { return k > j && k !== n && Math.abs(v[j] + (v[k] - v[j]) / (k - j) * (n - j) - v[n]) <= 2 * EXACT; });
+        });
+      });
+    }
     // What goes along when i moves: what sits on it, and what is lined up with it and no wider, such
-    // as the heading over a card, unless that is evenly placed already
+    // as the heading over a card, unless that is in place already
     function along(i, run, rows, side) {
       var mates = usable.filter(function (j) {
-        return run.indexOf(j) < 0 && depth[j] === depth[i] && now[j][SPAN[side]] <= now[i][SPAN[side]] + EXACT && exact(i, j, side) && !evenRow(j, rows, side);
+        return run.indexOf(j) < 0 && depth[j] === depth[i] && now[j][SPAN[side]] <= now[i][SPAN[side]] + EXACT && exact(i, j, side) && !inPlace(j, rows, side) && !stays(j, side);
       });
       return [i].concat(mates).reduce(function (list, m) {
-        return list.concat([m], riders[m].filter(function (r) { return !evenRow(r, rows, side); }));
+        return list.concat([m], riders[m].filter(function (r) { return !inPlace(r, rows, side) && !stays(r, side); }));
       }, []);
     }
     // The way to equal gaps that disturbs the least: between the outer two, or by moving one end
@@ -1124,9 +1135,15 @@
       plans.push(run.map(function (i) { var by = next - now[i][side]; next += now[i][span] + gap; return by; }));
       if (spread(gaps.slice(1)) <= EXACT) plans.push(run.map(function (i, n) { return n ? 0 : gaps[0] - gaps[1]; }));
       if (spread(gaps.slice(0, -1)) <= EXACT) plans.push(run.map(function (i, n) { return n < last ? 0 : gaps[last - 2] - gaps[last - 1]; }));
-      var held = run.map(function (i) { return usable.filter(function (j) { return run.indexOf(j) < 0 && depth[i] === depth[j] && exact(i, j, side); }).length; });
+      var lines = run.map(function (i) { return usable.filter(function (j) { return run.indexOf(j) < 0 && depth[i] === depth[j] && exact(i, j, side); }); });
+      var held = lines.map(function (line, n) { return line.length + (inPlace(run[n], rows, side) ? 1 : 0); });
+      // Nothing is pulled off a line it keeps with a shape that wouldn't come along
+      var fixed = lines.map(function (line, n) {
+        var goes = along(run[n], run, rows, side);
+        return line.some(function (j) { return goes.indexOf(j) < 0 && sharesLine(now[j], now[run[n]], side); });
+      });
       return plans.filter(function (p) {
-        return p.every(function (by, n) { return Math.abs(by) <= 0.01 || !stays(run[n], side); });
+        return p.every(function (by, n) { return Math.abs(by) <= 0.01 || !(fixed[n] || aligned[side][run[n]] || stays(run[n], side)); });
       }).filter(function (p) {
         // One shape out of place in a row of equals makes one gap larger and the next smaller by as much
         var moved = p.filter(function (by) { return Math.abs(by) > 0.01; });
@@ -1137,7 +1154,10 @@
     }
     function findGaps(side) {
       var rows = rowsOf(side);
-      [2 * near, near].forEach(function (most) { usable.forEach(function (i) {
+      [2 * near, near].forEach(function (most) { var done = {}; usable.forEach(function (i) {
+        var row = rows[i].join();
+        if (done[row]) return;
+        done[row] = true;
         runsOf(rows[i], rows, side, most).forEach(function (run) {
           var plan = even(run, side) ? null : evenOut(run, rows, side), gaps = gapsOf(run, side), moved = [], moves = [];
           if (!plan) return;
@@ -1145,16 +1165,23 @@
             if (Math.abs(plan.by[n]) <= 0.01) return;
             along(m, run, rows, side).forEach(function (j) { if (moved.indexOf(j) < 0) { moved.push(j); moves.push({ i: j, side: side, by: plan.by[n] }); } });
           });
-          apply({ kind: "gaps", side: side, boxes: run, low: Math.min.apply(null, gaps), high: Math.max.apply(null, gaps), moves: moves });
+          done = {};
+          apply({ kind: "gaps", side: side, boxes: run, line: run, low: Math.min.apply(null, gaps), high: Math.max.apply(null, gaps), moves: moves });
         });
       }); });
     }
 
     // ----- Edges and middles -----
     // Level by level, so a label goes along with its card before it is judged itself
-    function findAlign(side, uneven, level) {
-      var cross = other(side), span = SPAN[side], hit = {}, taken = {};
-      var here = usable.filter(function (i) { return depth[i] === level; });
+    function findAlign(side, level) {
+      var cross = other(side), span = SPAN[side], hit = {}, taken = {}, rows = rowsOf(side);
+      var alike = function (i, j, most) { return Math.abs(now[i].width - now[j].width) <= most && Math.abs(now[i].height - now[j].height) <= most; };
+      // One of two overlapping shapes of about one size, such as a shadow, is offset on purpose
+      var here = usable.filter(function (i) {
+        return depth[i] === level && !usable.some(function (j) {
+          return i !== j && depth[j] === level && alike(i, j, near) && Math.abs(now[i].left - now[j].left) < now[i].width - 1 && Math.abs(now[i].top - now[j].top) < now[i].height - 1;
+        });
+      });
       // The boxes beside this one for tops, and above and below it for lefts
       var peers = all.map(function (i) {
         return usable.indexOf(i) < 0 ? [] : usable.filter(function (j) {
@@ -1170,13 +1197,15 @@
       }
       // Next to a line that at least two others keep
       here.forEach(function (i) {
-        var best = null;
+        var best = null, set = inPlace(i, rows, side);
         [0, 0.5, 1].forEach(function (p) {
           peers[i].forEach(function (j) {
             if (!almost(i, j, p)) return;
-            var by = at(j, side, p) - at(i, side, p), count = peers[i].filter(function (k) { return Math.abs(at(k, side, p) - at(j, side, p)) <= EXACT; }).length;
-            if (count < 2 || count <= 2 * lined[i]) return;
-            if (!best || count > best.count || (count === best.count && Math.abs(by) < Math.abs(best.by))) best = { count: count, by: by, part: p };
+            var by = at(j, side, p) - at(i, side, p), line = peers[i].filter(function (k) { return Math.abs(at(k, side, p) - at(j, side, p)) <= EXACT; });
+            var same = line.filter(function (k) { return alike(i, k, 1); }).length, count = line.length;
+            // A shape in place in its own row isn't pulled to a line of other things
+            if (count < 2 || count <= 2 * lined[i] || (!same && set)) return;
+            if (!best || same > best.same || (same === best.same && (count > best.count || (count === best.count && Math.abs(by) < Math.abs(best.by))))) best = { same: same, count: count, by: by, line: line };
           });
         });
         if (best && !stays(i, side)) hit[i] = best;
@@ -1189,36 +1218,30 @@
         seen[first] = true;
         for (var n = 0; n < set.length; n++) peers[set[n]].forEach(function (j) {
           var i = set[n];
-          if (!seen[j] && Math.abs(now[i].width - now[j].width) <= 1 && Math.abs(now[i].height - now[j].height) <= 1 && Math.abs(now[i][side] - now[j][side]) <= Math.min(near, now[i][span] / 4)) { seen[j] = true; set.push(j); }
+          if (!seen[j] && here.indexOf(j) >= 0 && alike(i, j, 1) && Math.abs(now[i][side] - now[j][side]) <= Math.min(near, now[i][span] / 4)) { seen[j] = true; set.push(j); }
         });
         var starts = set.map(function (i) { return now[i][side]; }).sort(function (a, b) { return a - b; }), middle = starts[(starts.length - 1) >> 1];
         if (set.length < 2 || spread(starts) > near || set.some(function (i) { return hit[i]; })) return;
         var lead = set.sort(function (a, b) {
-          var tie = set.length > 2 ? Math.abs(now[a][side] - middle) - Math.abs(now[b][side] - middle) : (uneven.indexOf(a) >= 0) - (uneven.indexOf(b) >= 0);
+          var tie = set.length > 2 ? Math.abs(now[a][side] - middle) - Math.abs(now[b][side] - middle) : inPlace(b, rows, side) - inPlace(a, rows, side);
           return lined[b] - lined[a] || tie || now[a][cross] - now[b][cross];
         })[0];
-        set.forEach(function (i) { var by = now[lead][side] - now[i][side]; if (Math.abs(by) > EXACT && !lined[i] && !stays(i, side)) hit[i] = { by: by, part: 0 }; });
+        set.forEach(function (i) { var by = now[lead][side] - now[i][side]; if (Math.abs(by) > EXACT && !lined[i] && !stays(i, side)) hit[i] = { by: by, line: [lead] }; });
       });
       here.forEach(function (i) {
         if (!hit[i]) return;
         // What sits on it goes along, unless it is in line with something elsewhere already
         var moves = [i].concat(riders[i].filter(function (r) {
-          return !taken[r] && !peers[r].some(function (k) { return riders[i].indexOf(k) < 0 && exact(r, k, side); });
-        })).map(function (m) { taken[m] = true; return { i: m, side: side, by: hit[i].by }; });
-        apply({ kind: "align", side: side, boxes: [i], off: Math.abs(hit[i].by), part: hit[i].part, moves: moves });
+          return !taken[r] && !stays(r, side) && !peers[r].some(function (k) { return riders[i].indexOf(k) < 0 && exact(r, k, side); });
+        })).map(function (m) { taken[m] = aligned[side][m] = true; return { i: m, side: side, by: hit[i].by }; });
+        apply({ kind: "align", side: side, boxes: [i], line: hit[i].line, moves: moves });
       });
     }
-    function unevenIn(side) {
-      var rows = rowsOf(side);
-      return [].concat.apply([], usable.map(function (i) { return [].concat.apply([], runsOf(rows[i], rows, side, 2 * near).filter(function (run) { return !even(run, side); })); }));
+    if (kinds.align) for (var level = 0; level <= Math.max.apply(null, depth.concat(0)); level++) {
+      findAlign("left", level);
+      findAlign("top", level);
     }
-    var uneven = { left: unevenIn("left"), top: unevenIn("top") };
-    for (var level = 0; level <= Math.max.apply(null, depth.concat(0)); level++) {
-      findAlign("left", uneven.left, level);
-      findAlign("top", uneven.top, level);
-    }
-    findGaps("left");
-    findGaps("top");
+    if (kinds.gaps) { findGaps("left"); findGaps("top"); }
     return out;
   };
 

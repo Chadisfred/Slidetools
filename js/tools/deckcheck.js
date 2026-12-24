@@ -16,7 +16,6 @@
   var PICKS = ["0", "g/4", "g/2", "g"]; // the Typography margin picks
   var TOL = 0.05; // points
   var NEAR = 6; // points. Further off than this, or half a grid step, is taken as meant
-  var PARTS = { left: ["Left edge", "Centre", "Right edge"], top: ["Top edge", "Middle", "Bottom edge"] };
   var SHOW_MAX = 200;
 
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 11l3 3 6-6"/><path d="M8 21h8"/></svg>';
@@ -52,15 +51,16 @@
     var near = ctx.grid ? Math.min(NEAR, ctx.grid.step / 2) : NEAR, g = ctx.checks.grid && ctx.grid;
     return ST.nearMisses(boxes.map(function (b, i) {
       return { type: b.type, left: b.left, top: b.top, width: b.width, height: b.height, rotation: ST.supports("1.10") && !b.turned ? list[i].shape.rotation : 0 };
-    }), near, function (i, side) {
+    }), near, ctx.checks, function (i, side) {
       return !!g && Math.abs(onStep(boxes[i][side], side === "left" ? g.x : g.y, g.step) - boxes[i][side]) <= TOL;
-    }).filter(function (f) { return ctx.checks[f.kind]; }).map(function (f) {
-      var e = list[f.moves[0].i];
-      f.moves.forEach(function (m) { at[key(list[m.i])] = { left: boxes[m.i].left, top: boxes[m.i].top }; });
+    }).map(function (f) {
+      // What a shape was measured against is read again on Fix too, in case it moved since
+      var e = list[f.moves[0].i], all = f.moves.concat(f.line.filter(function (i) { return !f.moves.some(function (m) { return m.i === i; }); }).map(function (i) { return { i: i, side: f.side, by: 0 }; }));
+      all.forEach(function (m) { at[key(list[m.i])] = { left: boxes[m.i].left, top: boxes[m.i].top }; });
       return { kind: f.kind, si: e.si, sid: e.sid, path: e.path, name: e.shape.name || e.shape.type,
-        text: f.kind === "align" ? PARTS[f.side][f.part * 2] + " " + round(f.off) + " pt out of line" : "Gaps " + (f.side === "left" ? "across " : "down ") + round(f.low) + " to " + round(f.high) + " pt",
+        text: f.kind === "align" ? round(Math.abs(f.moves[0].by)) + " pt too " + (f.side === "left" ? (f.moves[0].by > 0 ? "far left" : "far right") : f.moves[0].by > 0 ? "high" : "low") : "Gaps " + (f.side === "left" ? "across " : "down ") + round(f.low) + " to " + round(f.high) + " pt",
         ids: f.boxes.map(function (i) { return list[i].path[0]; }),
-        moves: f.moves.map(function (m) { return { sid: e.sid, path: list[m.i].path, side: m.side, by: m.by }; }) };
+        moves: all.map(function (m) { return { sid: e.sid, path: list[m.i].path, side: m.side, by: m.by }; }) };
     });
   }
   // What is wrong with one shape, as findings { kind, text, fix }
