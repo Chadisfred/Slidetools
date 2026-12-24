@@ -184,8 +184,8 @@
     }, "Select the shape to copy first.");
   }
   // Works out where a shape goes. The chosen anchor point of the shape lands on the same
-  // point of the copied box (Position), or stays where it is (Size only). flip: only one of the
-  // two is turned, so the sides trade places and a label keeps its length along its text.
+  // point of the copied box (Position), or stays where it is (Size only). flip: the sides trade
+  // places, see turnsDiffer.
   function placement(s, box, what, anchor, flip) {
     var fx = (anchor % 3) / 2, fy = Math.floor(anchor / 3) / 2;
     var size = what !== "position", pos = what !== "size";
@@ -194,14 +194,19 @@
     var ay = pos ? box.top + box.height * fy : s.top + s.height * fy;
     return { left: ax - w * fx, top: ay - h * fy, width: w, height: h };
   }
+  // A copied size goes along the shape's own sides: along the text of a turned label, and along
+  // a line in the direction it already has, as in Size
+  function turnsDiffer(s) {
+    if (isLine(s) && isLine(copied)) return !s.width !== !copied.width;
+    return !!s.turned !== copied.turned;
+  }
+  function isLine(b) { return !b.width || !b.height; }
   function paste() {
     if (!copied) { ST.toast("Copy a shape first.", true); return; }
     withBoxes(function (context, items) {
       var what = ST.state.pasteWhat || "both", anchor = ST.state.pasteAnchor || 0;
-      // A line has no text to keep straight, so it is pasted the way you see it and stays upright
-      var line = !copied.width || !copied.height;
       items.forEach(function (s) {
-        var p = placement(s, copied, what, anchor, !line && !!s.turned !== copied.turned);
+        var p = placement(s, copied, what, anchor, turnsDiffer(s));
         if (what !== "position") {
           s.width = p.width; s.height = p.height;
           // A turned box makes every side at least 1 pt, so a line's zero side goes to the shape itself
