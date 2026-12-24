@@ -39,43 +39,88 @@ module.exports = [
       t.eq(await current(p), ['Align bottom'], 'the last step is marked');
       // The Repeat button and its shortcut repeat the step used last, also one still waiting its turn
       await go(p, 4);
-      await chip(p, 'Align right').click(); await p.evaluate(() => ST.runRepeat()); await p.waitForTimeout(900);
-      t.eq(await current(p), ['Align right'], 'Repeat follows the button used last');
+      const busy = await p.evaluate(() => {
+        window.__used = []; new MutationObserver(m => m.forEach(x => { if (x.target.hasAttribute('aria-current')) __used.push(x.target.textContent); })).observe(document.querySelector('#recentRow'), { subtree: true, attributeFilter: ['aria-current'] });
+        document.querySelectorAll('#recentRow button')[0].click(); document.querySelectorAll('#recentRow button')[1].click(); ST.runRepeat();
+        return document.querySelectorAll('#recentRow [aria-busy=true]').length;
+      });
+      t.eq(busy, 2, 'waiting steps are dimmed');
+      await p.waitForTimeout(1300);
+      t.eq(await p.evaluate(() => __used.filter(n => n === 'Align right').length), 2, 'Repeat runs the button clicked last, also while it waits');
+      t.eq(await p.$$eval('#recentRow [aria-busy=true]', e => e.length), 0, 'nothing waits at the end');
       t.ok(/Align right/.test(await p.getAttribute('#repeatBtn', 'title')), 'the Repeat button names it');
     }
   },
   {
-    name: 'Recent actions keep five, and a failed step does not block the rest',
+    name: 'Recent actions keep five, stop after a failure and clear',
     async run(t) {
       const p = await open(t);
-      const done = await p.evaluate(async () => {
-        var ran = [], add = l => ST.setRepeat(l, () => { ran.push(l); ST.setRepeat(l, () => ran.push(l + ' again')); });
-        ['A', 'B', 'C', 'D', 'E'].forEach(add);
-        add('A'); add('F');
-        return ran;
-      });
-      t.eq(done, [], 'recording runs nothing');
-      t.eq(await labels(p), ['A', 'C', 'D', 'E', 'F'], 'the one used longest ago makes room, the rest stay in order');
-      await p.evaluate(() => { window.__ran = []; ST.setRepeat('C', () => { throw new Error('step failed'); }); ST.setRepeat('D', () => __ran.push('D')); });
-      await chip(p, 'C').click(); await chip(p, 'D').click(); await settle(p);
-      t.eq(await p.evaluate(() => __ran), ['D'], 'the step after a failed one still runs');
+      await p.evaluate(() => { window.__ran = []; ['A', 'B', 'C', 'D', 'E', 'A', 'F'].forEach(l => ST.setRepeat(l, () => { __ran.push(l); })); });
+      t.eq(await p.evaluate(() => __ran), [], 'recording runs nothing');
+      t.eq(await labels(p), ['A', 'C', 'D', 'E', 'F'], 'the one used longest ago goes, the rest stay in order');
+      // A step that throws, one PowerPoint refuses and one that says it can't: each stops the steps waiting behind it
+      for (const bad of ["() => { throw new Error('no') }", "() => { ST.run(() => Promise.reject(new Error('no'))); }", "() => ST.toast('Select at least two shapes.', true)"]) {
+        await p.evaluate(bad => { __ran = []; ST.setRepeat('C', (0, eval)(bad)); const b = document.querySelectorAll('#recentRow button'); b[0].click(); b[1].click(); b[2].click(); }, bad);
+        await settle(p);
+        t.eq(await p.evaluate(() => __ran), ['A'], 'the step after a failed one is skipped: ' + bad);
+        t.ok(/bad/.test(await p.getAttribute('#toast', 'class')), 'its message stays');
+        await chip(p, 'D').click(); await settle(p);
+        t.eq(await p.evaluate(() => __ran), ['A', 'D'], 'a new click runs again');
+      }
       t.eq(await p.evaluate(() => { ST.setRepeat('<b>x</b>', () => {}); return document.querySelectorAll('#recentRow b').length; }), 0, 'names are shown as text');
+      await p.click('#recentClear');
+      t.eq([await p.isVisible('#recentActions'), await labels(p)], [false, ['<b>x</b>']], 'Clear leaves only the last action, for the Repeat button');
+    }
+  },
+  {
+    name: 'Recent actions name what they do, and repeat it',
+    async run(t) {
+      const p = await t.open({ panels: { v: 3, open: 'colours', noAutoOpen: true } });
+      const pick = ids => p.evaluate(ids => { __m.selSlide = 's1'; __m.sel = { shapes: ids, text: null }; ST.refreshSelection(); }, ids).then(() => settle(p));
+      const swatch = n => p.locator('#colTheme button').nth(n).click().then(() => settle(p));
+      await pick(['101']);
+      await p.click('#colTarget [data-v=fill]'); await swatch(4);
+      await p.click('#colTarget [data-v=line]'); await swatch(4); await swatch(5);
+      const names = await labels(p);
+      t.eq(names.map(n => n.split(' ')[0]), ['Fill', 'Outline', 'Outline'], 'one colour as fill and as outline makes two buttons');
+      await pick(['103']);
+      await p.evaluate(() => [...document.querySelectorAll('#recentRow button')].forEach(b => b.click())); await p.waitForTimeout(700);
+      const got = await p.evaluate(() => { var s = __m.byId('103'); return [s.fill.foregroundColor, s.lineFormat.color]; });
+      t.eq(got, [names[0].split(' ')[1], names[2].split(' ')[1]], 'each colour goes where it went first');
+    }
+  },
+  {
+    name: 'Recent actions repeat column widths on the columns first chosen',
+    async run(t) {
+      const p = await t.open({ panels: { v: 3, open: 'tables', noAutoOpen: true } });
+      const width = () => p.$eval('#tblColChips button', b => parseFloat(b.textContent.replace(/[^0-9.]/g, '')));
+      const first = await width();
+      const set = async v => { await p.fill('#tblColW', v); await p.press('#tblColW', 'Enter'); await p.waitForTimeout(700); };
+      await p.locator('#tblColChips button').first().click();
+      await set('+g'); await set('*2');
+      t.eq(await labels(p), ['Column A to +g', 'Column A to *2'], 'the label names the column');
+      await p.locator('#tblColChips button').first().click(); // nothing chosen now, as on another table
+      await p.evaluate(() => [...document.querySelectorAll('#recentRow button')].forEach(b => b.click())); await p.waitForTimeout(1200);
+      const want = ((first + 1) * 2 + 1) * 2, now = await width();
+      t.ok(Math.abs(now - want) < 0.05, 'both steps count, one after the other: ' + now + ' for ' + want);
     }
   },
   {
     name: 'Recent actions cover neither messages nor the end of a tool',
     async run(t) {
-      const p = await open(t, { width: 320, height: 600 });
-      await p.evaluate(() => ['Match size to smallest', 'Distribute across', 'Make 24 copies', 'Apply colour #0071E3', 'Animate: Fade up, then grow'].forEach(l => ST.setRepeat(l, () => {})));
+      const p = await open(t, { width: 300, height: 600, panels: { v: 3, open: 'animate', levels: { animate: 2 }, noAutoOpen: true } });
+      await p.evaluate(() => ['Text style Heading on dark photographs', 'Shape style Callout with thin outline', 'Animate: Fade up, then grow and hold', 'Outline #0071E3', 'Column A, B, C, D, E, F, G, H to col'].forEach(l => ST.setRepeat(l, () => {})));
       await settle(p);
       const r = await p.evaluate(() => {
         ST.toast('Moved 1 shape.'); window.scrollTo(0, document.body.scrollHeight);
         var at = s => document.querySelector(s).getBoundingClientRect(), last = [...document.querySelectorAll('#stack .tool')].filter(e => !e.hidden).pop();
-        return { toast: at('#toast').bottom, bar: at('#recentActions').top, end: last.getBoundingClientRect().bottom, wide: document.documentElement.scrollWidth, share: at('#recentActions').height };
+        return { toast: at('#toast').bottom, bar: at('#recentActions').top, end: last.getBoundingClientRect().bottom, wide: document.documentElement.scrollWidth, share: at('#recentActions').height, spill: Math.max(...[...document.querySelectorAll('#recentRow button')].map(b => b.getBoundingClientRect().right)) };
       });
       t.ok(r.toast <= r.bar, 'the message sits above the bar: ' + JSON.stringify(r));
       t.ok(r.end <= r.bar, 'the last tool scrolls clear of the bar: ' + JSON.stringify(r));
-      t.ok(r.wide <= 320, 'no sideways scroll');
+      t.ok(r.wide <= 300 && r.spill <= 288, 'long names are cut short: ' + JSON.stringify(r));
+      const foot = await p.evaluate(() => { window.scrollTo(0, 200); return document.querySelector('.an-footer').getBoundingClientRect().bottom - document.querySelector('#recentActions').getBoundingClientRect().top; });
+      t.ok(Math.abs(foot) < 1, 'Apply to selection rests on the bar: ' + foot);
       t.ok(r.share <= 150, 'the bar stays small: ' + r.share);
     }
   }

@@ -57,52 +57,68 @@
   // ---------- Repeat and recent actions ----------
   // The last five actions, in the order they were first done. An action done again keeps its
   // place, so a run of steps reads left to right and no button moves under the pointer. A sixth
-  // takes the place of the one used longest ago. The list lasts until the panel closes.
-  var LIMIT = 5, recent = [], uses = 0, waiting = Promise.resolve();
+  // drops the one used longest ago. The label is the identity: a new action with the same label
+  // replaces the old one, so labels name what sets two actions apart. Lasts until the panel closes.
+  var LIMIT = 5, WAIT_MS = 30000, recent = [], uses = 0, stops = 0, waiting = Promise.resolve();
   function byUse() { return recent.slice().sort(function (a, b) { return b.used - a.used; }); }
+  // run may return a promise when it starts work later than its first moment
   ST.setRepeat = function (label, run) {
     var hit = recent.filter(function (r) { return r.label === label; })[0];
     if (!hit) {
       if (recent.length === LIMIT) recent.splice(recent.indexOf(byUse()[LIMIT - 1]), 1);
-      hit = { label: label };
+      hit = { label: label, btn: recentButton(label), queued: 0 };
+      hit.btn.addEventListener("click", function () { inTurn(hit); });
       recent.push(hit);
     }
     hit.run = run; hit.used = ++uses;
     var b = $("repeatBtn");
-    if (b) { b.disabled = false; b.title = "Repeat: " + label; b.setAttribute("aria-label", "Repeat " + label); }
+    b.disabled = false; b.title = "Repeat: " + label; b.setAttribute("aria-label", "Repeat " + label);
     renderRecent();
   };
-  ST.runRepeat = function () { inTurn(function () { return byUse()[0]; }); };
-  // Steps clicked quickly run one after another, so each one reads the shapes as the last left them
-  function inTurn(pick) {
+  ST.runRepeat = function () { inTurn(null); };
+  // Steps clicked quickly run one after another, so each one reads the shapes as the last left
+  // them. A step that ends in a red message stops the ones waiting, so the message stays in view.
+  // shortcut: a waiting step acts on whatever is selected when its turn comes, check the slide first if changing slides early causes trouble
+  function inTurn(step) { // null: the action used last
+    var stop = stops;
+    if (step) { step.queued++; markQueued(step); }
     waiting = waiting.then(function () {
-      var r = pick(), was = ST.run, jobs = [];
-      if (!r) return;
-      ST.setRepeat(r.label, r.run); // most tools only record a click on their own button
-      ST.run = function (task) { var job = was(task); jobs.push(job); return job; };
-      try { r.run(); } catch (e) { if (window.console) console.error(e); } finally { ST.run = was; }
-      return Promise.all(jobs);
+      var r = step || byUse()[0];
+      return r && stop === stops ? runStep(r) : null;
+    }).then(function () { if (step) { step.queued--; markQueued(step); } });
+  }
+  function runStep(r) {
+    var was = ST.run, jobs = [], toast = $("toast");
+    ST.setRepeat(r.label, r.run); // most tools only record a click on their own button
+    clearTimeout(ST.toast.timer); toast.className = "toast"; // so a red message below is from this step
+    ST.run = function (task) { var job = was(task); jobs.push(job); return job; };
+    try { jobs.push(r.run()); } catch (e) { ST.toast(ST.errorText(e), true); } finally { ST.run = was; }
+    // PowerPoint may never answer, and that must not hold up every later step
+    return Promise.race([Promise.all(jobs), new Promise(function (done) { setTimeout(done, WAIT_MS); })]).then(function () {
+      if (toast.classList.contains("bad")) stops++;
     });
   }
+  function recentButton(label) {
+    var b = document.createElement("button");
+    b.className = "mini-chip"; b.textContent = label; b.title = "Repeat: " + label;
+    return b;
+  }
+  function markQueued(r) { r.btn.setAttribute("aria-busy", String(r.queued > 0)); }
   // Shown from the second action, since the Repeat button already covers one
   function renderRecent() {
-    var box = $("recentActions"), row = $("recentRow");
-    if (!box) return;
-    box.hidden = recent.length < 2;
+    var row = $("recentRow");
+    $("recentActions").hidden = recent.length < 2;
     recent.forEach(function (r, i) {
-      if (!r.btn) {
-        r.btn = document.createElement("button");
-        r.btn.className = "mini-chip"; r.btn.textContent = r.label; r.btn.title = "Repeat: " + r.label;
-        r.btn.addEventListener("click", function () { inTurn(function () { return r; }); });
-      }
       if (row.children[i] !== r.btn) row.insertBefore(r.btn, row.children[i] || null);
       r.btn.classList.toggle("on", r.used === uses);
       if (r.used === uses) r.btn.setAttribute("aria-current", "step"); else r.btn.removeAttribute("aria-current");
     });
     while (row.children.length > recent.length) row.lastElementChild.remove();
   }
+  // Clear keeps the last action for the Repeat button
+  $("recentClear").addEventListener("click", function () { recent = byUse().slice(0, 1); renderRecent(); $("repeatBtn").focus(); });
   // Messages, the page's end and sticky tool footers stay clear of the bar
-  if ($("recentActions")) new ResizeObserver(function () { document.documentElement.style.setProperty("--dock", $("recentActions").offsetHeight + "px"); }).observe($("recentActions"));
+  new ResizeObserver(function () { document.documentElement.style.setProperty("--dock", $("recentActions").offsetHeight + "px"); }).observe($("recentActions"));
 
   // ---------- Settings code ----------
   var clone = ST.deepCopy;

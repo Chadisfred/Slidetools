@@ -76,6 +76,7 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { background: var(--page); }
+html { scroll-padding-bottom: var(--dock, 0px); }
 body {
   font-family: var(--ui);
   font-size: 13px;
@@ -340,10 +341,12 @@ input.err, input[type=text].err, input[type=text].err:focus { border-color: var(
 .empty-note[hidden] { display: none; }
 
 /* Recent actions stay at the bottom of the panel, so nothing above them moves when they appear */
-.recent { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; display: grid; gap: 8px; padding: 12px; background: var(--card); border-radius: 16px 16px 0 0; box-shadow: var(--float); }
+.recent { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 8px 12px 12px; background: var(--card); border-radius: 16px 16px 0 0; box-shadow: var(--float); }
 .recent[hidden] { display: none; }
-.recent-label { font-size: 12px; color: var(--muted); }
+.recent-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); }
 .recent .mini-chips { gap: 4px; }
+.recent .mini-chip { max-width: calc(50% - 2px); transition: opacity .14s var(--ease); } /* two or more in a row, so five never take over three rows */
+.recent .mini-chip[aria-busy=true] { opacity: .5; }
 .recent .mini-chip.on { font-weight: 400; } /* one weight, so marking a step never moves the others */
 .toast { position: fixed; bottom: calc(12px + var(--dock, 0px)); z-index: 60; background: var(--toast); color: #fff; border-radius: 10px; padding: 8px 12px; font-size: 12px; opacity: 0; pointer-events: none; left: 50%; right: auto; width: max-content; max-width: calc(100% - 24px); transform: translate(-50%, 8px); transition: opacity .18s var(--ease), transform .18s var(--ease); }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
