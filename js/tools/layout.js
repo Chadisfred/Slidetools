@@ -1,4 +1,5 @@
-/* Grid tool (id "layout"): grid size, presets, preview, position, Draw and Fit. */
+/* Grid tool (id "layout"): grid size, presets, preview, position, Draw and Fit, and a grid saved in
+   the presentation that colleagues are offered. */
 (function () {
   "use strict";
 
@@ -24,6 +25,9 @@
   ST.addDefaults(defaults);
   // Saved presets are kept out of the tool defaults so Reset doesn't delete them.
   ST.addDefaults({ customPresets: [] });
+  // Neither does it forget your grid from before you used a deck's (gridMine), or the deck grids you
+  // turned down (gridKept, by the time each was saved).
+  ST.addDefaults({ gridMine: null, gridKept: [] });
 
   // Lucide icon "columns-3" (ISC licence, see THIRD-PARTY-NOTICES.md)
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M9 3v18" /><path d="M15 3v18" /></svg>';
@@ -60,6 +64,13 @@
       '<label class="field"><span class="label-row">Column ratio' + ST.info("Leave empty for equal columns. Each number is a share of the width left after the gaps, so 2:1:1 makes the first column twice as wide as the others. The number of parts sets the number of columns.", "About ratios") + '</span><input type="text" id="colRatio" placeholder="e.g. 2:1:1"></label>' +
       '<label class="field">Row ratio<input type="text" id="rowRatio" placeholder="e.g. 1:3"></label>' +
     '</div>' +
+    '<div class="sublabel label-row" data-min="2">Grid in this deck' + ST.info("Save your grid in the presentation, so everyone who opens it is offered the same one. Nobody's grid changes until they accept.", "About the grid in this deck") + '</div>' +
+    '<div class="calc" id="gridNote" data-min="2"></div>' +
+    '<div class="btn-row" data-min="2">' +
+      '<button class="btn small" id="gridSave" title="Save this grid in the presentation">Save in deck</button>' +
+      '<button class="btn small" id="gridUse" title="Change your grid to the deck\'s">Use deck grid</button>' +
+    '</div>' +
+    '<button class="btn small" id="gridBack" title="Return to your grid from before" hidden>Back to my grid</button>' +
     '<div class="toggle" data-min="3">Draw with rounded corners<label class="switch"><input type="checkbox" id="drawRounded"><span></span></label></div>' +
     '<div class="toggle" data-min="3">Draw without outlines<label class="switch"><input type="checkbox" id="drawNoOutline"><span></span></label></div>' +
     '<div class="toggle" data-min="3">Group shapes after drawing<label class="switch"><input type="checkbox" id="groupDrawn"><span></span></label></div>' +
@@ -272,6 +283,97 @@
     update: ST.shareable.copyFields
   });
 
+  // ---------- The grid saved in the deck ----------
+  // One tag holds { spacing, maxW, maxH, left, top, cols, rows, hIdx, vIdx, colRatio, rowRatio, at }.
+  // It is only offered: a grid changes when its owner clicks Use deck grid.
+  var DECK_KEY = "SLIDETOOLS_GRID", OWN_KEYS = GRID_KEYS.concat(["left", "top", "preset"]);
+  var PARTS = [["columns", "cols", "colRatio"], ["rows", "rows", "rowRatio"], ["spacing", "spacing"], ["area", "maxW", "maxH", "left", "top"], ["gaps", "hIdx", "vIdx"]];
+  var deckGrid = null, deckRead = false;
+  // The current grid as it is saved. Worked out numbers, so 30pt and 0.41667 are the same grid, and
+  // Golden and Sidebar as ratios, so it doesn't lean on a preset.
+  function gridNow() {
+    var g = ST.grid, s = ST.state, p = ST.presetById(s.preset), out = { hIdx: s.hIdx, vIdx: s.vIdx };
+    ["spacing", "maxW", "maxH", "left", "top", "cols", "rows"].forEach(function (k) { out[k] = ST.exact(g[k]); });
+    out.colRatio = (ST.parseRatio(s.colRatio, ST.MAX_COLS) || []).join(":") || (p && p.weights && g.cols === 2 ? p.weights.join(":") : "");
+    out.rowRatio = (ST.parseRatio(s.rowRatio, ST.MAX_ROWS) || []).join(":");
+    return out;
+  }
+  // The names of the parts where the deck's grid and yours differ
+  function gridDiff() {
+    var now = gridNow();
+    return PARTS.filter(function (p) { return p.slice(1).some(function (k) { return now[k] !== deckGrid[k]; }); }).map(function (p) { return p[0]; });
+  }
+  function readDeckGrid() {
+    return ST.tagStore.get(DECK_KEY).then(function (v) {
+      deckRead = true;
+      deckGrid = v && v.spacing > 0 && v.maxW > 0 && v.maxH > 0 && v.cols > 0 && v.rows > 0 && ST.FRACTIONS[v.hIdx] !== undefined && ST.FRACTIONS[v.vIdx] !== undefined ? v : null;
+      renderDeckGrid();
+    });
+  }
+  function renderDeckGrid() {
+    var diff = deckGrid ? gridDiff() : [], differs = diff.length > 0;
+    var text = deckGrid ? deckGrid.cols + " x " + deckGrid.rows + ", g " + deckGrid.spacing + " in. " : "";
+    var where = "differs from yours in " + ST.joinWords(diff) + ".";
+    renderOffer(differs && ST.state.gridKept.indexOf(deckGrid.at) < 0 ? "This deck has its own grid: " + text + "It " + where : "");
+    if (!$("gridNote")) return; // the tool isn't built yet
+    ST.readout($("gridNote"), deckGrid ? text + (differs ? "It " + where : "Same as yours.") : "None saved");
+    $("gridSave").textContent = differs ? "Replace deck grid" : "Save in deck";
+    $("gridSave").disabled = !ST.grid.valid || (!!deckGrid && !differs);
+    $("gridUse").disabled = !differs;
+    $("gridBack").hidden = !ST.state.gridMine;
+  }
+  // The offer sits above the tools, so it is seen whichever tool is open
+  function renderOffer(text) {
+    var banner = $("banner"), offer = $("gridOffer");
+    if (!text) { if (offer) { offer.remove(); banner.hidden = true; } return; }
+    if (!offer) {
+      if (!banner.hidden) return; // this PowerPoint is too old, which matters more
+      banner.appendChild(ST.html('<div id="gridOffer" role="status"><span></span><div class="btn-row" style="margin-top:8px"><button class="btn small" id="offerUse">Use deck grid</button><button class="btn small" id="offerKeep">Keep mine</button></div></div>'));
+      $("offerUse").addEventListener("click", useDeckGrid);
+      $("offerKeep").addEventListener("click", function () { keepMine(); ST.changed(); ST.toast("Kept your grid. The deck's stays available in Grid."); });
+      banner.hidden = false;
+    }
+    $("gridOffer").firstChild.textContent = text;
+  }
+  function keepMine() { if (deckGrid) ST.state.gridKept = ST.state.gridKept.concat([deckGrid.at]).slice(-50); }
+  function setGrid(values) {
+    OWN_KEYS.forEach(function (k) { ST.state[k] = values[k]; });
+    ST.emit("reset"); // refresh the boxes
+    ST.changed();
+  }
+  function useDeckGrid() {
+    if (!ST.state.gridMine) {
+      ST.state.gridMine = {};
+      OWN_KEYS.forEach(function (k) { ST.state.gridMine[k] = ST.state[k]; });
+    }
+    setGrid(Object.assign({}, deckGrid, { preset: "custom" }));
+    ST.toast("Using the deck's grid. Back to my grid, in Grid, returns yours.");
+  }
+  function backToMine() {
+    var mine = ST.state.gridMine;
+    ST.state.gridMine = null;
+    keepMine();
+    setGrid(mine);
+    ST.toast("Back to your own grid.");
+  }
+  function saveInDeck() {
+    if (!ST.needOffice() || !ST.require("1.3", "save the grid in the presentation")) return;
+    var v = gridNow(), first = !deckRead;
+    v.at = Date.now();
+    // shortcut: a grid a colleague saved since this panel opened is replaced unseen, read the tag again first if that happens
+    (first ? readDeckGrid() : Promise.resolve()).then(function () {
+      if (first && deckGrid) { ST.toast("This deck already has a grid. Check it before you replace it.", true); return; }
+      return ST.tagStore.save(DECK_KEY, v).then(function () {
+        deckGrid = v;
+        ST.state.gridMine = null; // this grid is yours now
+        ST.changed();
+        ST.toast("Saved the grid in this deck. Colleagues are offered it when they open the panel.");
+      });
+    }).catch(function (e) { ST.toast(ST.failText("save the grid in this deck", e), true); });
+  }
+  ST.on("change", renderDeckGrid);
+  ST.on("ready", function () { if (ST.supports("1.3")) readDeckGrid().catch(function () { /* read again when saving */ }); });
+
   // ---------- Slide actions ----------
   function useArea() {
     if (!ST.needOffice()) return;
@@ -431,12 +533,16 @@
     $("presetName").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); savePreset(); } });
     $("savePreset").addEventListener("click", savePreset);
     $("useArea").addEventListener("click", useArea);
+    $("gridSave").addEventListener("click", saveInDeck);
+    $("gridUse").addEventListener("click", useDeckGrid);
+    $("gridBack").addEventListener("click", backToMine);
     $("draw").addEventListener("click", drawGrid);
     $("fit").addEventListener("click", fitSelection);
 
     ST.on("change", render, "layout");
     ST.on("selection", drawStage, "layout");
     ST.on("layout", drawStage, "layout");
+    renderDeckGrid();
     render(); // opened after the panel started, no change is on its way to fill the gap buttons
     var resizeFrame = 0; // one redraw per frame while the panel is being resized
     window.addEventListener("resize", function () { if (!resizeFrame) resizeFrame = requestAnimationFrame(function () { resizeFrame = 0; if (ST.isOpen("layout")) drawStage(); }); });
