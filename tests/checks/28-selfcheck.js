@@ -58,35 +58,37 @@ module.exports = [
       const c = await run(p);
       t.eq([states(c).slide, states(c).snap, states(c).deck], ['fail', 'skipped', 'pass'], 'a refused slide, as in a read only file');
       t.eq(await deck(p), before, 'deck unchanged each time');
+      t.ok(/wouldn't add a slide \(GeneralException\)\. The file may be read only/.test(detail(c, 'slide')), detail(c, 'slide'));
       await p.evaluate(() => { __live.refuse = 'delete'; });
       const d = await run(p);
       t.eq(states(d).deck, 'fail', 'a slide that stays is reported');
-      t.ok(/Delete the slide at the end that says Slide Tools check/.test(detail(d, 'deck')), detail(d, 'deck'));
+      t.ok(/wouldn't remove 2 test slides \(GeneralException\)\. Delete the 2 slides at the end that say Slide Tools check\./.test(detail(d, 'deck')), detail(d, 'deck'));
     }
   },
   {
     name: 'clicking other slides during the check never changes them',
     async run(t) {
       const p = await t.open({ deck: 'live' });
-      const slides = () => p.evaluate(() => JSON.stringify(__m.slides));
-      const before = await slides();
-      // The person's click lands after the nth trip to PowerPoint, for every n
-      const failed = await p.evaluate(async was => {
-        const bad = [];
+      // The person's slide has shapes with the same ids as the check's own, and the click lands on
+      // each of them, after the nth trip to PowerPoint, for every n
+      const r = await p.evaluate(async () => {
+        const photo = { type: 'Image', left: 100, top: 150, width: 200, height: 100, media: new Uint8Array([1, 2, 3]) };
+        const mine = __m.add([1, 2, 3, 4, 5, 6].map(i => Object.assign({}, i > 3 ? photo : {}, { name: 'Mine ' + i })));
+        const was = JSON.stringify(__m.slides), changed = [], states = new Set();
         let trips = 0;
         __live.onSync = () => { trips++; };
         await ST.selfcheck.run();
-        if (trips > 70) return 'the check takes ' + trips + ' trips, try them all';
-        for (let n = 1; n <= 70; n++) {
+        for (let n = 1; n <= trips; n++) for (const shape of mine.shapes) {
           let k = 0;
-          __live.onSync = M => { if (++k === n) M.sel = { slides: [M.slides[1].id], shapes: [M.slides[1].shapes[0].id] }; };
-          await ST.selfcheck.run();
-          if (JSON.stringify(__m.slides) !== was) { bad.push(n); break; }
+          __live.onSync = M => { if (++k === n) M.sel = { slides: [mine.id], shapes: [shape.id] }; };
+          const r = await ST.selfcheck.run();
+          r.results.forEach(x => states.add(x.state));
+          if (JSON.stringify(__m.slides) !== was) { changed.push([n, shape.name]); __m.slides = JSON.parse(was); return { changed, trips }; }
         }
-        __live.onSync = null;
-        return bad;
-      }, before);
-      t.eq(failed, [], 'trips where a click let the check change your slides');
+        return { changed, trips, states: [...states] };
+      });
+      t.eq(r.changed, [], 'clicks that let the check change your slides');
+      t.eq(r.states.sort(), ['pass', 'skipped'], 'a click is never called a PowerPoint fault');
     }
   },
   {
@@ -107,6 +109,49 @@ module.exports = [
         return out;
       });
       t.eq(left, [], 'trips where a slide added by someone else was lost');
+    }
+  },
+  {
+    name: 'work on the scratch slide, a half added slide and a second run',
+    async run(t) {
+      const p = await t.open({ deck: 'live' });
+      const r = await p.evaluate(async () => {
+        const start = __m.slides.slice(), out = {}, deck = r => r.results.find(x => x.id === 'deck');
+        let k = 0;
+        // Someone draws on the scratch slide
+        __live.onSync = M => { if (++k === 20) { const s = M.slides[M.slides.length - 1]; s.shapes.push(Object.assign({}, s.shapes[0], { id: '99', name: 'My box' })); } };
+        out.drawn = deck(await ST.selfcheck.run());
+        out.kept = __m.slides.some(s => s.shapes.some(x => x.name === 'My box'));
+        __m.slides = start.slice();
+        // The slide goes in, but PowerPoint reports an error
+        let once = true;
+        __live.onSync = M => { if (once && M.slides.length > start.length) { once = false; const e = new Error('x'); e.code = 'GeneralException'; throw e; } };
+        out.half = deck(await ST.selfcheck.run());
+        __m.slides = start.slice(); __live.onSync = null;
+        const both = await Promise.all([ST.selfcheck.run(), ST.selfcheck.run()]);
+        out.same = both[0] === both[1] && both[0].ok && __m.slides.length === start.length;
+        return out;
+      });
+      t.ok(r.kept && r.drawn.state === 'fail' && /so the slide was kept/.test(r.drawn.detail), 'what someone drew stays: ' + JSON.stringify(r.drawn));
+      t.ok(r.half.state === 'fail' && /There is a new slide at the end/.test(r.half.detail), 'a left over slide is reported: ' + JSON.stringify(r.half));
+      t.ok(r.same, 'two calls share one run');
+    }
+  },
+  {
+    name: 'the sheet comes back while it runs, and a stuck PowerPoint ends the check',
+    async run(t) {
+      const p = await t.open({ deck: 'live' });
+      await p.clock.install();
+      await p.evaluate(() => { let k = 0; __live.onSync = () => new Promise(r => { if (++k < 30) setTimeout(r, 50); }); ST.selfcheck.show(); });
+      await p.clock.runFor(300);
+      await p.click('.sheet-close');
+      await p.clock.runFor(1000);
+      t.ok(/^\d of 7: /.test(await p.textContent('#checkStep')), 'the progress shows again');
+      await p.evaluate(() => { ST.selfcheck.show(); });
+      t.eq(await p.textContent('#toast'), 'The check is still running.', 'a second start');
+      await p.clock.runFor(125000);
+      const text = await p.inputValue('#checkText');
+      t.ok(/PowerPoint stopped answering\. Restart PowerPoint/.test(text) && /Fail: Your slides/.test(text), text);
     }
   }
 ];

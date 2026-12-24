@@ -207,12 +207,13 @@ if (window.__deck === "picture") (function(){
   // A third deck, window.__deck = "live", for checks that need PowerPoint to keep what it is given.
   // Its slides hold plain rectangles and pictures, exports are written from them and inserts read
   // back into them. Like Office, reading a property that wasn't loaded throws, and an inserted slide
-  // and its shapes get new ids. window.__live sets faults: api (highest version), swapTurned (a
-  // turned shape's frame is reported as you see it), refuse (a method name that fails), onSync (runs at each sync).
+  // gets a new id. window.__live sets faults: api (highest version), swapTurned (a
+  // turned shape's frame is reported as you see it), refuse (a method name that fails), onSync (runs at each sync, which waits for what it returns).
   if (window.__deck !== "live") return;
   var L = window.__live = window.__live || {}, n = 0, EMU = 12700, R = function () { return ST.rebuild; };
-  var M = window.__m = { slides: [], sel: { slides: [], shapes: [] }, add: function (shapes) { var s = { id: "live" + (++n), shapes: [] }; (shapes || []).forEach(function (x) { s.shapes.push(rect(x)); }); M.slides.push(s); return s; } };
-  function rect(o) { return Object.assign({ id: "sh" + (++n), type: "GeometricShape", name: "", left: 0, top: 0, width: 72, height: 72, rotation: 0, line: null, text: "", crop: null, media: null }, o); }
+  var M = window.__m = { slides: [], sel: { slides: [], shapes: [] }, add: function (shapes) { var s = { id: "live" + (++n), shapes: [] }; (shapes || []).forEach(function (x) { s.shapes.push(rect(x, s.shapes)); }); M.slides.push(s); return s; } };
+  // A shape id is only unique on its slide, as in PowerPoint
+  function rect(o, on) { return Object.assign({ id: String(on.length + 2), type: "GeometricShape", name: "", left: 0, top: 0, width: 72, height: 72, rotation: 0, line: null, text: "", crop: null, media: null }, o); }
   function fail(code) { var e = new Error(code); e.code = code; return e; }
   function refuse(name) { if (L.refuse === name) throw fail("GeneralException"); }
   function xml(s) {
@@ -244,9 +245,9 @@ if (window.__deck === "picture") (function(){
       var tree = doc.getElementsByTagNameNS(R().NS_P, "spTree")[0];
       return Array.prototype.filter.call(tree.childNodes, function (el) { return el.localName === "sp" || el.localName === "pic"; }).map(function (el) {
         var b = R().readBox(el), pic = el.localName === "pic", ln = R().kid(R().kid(el, R().NS_P, "spPr"), R().NS_A, "ln"), rid = pic && el.getElementsByTagNameNS(R().NS_A, "blip")[0].getAttributeNS(R().NS_R_DOC, "embed");
-        return rect({ type: pic ? "Image" : "GeometricShape", name: R().cNvPr(el).getAttribute("name"), left: b.left, top: b.top, width: b.width, height: b.height, rotation: b.rot,
+        return rect({ id: R().cNvPr(el).getAttribute("id"), type: pic ? "Image" : "GeometricShape", name: R().cNvPr(el).getAttribute("name"), left: b.left, top: b.top, width: b.width, height: b.height, rotation: b.rot,
           line: ln && ln.getAttribute("w") > 0 ? { weight: ln.getAttribute("w") / EMU, color: "#000000" } : null, crop: pic ? R().readCrop(el) : null,
-          media: pic ? get(R().resolvePath("ppt/slides/slide1.xml", rels.filter(function (r) { return r.id === rid; })[0].target)).bytes : null });
+          media: pic ? get(R().resolvePath("ppt/slides/slide1.xml", rels.filter(function (r) { return r.id === rid; })[0].target)).bytes : null }, []);
       });
     });
   }
@@ -278,7 +279,7 @@ if (window.__deck === "picture") (function(){
       return o;
     }
     function slide(find) {
-      var shapes = list(function () { return find().shapes; }, shape, { addGeometricShape: function (kind, b) { var made = null; jobs.push(function () { refuse("addGeometricShape"); made = rect(b); find().shapes.push(made); }); return shape(function () { return made; }); } });
+      var shapes = list(function () { return find().shapes; }, shape, { addGeometricShape: function (kind, b) { var made = null; jobs.push(function () { refuse("addGeometricShape"); made = rect(b, find().shapes); find().shapes.push(made); }); return shape(function () { return made; }); } });
       return proxy(["id"], function () { return find().id; }, null, { shapes: shapes,
         setSelectedShapes: function (ids) { jobs.push(function () { M.sel.shapes = ids.slice(); }); },
         exportAsBase64: function () { window.__count.exports++; var out = {}; jobs.push(function () { out.value = write(find()); }); return out; },
@@ -297,7 +298,7 @@ if (window.__deck === "picture") (function(){
       }
     }, sync: function () {
       var now = jobs; jobs = [];
-      return now.reduce(function (p, j) { return p.then(j); }, Promise.resolve()).then(function () { if (L.onSync) L.onSync(M); });
+      return now.reduce(function (p, j) { return p.then(j); }, Promise.resolve()).then(function () { return L.onSync && L.onSync(M); });
     } };
   }
   window.PowerPoint = { run: function (task) { return Promise.resolve().then(function () { return task(context()); }); } };
