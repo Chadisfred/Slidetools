@@ -10,7 +10,8 @@ const firstCell = p => p.evaluate(() => { const g = ST.calculate(); return [g.le
 module.exports = [
   { name: 'The panel\'s own self test passes', async run(t) {
     if (!await t.p.evaluate(() => !!(ST.selfcheck && ST.selfcheck.run))) return 'this version has no self test';
-    const r = await t.p.evaluate(() => ST.selfcheck.run());
+    let r = await t.p.evaluate(() => ST.selfcheck.run());
+    if (r.interrupted) r = await t.p.evaluate(() => ST.selfcheck.run()); // a click elsewhere skips tests
     fs.writeFileSync(path.join(t.OUT, 'selfcheck.json'), JSON.stringify(r, null, 1));
     t.eq(r.results.filter(x => x.state !== 'pass').map(x => x.name + ': ' + x.state + ' ' + x.detail), [], 'self test');
   } },
@@ -26,6 +27,15 @@ module.exports = [
     await t.open('layout', { edgeOutline: false }); await t.select('Turned');
     await t.click('#fit');
     t.near(seen(t.shape('Turned')), await firstCell(t.p), 'the box you see fills the first cell');
+  } },
+  { name: 'Snap puts a turned shape on the grid where it looks', async run(t) {
+    t.ppt('rect', rect('Turned', { left: 203.3, top: 151.7, rotation: 90 }));
+    await t.open('snap', { arrSnap: 'fine', arrSnapEdges: false, edgeOutline: false }); await t.select('Turned');
+    await t.click('#arrSnap');
+    const s = t.shape('Turned'), g = await t.p.evaluate(() => { const g = ST.calculate(); return [g.left * 72, g.top * 72, g.spacing * 72]; });
+    t.near([s.width, s.height], [200, 100], 'the size stays');
+    const off = [0, 1].map(i => { const n = (seen(s)[i] - g[i]) / g[2]; return (n - Math.round(n)) * g[2]; });
+    t.near(off, [0, 0], 'the corner you see is on a grid step');
   } },
   { name: 'Fit selection measures to the outline', async run(t) {
     t.ppt('rect', rect('Outlined', { line: '#333333', weight: 6 }));
