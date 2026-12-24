@@ -73,6 +73,15 @@ module.exports = [
       const b = await parts(p);
 t.ok(near([b[0].w, b[0].h], [small[0].w, small[0].h], 0.1) && near(middle(b[0]), middle(small[0]), 0.1), 'as small as it was made, in its place: ' + JSON.stringify([small[0], b[0]]));
 
+      // To numbers in plan and back, then too many callouts and back
+      const again = async o => { const st = (await edit(p)).st; await answer(p, Object.assign({}, st, o), o.pt || '14'); return (await parts(p))[0]; };
+      const plan = await again({ view: 'plan', labels: 'numbers' }), back = await again({ view: 'section', labels: 'text' });
+      t.ok(plan.h < a[0].h * 0.7 && near([back.w, back.h, ...middle(back)], [b[0].w, b[0].h, ...middle(b[0])], 0.5), 'plan is as small, and section comes back the same: ' + JSON.stringify([plan, back]));
+      const many = wall.layers.concat(wall.layers, wall.layers), full = await again({ layers: many, pt: '18' });
+      t.ok(full.h > b[0].h * 0.45 && /don't fit the slide/.test(await toast(p)), 'never collapses, and says why: ' + full.h);
+      const last = await again({ layers: wall.layers });
+      t.ok(near([last.w, last.h, ...middle(last)], [b[0].w, b[0].h, ...middle(b[0])], 0.5), 'back to its size: ' + JSON.stringify(last));
+
       // A copy beside it: same tags, other place
       await p.evaluate(async () => { const all = await __m.shapesOn(); all.filter(s => /^Assembly/.test(s.name)).forEach((s, i) => all.push(Object.assign({}, s, { id: String(9000 + i), left: s.left + 400 }))); });
       const two = await parts(p);

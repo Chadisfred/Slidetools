@@ -14,7 +14,7 @@
   var STORE = "slideToolsAssembly"; // what the dialog opens with, and the slide's space
   var MARGIN = 36; // points around the slide when the grid area isn't set
   var GROUP = "Assembly callouts", PICTURE = "Assembly drawing";
-  // On both shapes: TAG holds { id, kind, pt, k, mid, area, own, n }, TAG_0 to TAG_(n - 1) the settings in parts, as a tag holds a limited length
+  // On both shapes: TAG holds { id, kind, pt, k, size, mid, area, own, n }, TAG_0 to TAG_(n - 1) the settings in parts, as a tag holds a limited length
   var TAG = "SLIDETOOLS_ASSEMBLY", TAG_PART = 2000;
   var BOX = "items/id,items/name,items/left,items/top,items/width,items/height";
 
@@ -104,7 +104,7 @@
   function place(st, target, size) {
     if (!ST.needOffice() || !ST.require(R.supported(), "place an assembly", "1.8")) return;
     if (!st || !st.layers || !st.layers.length) { ST.toast("Build an assembly first: click Open builder.", true); return; }
-    var pt = +(size || ST.state.asPt) || 14, fromSel = !target && ST.state.asFit === "selection", problem = "", made = null;
+    var pt = +(size || ST.state.asPt) || 14, fromSel = !target && ST.state.asFit === "selection", problem = "", made = null, fit = null;
     ST.run(function (context) {
       var sel = context.presentation.getSelectedShapes();
       sel.load(BOX);
@@ -122,7 +122,8 @@
           var olds = was ? [was.picture, was.callouts].filter(Boolean) : fromSel ? [s] : [];
           // The fit is worked out before the slide is read, so the picture can be made first
           var pre = was ? target.size : fromSel ? { x: s.left, y: s.top, w: s.width, h: s.height } : null;
-          var box0 = pre || gridBox({ w: 960, h: 540 }), fit = was ? refit(st2, pt, was, target) : ST.assembly.fit(st2, box0.w, box0.h, pt);
+          var box0 = pre || gridBox({ w: 960, h: 540 });
+          fit = was ? refit(st2, pt, was, target) : ST.assembly.fit(st2, box0.w, box0.h, pt);
           var bw = (fit.parts.body[2] - fit.parts.body[0]) * fit.k, bh = (fit.parts.body[3] - fit.parts.body[1]) * fit.k;
           // Plain paths cut to their layers, so Convert to Shape in PowerPoint keeps every line inside its layer
           var flat = ST.assembly.flatten(fit.parts.svg);
@@ -156,7 +157,7 @@
               };
               add(pic, "picture");
               var group = add(call.xml, "callouts");
-              made = { k: fit.k, mid: [pb.x + pb.w / 2, pb.y + pb.h / 2], area: was ? was.area : [box.w, box.h], text: group ? typed(group) : "", spots: group ? spots(group) : [], boxes: { picture: pb, callouts: call.box } };
+              made = { k: fit.scale || fit.k, size: was ? was.size : 1, mid: was ? was.mid : [pb.x + pb.w / 2, pb.y + pb.h / 2], area: was ? was.area : [box.w, box.h], text: group ? typed(group) : "", spots: group ? spots(group) : [], boxes: { picture: pb, callouts: call.box } };
               els.forEach(function (el) { el.parentNode.removeChild(el); });
               return { count: 1 };
             });
@@ -165,7 +166,9 @@
           if (res === null || res === undefined) return;
           if (problem) { ST.toast(problem, true); return; }
           if (!res.count) { ST.toast("Couldn't place the assembly.", true); return; }
-          ST.toast(!was ? "Placed the assembly. Its callouts are grouped, so the drawing and the callouts move apart."
+          if (was && !fits(fit, target.size)) ST.toast("Updated the assembly, but its callouts don't fit the slide. Edit it again with a smaller text size or Numbers.", true);
+          else if (was && fit.k < fit.scale * 0.99) ST.toast("Updated the assembly. The drawing is smaller, so its callouts fit the slide.");
+          else ST.toast(!was ? "Placed the assembly. Its callouts are grouped, so the drawing and the callouts move apart."
             : was.callouts ? "Updated the assembly." : "Updated the assembly and added its callouts. Delete any loose callouts left from before.");
           if (!res.slideId) return;
           return tagPlaced(context, res.slideId, st, pt, made);
@@ -191,19 +194,23 @@
   }
   // What an edited assembly was, as far as its scale goes
   function sort(st) { return [st.type, st.view === "plan", st.out === "drawing"].join(); }
-  // An edited drawing keeps its scale, also when it was resized on the slide. One of another sort, or that no longer
-  // fits the slide, is fitted afresh in an area as large as the first time.
+  // An edited drawing keeps its scale, also when it was resized on the slide. One of another sort takes the scale it
+  // would have had, times the resizing. Where the callouts then don't fit the slide, it goes down to half that at most.
+  // Adds scale, the scale asked for, so a later edit can go back to it.
   function refit(st, pt, was, target) {
-    var fit = sort(st) === target.sort ? ST.assembly.fit(st, 0, 0, pt, was.k) : null;
-    return fit && fit.w <= target.size.w && fit.h <= target.size.h ? fit : ST.assembly.fit(st, was.area[0], was.area[1], pt);
+    var A = ST.assembly, scale = sort(st) === target.sort ? was.k : A.fit(st, was.area[0], was.area[1], pt).k * was.size, k = scale, fit;
+    do { fit = A.fit(st, 0, 0, pt, k); k *= 0.96; } while (!fits(fit, target.size) && k > scale / 2);
+    fit.scale = scale;
+    return fit;
   }
+  function fits(fit, size) { return fit.w <= size.w && fit.h <= size.h; }
   // Where it goes: the middle of the drawing stays, moved only as far as it takes to keep the callouts on the slide
   function spot(fit, mid, size) {
     var b = fit.parts.body, m = fit.map((b[0] + b[2]) / 2, (b[1] + b[3]) / 2);
     var hold = function (v, max) { return Math.max(0, Math.min(v, max)); };
     return { x: hold(mid[0] - m[0], size.w - fit.w), y: hold(mid[1] - m[1], size.h - fit.h) };
   }
-  // Tags the two new shapes and selects the callouts. made: { k, mid, area, text, spots, boxes } from place()
+  // Tags the two new shapes and selects the callouts. made: { k, size, mid, area, text, spots, boxes } from place()
   function tagPlaced(context, slideId, st, pt, made) {
     var slide = context.presentation.slides.getItem(slideId), shapes = slide.shapes, hits = {};
     shapes.load(BOX);
@@ -216,7 +223,7 @@
         var s = b && shapes.items.filter(function (x) { return x.name === k[1]; }).sort(function (x, y) { return off(x) - off(y); })[0];
         if (!s) return;
         hits[k[0]] = s;
-        s.tags.add(TAG, JSON.stringify({ id: id, kind: k[0], pt: pt, k: made.k, mid: made.mid, area: made.area, own: [s.left, s.top, s.width, s.height], n: parts.length }));
+        s.tags.add(TAG, JSON.stringify({ id: id, kind: k[0], pt: pt, k: made.k, size: made.size, mid: made.mid, area: made.area, own: [s.left, s.top, s.width, s.height], n: parts.length }));
         parts.forEach(function (p, j) { s.tags.add(TAG + "_" + j, p); });
       });
       if (!hits.picture) throw new Error("The new shapes weren't found");
@@ -237,11 +244,11 @@
     });
   }
   function moved(x) { return [x.shape.left - x.meta.own[0], x.shape.top - x.meta.own[1]]; }
-  // Where a part says the middle of the drawing is now, and the scale: { mid, k }. It follows a part that was moved or
+  // Where a part says the middle of the drawing belongs now, its scale, and how far it was resized. It follows a part that was moved or
   // resized. The larger of the two factors, because a crop changes one side only.
   function now(x) {
-    var s = x.shape, o = x.meta.own, kx = s.width / o[2], ky = s.height / o[3];
-    return { mid: [s.left + (x.meta.mid[0] - o[0]) * kx, s.top + (x.meta.mid[1] - o[1]) * ky], k: x.meta.k * Math.max(kx, ky) };
+    var s = x.shape, o = x.meta.own, kx = s.width / o[2], ky = s.height / o[3], by = Math.max(kx, ky);
+    return { mid: [s.left + (x.meta.mid[0] - o[0]) * kx, s.top + (x.meta.mid[1] - o[1]) * ky], k: x.meta.k * by, size: x.meta.size * by };
   }
   // The two parts of an assembly, where it is and its scale, or null when it's gone. Goes to its slide first.
   // target: { id, slide, shapes: ids of the parts that are known, by: how far the selected part had moved }
@@ -270,7 +277,7 @@
         return o.meta.kind !== x.meta.kind && (known(o) || !all.some(function (q) { return q !== x && q.meta.kind === x.meta.kind && gap(o, moved(q)) < gap(o, moved(x)); }));
       }), moved(x));
       var p = x.meta.kind === "picture" ? x : mate, c = p === x ? mate : x, at = now(p || c), by = p && c ? now(c).mid : at.mid;
-      return { picture: p && p.shape, callouts: c && c.shape, mid: at.mid, k: at.k, area: (p || c).meta.area, apart: Math.abs(by[0] - at.mid[0]) + Math.abs(by[1] - at.mid[1]) > 3 };
+      return { picture: p && p.shape, callouts: c && c.shape, mid: at.mid, k: at.k, size: at.size, area: (p || c).meta.area, apart: Math.abs(by[0] - at.mid[0]) + Math.abs(by[1] - at.mid[1]) > 3 };
     });
   }
 
