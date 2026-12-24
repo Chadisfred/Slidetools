@@ -11,10 +11,10 @@
   var defaults = { asPt: "14", asFit: "grid", asLast: "" };
   ST.addDefaults(defaults);
 
-  var STORE = "slideToolsAssembly"; // what the dialog opens with, and the slide's space
+  var STORE = "slideToolsAssembly"; // what the dialog opens with, and the grid area it previews
   var MARGIN = 36; // points around the slide when the grid area isn't set
   var GROUP = "Assembly callouts", PICTURE = "Assembly drawing";
-  // On both shapes: TAG holds { id, kind, pt, k, size, mid, area, own, n }, TAG_0 to TAG_(n - 1) the settings in parts, as a tag holds a limited length
+  // On both shapes: TAG holds { id, kind, pt, k, lay, size, mid, area, own, n }, TAG_0 to TAG_(n - 1) the settings in parts, as a tag holds a limited length
   var TAG = "SLIDETOOLS_ASSEMBLY", TAG_PART = 2000;
   var BOX = "items/id,items/name,items/left,items/top,items/width,items/height";
 
@@ -58,7 +58,7 @@
     P2.circles.forEach(function (c) {
       var p = map(c.cx, c.cy), r = c.r * k;
       kids.push(S.sp(id++, "Callout " + c.n, { x: p[0] - r, y: p[1] - r, w: 2 * r, h: 2 * r }, { geom: "ellipse", fill: R.colourXml("#FFFFFF"), line: { w: c.w * k, c: black },
-        text: S.txBody([S.para(runs([String(c.n)], c.fs * k), { align: "ctr" })], noInset, "ctr") }));
+        text: S.txBody([S.para(runs([String(c.n)], c.fs * k), { align: "ctr" })], noInset, "ctr").replace('wrap="square"', 'wrap="none"') })); // 10 and up stay on one line
       grow(p[0] - r, p[1] - r, 2 * r, 2 * r);
     });
     if (P2.legend) {
@@ -89,7 +89,13 @@
   // Where the assembly goes: the grid area, or the slide less a margin
   function gridBox(size) {
     var g = ST.grid && ST.grid.valid ? ST.grid : ST.calculate();
-    if (g.valid && g.maxW > 0 && g.maxH > 0) return { x: g.left * PT, y: g.top * PT, w: g.maxW * PT, h: g.maxH * PT };
+    if (g.valid && g.maxW > 0 && g.maxH > 0) {
+      var x = g.left * PT, y = g.top * PT, w = g.maxW * PT, h = g.maxH * PT;
+      // A grid set for a wider slide ends a margin before this one's edge
+      if (x + w > size.w + 1) w = size.w - MARGIN - x;
+      if (y + h > size.h + 1) h = size.h - MARGIN - y;
+      if (w > 0 && h > 0) return { x: x, y: y, w: w, h: h };
+    }
     return { x: MARGIN, y: MARGIN, w: size.w - 2 * MARGIN, h: size.h - 2 * MARGIN };
   }
 
@@ -142,7 +148,8 @@
                 box = gridBox(ST.anim.slideSize(extra.files));
                 if (Math.abs(box.w - box0.w) > 0.5 || Math.abs(box.h - box0.h) > 0.5) fit = ST.assembly.fit(st2, box.w, box.h, pt);
               }
-              var at = was ? spot(fit, was.mid, box) : { x: box.x + (box.w - fit.w) / 2, y: box.y + (box.h - fit.h) / 2 };
+              if (!was && !fit.fits) { problem = ST.assembly.noRoom(st2, box.w, box.h, pt); if (/Labels|Numbers/.test(problem)) problem += " Labels and Numbers are set in the builder."; return { count: 0 }; }
+              var at = was ? spot(fit, was.mid, fit.box) : { x: box.x + (box.w - fit.w) / 2, y: box.y + (box.h - fit.h) / 2 };
               var b0 = fit.map(fit.parts.body[0], fit.parts.body[1]);
               var pb = { x: at.x + b0[0], y: at.y + b0[1], w: (fit.parts.body[2] - fit.parts.body[0]) * fit.k, h: (fit.parts.body[3] - fit.parts.body[1]) * fit.k };
               var first = Math.max(1, R.maxId(doc)) + 1;
@@ -159,7 +166,7 @@
               };
               add(pic, "picture");
               var group = add(call.xml, "callouts");
-              made = { k: fit.scale || fit.k, size: was ? was.size : 1, mid: was ? was.mid : [pb.x + pb.w / 2, pb.y + pb.h / 2], area: was ? was.area : [box.w, box.h], text: group ? typed(group) : "", spots: group ? spots(group) : [], boxes: { picture: pb, callouts: call.box } };
+              made = { k: fit.scale || fit.k, lay: fit.lay, size: was ? was.size : 1, mid: was ? was.mid : [pb.x + pb.w / 2, pb.y + pb.h / 2], area: was ? was.area : [box.w, box.h, box.x, box.y], text: group ? typed(group) : "", spots: group ? spots(group) : [], boxes: { picture: pb, callouts: call.box } };
               els.forEach(function (el) { el.parentNode.removeChild(el); });
               return { count: 1 };
             });
@@ -168,8 +175,9 @@
           if (res === null || res === undefined) return;
           if (problem) { if (target) sizeForLast(pt); ST.toast(problem, true); return; }
           if (!res.count) { ST.toast("Couldn't place the assembly.", true); return; }
-          if (was && !fits(fit, target.size)) ST.toast("Updated the assembly, but its callouts don't fit the slide. Edit it again with a smaller text size or Numbers.", true);
-          else if (was && fit.k < fit.scale * 0.99) ST.toast("Updated the assembly. The drawing is smaller, so its callouts fit the slide.");
+          if (was && !fit.fits) ST.toast("Updated the assembly, but its callouts don't fit the slide. Edit it again with a smaller text size or the other callout style.", true);
+          else if (was && was.home && fit.box !== was.home) ST.toast("Updated the assembly, but it needs more room than the area it was placed in. Check that it covers nothing, or edit it again with a smaller text size.", true);
+          else if (was && fit.k < fit.scale * 0.99) ST.toast("Updated the assembly. The drawing is smaller, so its callouts fit.");
           else ST.toast(!was ? "Placed the assembly. Its callouts are grouped, so the drawing and the callouts move apart."
             : was.callouts ? "Updated the assembly." : "Updated the assembly and added its callouts. Delete any loose callouts left from before.");
           if (!res.slideId) return;
@@ -196,23 +204,29 @@
   }
   // What an edited assembly was, as far as its scale goes
   function sort(st) { return [st.type, st.view === "plan", st.out === "drawing"].join(); }
-  // An edited drawing keeps its scale, also when it was resized on the slide. One of another sort takes the scale it
-  // would have had, times the resizing. Where the callouts then don't fit the slide, it goes down to half that at most.
-  // Adds scale, the scale asked for, so a later edit can go back to it.
+  // An edited drawing keeps its scale and callout layout, also when it was resized on the slide. One of another sort takes
+  // the scale it would have had, times the resizing, and so does one placed too small to read before 4.33.0. Where the
+  // callouts then don't fit the area it was placed in, it goes down to half that at most, and after that the slide will do.
+  // Adds scale, the scale asked for, so a later edit can go back to it, and box, where it fits.
   function refit(st, pt, was, target) {
-    var A = ST.assembly, scale = sort(st) === target.sort ? was.k : A.fit(st, was.area[0], was.area[1], pt).k * was.size, k = scale, fit;
-    do { fit = A.fit(st, 0, 0, pt, k); k *= 0.96; } while (!fits(fit, target.size) && k > scale / 2);
-    fit.scale = scale;
+    var A = ST.assembly, as = sort(st) === target.sort && was.k / was.size >= A.MIN, fresh = as && st.labels === target.labels ? null : A.fit(st, was.area[0], was.area[1], pt);
+    var scale = as ? was.k : fresh.k * was.size, lay = fresh ? fresh.lay : was.lay || {}, fit;
+    [was.home, target.size].filter(Boolean).some(function (box) {
+      for (var k = scale; k > scale / 2; k *= 0.96) {
+        fit = A.fit(st, box.w, box.h, pt, k, lay);
+        fit.scale = scale; fit.box = box;
+        if (fit.fits) return true;
+      }
+    });
     return fit;
   }
-  function fits(fit, size) { return fit.w <= size.w && fit.h <= size.h; }
-  // Where it goes: the middle of the drawing stays, moved only as far as it takes to keep the callouts on the slide
-  function spot(fit, mid, size) {
+  // Where it goes: the middle of the drawing stays, moved only as far as it takes to keep the callouts in the box
+  function spot(fit, mid, box) {
     var b = fit.parts.body, m = fit.map((b[0] + b[2]) / 2, (b[1] + b[3]) / 2);
     var hold = function (v, max) { return Math.max(0, Math.min(v, max)); };
-    return { x: hold(mid[0] - m[0], size.w - fit.w), y: hold(mid[1] - m[1], size.h - fit.h) };
+    return { x: box.x + hold(mid[0] - m[0] - box.x, box.w - fit.w), y: box.y + hold(mid[1] - m[1] - box.y, box.h - fit.h) };
   }
-  // Tags the two new shapes and selects the callouts. made: { k, size, mid, area, text, spots, boxes } from place()
+  // Tags the two new shapes and selects the callouts. made: { k, lay, size, mid, area, text, spots, boxes } from place()
   function tagPlaced(context, slideId, st, pt, made) {
     var slide = context.presentation.slides.getItem(slideId), shapes = slide.shapes, hits = {};
     shapes.load(BOX);
@@ -225,7 +239,7 @@
         var s = b && shapes.items.filter(function (x) { return x.name === k[1]; }).sort(function (x, y) { return off(x) - off(y); })[0];
         if (!s) return;
         hits[k[0]] = s;
-        s.tags.add(TAG, JSON.stringify({ id: id, kind: k[0], pt: pt, k: made.k, size: made.size, mid: made.mid, area: made.area, own: [s.left, s.top, s.width, s.height], n: parts.length }));
+        s.tags.add(TAG, JSON.stringify({ id: id, kind: k[0], pt: pt, k: made.k, lay: made.lay, size: made.size, mid: made.mid, area: made.area, own: [s.left, s.top, s.width, s.height], n: parts.length }));
         parts.forEach(function (p, j) { s.tags.add(TAG + "_" + j, p); });
       });
       if (!hits.picture) throw new Error("The new shapes weren't found");
@@ -279,7 +293,9 @@
         return o.meta.kind !== x.meta.kind && (known(o) || !all.some(function (q) { return q !== x && q.meta.kind === x.meta.kind && gap(o, moved(q)) < gap(o, moved(x)); }));
       }), moved(x));
       var p = x.meta.kind === "picture" ? x : mate, c = p === x ? mate : x, at = now(p || c), by = p && c ? now(c).mid : at.mid;
-      return { picture: p && p.shape, callouts: c && c.shape, mid: at.mid, k: at.k, size: at.size, area: (p || c).meta.area, apart: Math.abs(by[0] - at.mid[0]) + Math.abs(by[1] - at.mid[1]) > 3 };
+      // The area it was placed in still holds unless it was moved or resized since. Before 4.33.0 only its size was saved.
+      var m = (p || c).meta, by0 = moved(p || c), a = m.area, stayed = a.length > 2 && Math.abs(by0[0]) + Math.abs(by0[1]) < 1 && Math.abs(at.size / m.size - 1) < 0.005;
+      return { picture: p && p.shape, callouts: c && c.shape, mid: at.mid, k: at.k, size: at.size, lay: m.lay, area: stayed ? a : a.slice(0, 2), home: stayed ? { x: a[2], y: a[3], w: a[0], h: a[1] } : null, apart: Math.abs(by[0] - at.mid[0]) + Math.abs(by[1] - at.mid[1]) > 3 };
     });
   }
 
@@ -306,8 +322,11 @@
           var go = function () { askSwap().then(function (ok) { if (ok) open(Object.assign(saved.st, { mode: "edit" }), x.meta.pt, target); }); };
           target.shapes = [was.picture, was.callouts].filter(Boolean).map(function (s) { return s.id; });
           target.sort = sort(saved.st);
+          target.labels = saved.st.labels;
           return R.read(context, function (doc, extra) {
             target.size = Object.assign({ x: 0, y: 0 }, ST.anim.slideSize(extra.files));
+            var s = target.size;
+            target.area = was.home || { x: MARGIN, y: MARGIN, w: s.w - 2 * MARGIN, h: s.h - 2 * MARGIN };
             if (!was.callouts) { go(); return; }
             var el = R.matchShapes(doc, [was.callouts], ["grpSp"])[0];
             if (!el) { ST.toast(R.missText(), true); return; }
@@ -332,7 +351,7 @@
   function open(st, pt, target) {
     if (!ST.needOffice()) return;
     if (!ST.require(Office.context.requirements.isSetSupported("DialogApi", "1.1"), "open the assembly builder", "DialogApi 1.1")) return;
-    try { localStorage.setItem(STORE, JSON.stringify({ st: st, pt: pt, font: ST.theme.fontsOf(ST.theme.cached()).body || "" })); } catch (e) { /* the dialog starts fresh */ }
+    try { localStorage.setItem(STORE, JSON.stringify({ st: st, pt: pt, font: ST.theme.fontsOf(ST.theme.cached()).body || "", area: target ? target.area : ST.state.asFit === "selection" ? null : gridBox({ w: 960, h: 540 }) })); } catch (e) { /* the dialog starts fresh */ }
     var url = location.href.replace(/[^/]*([?#].*)?$/, "") + "assembly.html?v=" + encodeURIComponent(ST.version || "");
     Office.context.ui.displayDialogAsync(url, { height: 88, width: 86, displayInIframe: false }, function (r) {
       if (r.status !== Office.AsyncResultStatus.Succeeded) { ST.toast("The builder couldn't open: " + ST.reason(r.error), true); return; }

@@ -780,6 +780,9 @@
     // be set in slide points whatever the drawing's scale. parts keeps them as data for native PowerPoint shapes.
     var fs = FS * ks,
       lead = LEAD * ks;
+    // How fit() laid the callouts out: { w: text width, beside: key beside the drawing, tight: closer together }
+    // The text boxes on the slide are 8% wider than the text (calloutsXml), which a layout chosen for a tight space counts
+    var lay = st.lay || {}, room = lay.w ? 1.08 : 1;
     var parts = {
       body: [bx0, by0, bx1, by1],
       labels: [],
@@ -833,14 +836,14 @@
         var grp = _ref7[0],
           side = _ref7[1];
         var n = grp.length,
-          maxW = 150 * ks,
+          maxW = (lay.w || 150) * ks,
           blocks = grp.map(function (b) {
             return wrap(lab(b), maxW, fs);
           });
         var hts = blocks.map(function (L) {
             return L.length * lead;
           }),
-          gap = 9 * ks;
+          gap = (lay.tight ? 4 : 9) * ks;
         var total = hts.reduce(function (a, b) {
           return a + b;
         }, 0) + gap * (n - 1);
@@ -884,6 +887,11 @@
                 c: 0
               });
             } else if (geo === "wall") {
+              // Labels stacked higher than the wall: the arrows fan out over it, in the order of the labels
+              if (n > 1 && cys[n - 1] - cys[0] > Lv) out.push({
+                v: Lv * 0.08 + Lv * 0.84 * i / (n - 1),
+                c: 0
+              });
               for (var _d = 0; _d <= 150; _d += 4) for (var _i10 = 0, _ref9 = _d ? [1, -1] : [1]; _i10 < _ref9.length; _i10++) {
                 var _sg = _ref9[_i10];
                 out.push({
@@ -1014,7 +1022,7 @@
             lines: L,
             right: side < 0
           });
-          if (side > 0) X1 = Math.max(X1, tx + wmax);else X0 = Math.min(X0, tx - wmax);
+          if (side > 0) X1 = Math.max(X1, tx + wmax * room);else X0 = Math.min(X0, tx - wmax * room);
           var sx = tx - 4 * ks * side,
             tg = pick[i].tip;
           var dx = tg[0] - ex,
@@ -1040,11 +1048,14 @@
     } else {
       // Numbers: circles in a row outside the exterior face, straight leaders square to the layers, open arrows
       var R = 9.55 * ks,
-        step = 27 * ks;
+        step = (lay.tight ? 21 : 27) * ks;
       var _out = 44 * ks; // circle centres sit this far beyond the exterior face
       var order = type === "wall" ? called.slice().reverse() : called;
+      // Roofs and floors: the row starts a third along, or earlier when it would run past the far end
+      var row = step * 1.15 * (order.length - 1),
+        start = Math.min(Lv * 0.35, Math.max(Lv * 0.96 - row, (Lv - row) / 2));
       var vs = order.map(function (b, i) {
-        return geo === "wall" ? Lv / 2 - step * (order.length - 1) / 2 + step * i : Lv * 0.35 + step * 1.15 * i;
+        return geo === "wall" ? Lv / 2 - step * (order.length - 1) / 2 + step * i : start + step * 1.15 * i;
       });
       // In plan the framing number lands on a stud or joist: slide the row to the nearest one
       var fi = order.findIndex(function (b) {
@@ -1069,7 +1080,7 @@
         }) : vs;
       // Roofs and floors: when big slide text pushes the row past the far end, the arrows fan back onto the layers
       if (geo !== "wall" && order.length > 1 && vs[vs.length - 1] > hi) tv = order.map(function (b, i) {
-        return vs[0] + (hi - vs[0]) * i / (order.length - 1);
+        return Math.max(lo, vs[0]) + (hi - Math.max(lo, vs[0])) * i / (order.length - 1);
       });
       // Each arrow lands on the drawing, and the framing arrow on a stud
       tv = tv.map(function (v) { return Math.max(lo, Math.min(hi, v)); });
@@ -1119,8 +1130,8 @@
         Y1 = Math.max(Y1, c[1] + R + 2 * ks);
       });
       // On a slide a tall wall keeps its key beside it, so the key does not crowd the drawing down
-      var beside = st.ks && geo === "wall",
-        lx = beside ? X1 + 30 * ks : X0,
+      var beside = st.ks && (geo === "wall" || lay.beside),
+        lx = beside ? X1 + (lay.tight ? 16 : 30) * ks : X0,
         X1d = X1,
         Y1d = Y1;
       var y = beside ? Y0 + fs : Y1 + 22 * ks;
@@ -1134,7 +1145,7 @@
           items: []
         };
       order.forEach(function (b, i) {
-        var L = wrap(lab(b), 230 * ks, fs);
+        var L = wrap(lab(b), (lay.w || 230) * ks, fs);
         L.forEach(function (t, j) {
           ann.push('<text x="' + f(X0 + ind) + '" y="' + f(y + j * lead) + '" font-family="' + textFace + '" font-size="' + f(fs) + '">' + (j ? "" : '<tspan x="' + f(X0) + '">' + (i + 1) + '.</tspan><tspan x="' + f(X0 + ind) + '">') + esc(t) + (j ? "" : "</tspan>") + "</text>");
           X1 = Math.max(X1, X0 + ind + tw(t, fs));
@@ -1149,16 +1160,17 @@
       lg.h = y - lg.y;
       parts.legend = lg;
       X0 = Math.min(X00, X0);
-      X1 = Math.max(X1, X1d);
+      X1 = Math.max(lx + lg.w * room, X1d);
       Y1 = beside ? Math.max(Y1d, y) : y;
     }
-    var pad = 10 * ks,
+    var pad = (lay.tight ? 4 : 10) * ks,
       vb = [X0 - pad, Y0 - pad, X1 - X0 + 2 * pad, Y1 - Y0 + 2 * pad].map(f);
     // The drawing alone, for a picture under native callouts
     var bvb = [bx0, by0, bx1 - bx0, by1 - by0].map(f),
       dd = "<defs>" + defs(ctx.deg) + ctx.defs.join("") + "</defs>";
     parts.svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + bvb.join(" ") + '" width="' + bvb[2] + '" height="' + bvb[3] + '">' + dd + '<rect x="' + bvb[0] + '" y="' + bvb[1] + '" width="' + bvb[2] + '" height="' + bvb[3] + '" fill="#fff"/>' + body.join("") + edges.join("") + cutSvg + ctx.over.join("") + brk.join("") + "</svg>";
     parts.box = [X0, Y0, X1, Y1];
+    parts.pad = pad;
     if (ctx.deg) parts.svg = parts.svg.replace(/(id="|url\(#)(h[a-z0-9]+)/g, "$1$2r");
     draw.parts = parts;
     var out = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + vb.join(" ") + '" width="' + vb[2] + '" height="' + vb[3] + '"><defs>' + defs(ctx.deg) + ctx.defs.join("") + '</defs><rect x="' + vb[0] + '" y="' + vb[1] + '" width="' + vb[2] + '" height="' + vb[3] + '" fill="#fff"/>' + body.join("") + edges.join("") + cutSvg + ctx.over.join("") + brk.join("") + ann.join("") + hits.join("") + "</svg>";
@@ -1207,10 +1219,23 @@
   }
 
   // ---------- Fitting a box: the drawing scaled to fit, callouts set in points ----------
-  // The drawing scale k (box points per drawing point) and the callout scale ks depend on each other, because the
-  // callouts take room. A few rounds settle them, so text is always pt in the box, whatever the drawing's size.
-  // k0 keeps a scale the drawing already has, whatever the box.
-  function fit(st, bw, bh, pt, k0) {
+  // Callouts keep their size in points, so the drawing scale k (box points per drawing point) is the largest at which
+  // the drawing and its callouts fit the box. The callouts are laid out as on the detail sheets, unless that takes
+  // the drawing under half the size it has alone: then the layout that leaves it largest. fits is false when no layout
+  // leaves a readable drawing. k0 keeps a scale the drawing already has, in the
+  // layout it already has (lay0) or else the first that fits.
+  var MIN = 0.25; // the smallest readable drawing: half inch gypsum is 2.25 pt thick
+  // The first is the usual layout. Walls always have their key beside them.
+  function layouts(st) {
+    var out = [{}], beside = st.type === "wall" ? [false] : [true, false], text = st.labels === "text";
+    [false, true].forEach(function (tight) {
+      (text ? [false] : beside).forEach(function (b) {
+        (text ? [115, 90] : [230, 160, 270, 320]).forEach(function (w) { out.push({ w: w, beside: b, tight: tight }); });
+      });
+    });
+    return out;
+  }
+  function fit(st, bw, bh, pt, k0, lay0) {
     // Detail layout: callouts placed and sized as on the detail sheets, the whole scaled to fit, so text follows the scale
     if (st.out === "drawing") {
       var dst = Object.assign({}, st);
@@ -1230,52 +1255,47 @@
         svg: dsvg,
         w: dW * dk,
         h: dH * dk,
+        fits: dW * dk <= bw + 0.01 && dH * dk <= bh + 0.01,
         map: function (x, y) {
           return [(x - dx0) * dk, (y - dy0) * dk];
         }
       };
     }
-    var k = k0 || 1,
-      svg = "",
-      parts = null;
-    for (var r = 0; !k0 && r < 12; r++) {
-      var _ks = pt / (FS * k);
-      svg = draw(Object.assign({}, st, {
-        ks: _ks
-      }), false);
-      parts = draw.parts;
-      var _pad = 10 * _ks,
-        _W = parts.box[2] - parts.box[0] + 2 * _pad,
-        _H = parts.box[3] - parts.box[1] + 2 * _pad;
-      var kn = Math.min(bw / _W, bh / _H);
-      if (Math.abs(kn - k) < k * 0.002) {
-        k = kn;
-        break;
-      }
-      k = r < 6 ? kn : (k + kn) / 2;
-    }
-    var ks = pt / (FS * k);
-    svg = draw(Object.assign({}, st, {
-      ks: ks
-    }), false);
-    parts = draw.parts;
-    var pad = 10 * ks,
-      x0 = parts.box[0] - pad,
-      y0 = parts.box[1] - pad,
-      W = parts.box[2] - parts.box[0] + 2 * pad,
-      H = parts.box[3] - parts.box[1] + 2 * pad;
-    return {
-      k: k,
-      ks: ks,
-      pt: pt,
-      parts: parts,
-      svg: svg,
-      w: W * k,
-      h: H * k,
-      map: function (x, y) {
-        return [(x - x0) * k, (y - y0) * k];
-      }
+    var at = function (lay, k) {
+      var ks = pt / (FS * k), svg = draw(Object.assign({}, st, { ks: ks, lay: lay }), false), parts = draw.parts, pad = parts.pad,
+        x0 = parts.box[0] - pad, y0 = parts.box[1] - pad, w = (parts.box[2] - x0 + pad) * k, h = (parts.box[3] - y0 + pad) * k;
+      return { k: k, ks: ks, lay: lay, pt: pt, parts: parts, svg: svg, w: w, h: h, fits: w <= bw + 0.01 && h <= bh + 0.01,
+        map: function (x, y) { return [(x - x0) * k, (y - y0) * k]; } };
     };
+    var all = (lay0 ? [lay0] : []).concat(layouts(st)), best = at(all[0], k0 || MIN), b = best.parts.body, alone = Math.min(bw / (b[2] - b[0]), bh / (b[3] - b[1]));
+    for (var i = 0; i < all.length; i++) {
+      if (k0) {
+        if (best.fits) break;
+        var same = at(all[i], k0);
+        if (same.fits) best = same;
+        continue;
+      }
+      if (i && best.fits && best.k >= alone / 2) break;
+      // Another layout has to leave the drawing a tenth larger
+      var t = at(all[i], best.fits ? best.k * (i ? 1.1 : 1) : MIN), hi = alone;
+      if (!t.fits) continue;
+      best = t;
+      while (hi - best.k > best.k * 0.002) {
+        t = at(all[i], (best.k + hi) / 2);
+        if (t.fits) best = t; else hi = t.k;
+      }
+    }
+    return best;
+  }
+
+  // What to say when fit() finds no room for a readable drawing, with the text sizes and callout style that would do
+  function noRoom(st, bw, bh, pt) {
+    var largest = function (labels) {
+      return [18, 14, 12].filter(function (s) { return s <= pt && fit(Object.assign({}, st, { labels: labels }), bw, bh, s).fits; })[0] || 0;
+    };
+    var other = st.labels === "text" ? "numbers" : "text", same = largest(st.labels), size = largest(other), ways = same ? [same + " pt"] : [];
+    if (size > same) ways.push((other === "text" ? "Labels" : "Numbers") + (size < pt ? " at " + size + " pt" : ""));
+    return pt + " pt callouts leave no room for a readable drawing. Choose " + (ways.join(" or ") || "a larger area or fewer layers") + ".";
   }
 
   // ---------- Plain geometry for the slide ----------
@@ -1499,6 +1519,8 @@
     draw: draw,
     swatch: swatch,
     fit: fit,
+    noRoom: noRoom,
+    MIN: MIN,
     inch: inch,
     parseLen: parseLen,
     soft: soft,
