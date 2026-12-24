@@ -14,7 +14,7 @@
   var STORE = "slideToolsAssembly"; // what the dialog opens with, and the slide's space
   var MARGIN = 36; // points around the slide when the grid area isn't set
   var GROUP = "Assembly callouts", PICTURE = "Assembly drawing";
-  // On both shapes: TAG holds { id, kind, pt, area, own, n }, TAG_0 to TAG_(n - 1) the settings in parts, as a tag holds a limited length
+  // On both shapes: TAG holds { id, kind, pt, k, mid, area, own, n }, TAG_0 to TAG_(n - 1) the settings in parts, as a tag holds a limited length
   var TAG = "SLIDETOOLS_ASSEMBLY", TAG_PART = 2000;
   var BOX = "items/id,items/name,items/left,items/top,items/width,items/height";
 
@@ -101,10 +101,10 @@
 
   function askSwap() { return ST.confirmSwap("place an assembly with native callouts"); }
   // target: the placed assembly to replace, from edit(). Without one the assembly is added.
-  function place(st, target) {
+  function place(st, target, size) {
     if (!ST.needOffice() || !ST.require(R.supported(), "place an assembly", "1.8")) return;
     if (!st || !st.layers || !st.layers.length) { ST.toast("Build an assembly first: click Open builder.", true); return; }
-    var pt = +ST.state.asPt || 14, fromSel = !target && ST.state.asFit === "selection", problem = "", made = null;
+    var pt = +(size || ST.state.asPt) || 14, fromSel = !target && ST.state.asFit === "selection", problem = "", made = null;
     ST.run(function (context) {
       var sel = context.presentation.getSelectedShapes();
       sel.load(BOX);
@@ -121,8 +121,8 @@
           // The shapes the assembly takes the place of
           var olds = was ? [was.picture, was.callouts].filter(Boolean) : fromSel ? [s] : [];
           // The fit is worked out before the slide is read, so the picture can be made first
-          var pre = was ? was.area : fromSel ? { x: s.left, y: s.top, w: s.width, h: s.height } : null;
-          var box0 = pre || gridBox({ w: 960, h: 540 }), fit = ST.assembly.fit(st2, box0.w, box0.h, pt);
+          var pre = was ? target.size : fromSel ? { x: s.left, y: s.top, w: s.width, h: s.height } : null;
+          var box0 = pre || gridBox({ w: 960, h: 540 }), fit = was ? refit(st2, pt, was, target) : ST.assembly.fit(st2, box0.w, box0.h, pt);
           var bw = (fit.parts.body[2] - fit.parts.body[0]) * fit.k, bh = (fit.parts.body[3] - fit.parts.body[1]) * fit.k;
           // Plain paths cut to their layers, so Convert to Shape in PowerPoint keeps every line inside its layer
           var flat = ST.assembly.flatten(fit.parts.svg);
@@ -139,7 +139,7 @@
                 box = gridBox(ST.anim.slideSize(extra.files));
                 if (Math.abs(box.w - box0.w) > 0.5 || Math.abs(box.h - box0.h) > 0.5) fit = ST.assembly.fit(st2, box.w, box.h, pt);
               }
-              var at = { x: box.x + (box.w - fit.w) / 2, y: box.y + (box.h - fit.h) / 2 };
+              var at = was ? spot(fit, was.mid, box) : { x: box.x + (box.w - fit.w) / 2, y: box.y + (box.h - fit.h) / 2 };
               var b0 = fit.map(fit.parts.body[0], fit.parts.body[1]);
               var pb = { x: at.x + b0[0], y: at.y + b0[1], w: (fit.parts.body[2] - fit.parts.body[0]) * fit.k, h: (fit.parts.body[3] - fit.parts.body[1]) * fit.k };
               var first = Math.max(1, R.maxId(doc)) + 1;
@@ -147,15 +147,16 @@
               var call = calloutsXml(fit, at, first);
               // Each part goes where the old one was in the stack. An edited part keeps its id, for its animation, and its alt text.
               var add = function (xml, kind) {
-                if (!xml) return "";
+                if (!xml) return null;
                 var node = doc.importNode(new DOMParser().parseFromString(xml, "application/xml").documentElement, true);
-                var old = was && was[kind] ? els[olds.indexOf(was[kind])] : null, spot = old || els[0];
+                var old = was && was[kind] ? els[olds.indexOf(was[kind])] : null, next = old || els[0];
                 if (old) ["id", "descr", "title"].forEach(function (a) { var v = R.cNvPr(old).getAttribute(a); if (v) R.cNvPr(node).setAttribute(a, v); });
-                if (spot) spot.parentNode.insertBefore(node, spot); else tree.appendChild(node);
-                return typed(node);
+                if (next) next.parentNode.insertBefore(node, next); else tree.appendChild(node);
+                return node;
               };
               add(pic, "picture");
-              made = { area: box, text: add(call.xml, "callouts"), boxes: { picture: pb, callouts: call.box } };
+              var group = add(call.xml, "callouts");
+              made = { k: fit.k, mid: [pb.x + pb.w / 2, pb.y + pb.h / 2], area: was ? was.area : [box.w, box.h], text: group ? typed(group) : "", spots: group ? spots(group) : [], boxes: { picture: pb, callouts: call.box } };
               els.forEach(function (el) { el.parentNode.removeChild(el); });
               return { count: 1 };
             });
@@ -178,12 +179,36 @@
   function typed(node) {
     return Array.prototype.map.call(node.getElementsByTagNameNS(R.NS_A, "t"), function (t) { return t.textContent; }).join("").replace(/\s/g, "");
   }
-  // Tags the two new shapes and selects the callouts. made: { area, text, boxes } from place()
+  // Where each callout is in its group, in percent of the group, so moving or resizing the whole group changes nothing
+  function spots(group) {
+    var x = R.kid(R.kid(group, R.NS_P, "grpSpPr"), R.NS_A, "xfrm"), off = R.kid(x, R.NS_A, "chOff"), ext = R.kid(x, R.NS_A, "chExt"), out = [];
+    var at = function (el, name) { return +el.getAttribute(name) / R.EMU; };
+    R.kids(group, R.NS_P).forEach(function (el) {
+      var b = R.readBox(el);
+      if (b && el.localName !== "grpSpPr") out.push(Math.round((b.left - at(off, "x")) / (at(ext, "cx") || 1) * 1000) / 10, Math.round((b.top - at(off, "y")) / (at(ext, "cy") || 1) * 1000) / 10);
+    });
+    return out;
+  }
+  // What an edited assembly was, as far as its scale goes
+  function sort(st) { return [st.type, st.view === "plan", st.out === "drawing"].join(); }
+  // An edited drawing keeps its scale, also when it was resized on the slide. One of another sort, or that no longer
+  // fits the slide, is fitted afresh in an area as large as the first time.
+  function refit(st, pt, was, target) {
+    var fit = sort(st) === target.sort ? ST.assembly.fit(st, 0, 0, pt, was.k) : null;
+    return fit && fit.w <= target.size.w && fit.h <= target.size.h ? fit : ST.assembly.fit(st, was.area[0], was.area[1], pt);
+  }
+  // Where it goes: the middle of the drawing stays, moved only as far as it takes to keep the callouts on the slide
+  function spot(fit, mid, size) {
+    var b = fit.parts.body, m = fit.map((b[0] + b[2]) / 2, (b[1] + b[3]) / 2);
+    var hold = function (v, max) { return Math.max(0, Math.min(v, max)); };
+    return { x: hold(mid[0] - m[0], size.w - fit.w), y: hold(mid[1] - m[1], size.h - fit.h) };
+  }
+  // Tags the two new shapes and selects the callouts. made: { k, mid, area, text, spots, boxes } from place()
   function tagPlaced(context, slideId, st, pt, made) {
     var slide = context.presentation.slides.getItem(slideId), shapes = slide.shapes, hits = {};
     shapes.load(BOX);
     return context.sync().then(function () {
-      var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text = JSON.stringify({ st: st, text: made.text }), parts = [];
+      var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text = JSON.stringify({ st: st, text: made.text, spots: made.spots }), parts = [];
       for (var i = 0; i < text.length; i += TAG_PART) parts.push(text.slice(i, i + TAG_PART));
       [["picture", PICTURE], ["callouts", GROUP]].forEach(function (k) {
         var b = made.boxes[k[0]], off = function (s) { return Math.abs(s.left - b.x) + Math.abs(s.top - b.y) + Math.abs(s.width - b.w) + Math.abs(s.height - b.h); };
@@ -191,7 +216,7 @@
         var s = b && shapes.items.filter(function (x) { return x.name === k[1]; }).sort(function (x, y) { return off(x) - off(y); })[0];
         if (!s) return;
         hits[k[0]] = s;
-        s.tags.add(TAG, JSON.stringify({ id: id, kind: k[0], pt: pt, area: made.area, own: [s.left, s.top, s.width, s.height], n: parts.length }));
+        s.tags.add(TAG, JSON.stringify({ id: id, kind: k[0], pt: pt, k: made.k, mid: made.mid, area: made.area, own: [s.left, s.top, s.width, s.height], n: parts.length }));
         parts.forEach(function (p, j) { s.tags.add(TAG + "_" + j, p); });
       });
       if (!hits.picture) throw new Error("The new shapes weren't found");
@@ -212,18 +237,24 @@
     });
   }
   function moved(x) { return [x.shape.left - x.meta.own[0], x.shape.top - x.meta.own[1]]; }
-  // The two parts of an assembly and the area to fit it in, or null when it's gone. Goes to its slide first.
+  // Where a part says the middle of the drawing is now, and the scale: { mid, k }. It follows a part that was moved or
+  // resized. The larger of the two factors, because a crop changes one side only.
+  function now(x) {
+    var s = x.shape, o = x.meta.own, kx = s.width / o[2], ky = s.height / o[3];
+    return { mid: [s.left + (x.meta.mid[0] - o[0]) * kx, s.top + (x.meta.mid[1] - o[1]) * ky], k: x.meta.k * Math.max(kx, ky) };
+  }
+  // The two parts of an assembly, where it is and its scale, or null when it's gone. Goes to its slide first.
   // target: { id, slide, shapes: ids of the parts that are known, by: how far the selected part had moved }
-  // The area follows a drawing that was moved or resized.
+  // apart: the callouts were moved away from the drawing.
   function find(context, target) {
-    var deck = context.presentation.slides, now = context.presentation.getSelectedSlides(), swap = R.lastSwap(), shapes = null;
+    var deck = context.presentation.slides, shown = context.presentation.getSelectedSlides(), swap = R.lastSwap(), shapes = null;
     // Another tool may have replaced the slide since, which gives it a new id. Never guess: a duplicate slide holds the same assembly.
     var home = swap && swap.from === target.slide ? swap.to : target.slide;
-    deck.load("items/id"); now.load("items/id");
+    deck.load("items/id"); shown.load("items/id");
     return context.sync().then(function () {
       var slide = deck.items.filter(function (s) { return s.id === home; })[0];
       if (!slide) return [];
-      if (!now.items[0] || now.items[0].id !== home) context.presentation.setSelectedSlides([home]);
+      if (!shown.items[0] || shown.items[0].id !== home) context.presentation.setSelectedSlides([home]);
       shapes = slide.shapes; shapes.load(BOX);
       return context.sync().then(function () { return tagged(context, shapes.items); });
     }).then(function (all) {
@@ -238,9 +269,8 @@
       var mate = nearest(all.filter(function (o) {
         return o.meta.kind !== x.meta.kind && (known(o) || !all.some(function (q) { return q !== x && q.meta.kind === x.meta.kind && gap(o, moved(q)) < gap(o, moved(x)); }));
       }), moved(x));
-      var p = x.meta.kind === "picture" ? x : mate, c = p === x ? mate : x, from = p || c;
-      var s = from.shape, o = from.meta.own, a = from.meta.area, kx = s.width / o[2], ky = s.height / o[3];
-      return { picture: p && p.shape, callouts: c && c.shape, area: { x: s.left + (a.x - o[0]) * kx, y: s.top + (a.y - o[1]) * ky, w: a.w * kx, h: a.h * ky } };
+      var p = x.meta.kind === "picture" ? x : mate, c = p === x ? mate : x, at = now(p || c), by = p && c ? now(c).mid : at.mid;
+      return { picture: p && p.shape, callouts: c && c.shape, mid: at.mid, k: at.k, area: (p || c).meta.area, apart: Math.abs(by[0] - at.mid[0]) + Math.abs(by[1] - at.mid[1]) > 3 };
     });
   }
 
@@ -266,23 +296,26 @@
           if (!saved || !saved.st) { ST.toast("The settings saved with this assembly couldn't be read.", true); return; }
           var go = function () { askSwap().then(function (ok) { if (ok) open(Object.assign(saved.st, { mode: "edit" }), x.meta.pt, target); }); };
           target.shapes = [was.picture, was.callouts].filter(Boolean).map(function (s) { return s.id; });
-          if (!was.callouts) { go(); return; }
-          return R.read(context, function (doc) {
+          target.sort = sort(saved.st);
+          return R.read(context, function (doc, extra) {
+            target.size = Object.assign({ x: 0, y: 0 }, ST.anim.slideSize(extra.files));
+            if (!was.callouts) { go(); return; }
             var el = R.matchShapes(doc, [was.callouts], ["grpSp"])[0];
             if (!el) { ST.toast(R.missText(), true); return; }
             target.text = typed(el);
-            if (target.text !== saved.text) warnTyped(go); else go();
+            var is = spots(el), put = saved.spots;
+            if (target.text !== saved.text || was.apart || is.length !== put.length || is.some(function (v, i) { return Math.abs(v - put[i]) > 1; })) warnChanged(go); else go();
           });
         });
       });
     });
   }
-  function warnTyped(go) {
-    var s = ST.sheet("Callout text was changed", ST.html(
-      '<p class="sheet-text">Someone changed the callout text on the slide. The builder doesn\'t have those changes, so placing the assembly again replaces them. Copy any text you want to keep, then type it in the builder.</p>' +
-      '<div class="btn-row"><button class="btn" id="asTypedCancel">Cancel</button><button class="btn primary" id="asTypedGo">Open builder</button></div>'));
-    $("asTypedCancel").addEventListener("click", s.close);
-    $("asTypedGo").addEventListener("click", function () { s.close(); go(); });
+  function warnChanged(go) {
+    var s = ST.sheet("Callouts were changed", ST.html(
+      '<p class="sheet-text">Someone typed in or moved the callouts on the slide. The builder doesn\'t have those changes, so placing the assembly again draws the callouts afresh. Copy any text you want to keep, then type it in the builder.</p>' +
+      '<div class="btn-row"><button class="btn" id="asChangedCancel">Cancel</button><button class="btn primary" id="asChangedGo">Continue</button></div>'));
+    $("asChangedCancel").addEventListener("click", s.close);
+    $("asChangedGo").addEventListener("click", function () { s.close(); go(); });
   }
 
   // ---------- The builder dialog ----------
@@ -298,8 +331,8 @@
       dialog.addEventHandler(Office.EventType.DialogMessageReceived, function (arg) {
         var msg = ST.readJson(arg.message, {});
         if (msg.type === "place" && msg.st) {
-          ST.state.asLast = JSON.stringify(msg.st); if (msg.pt) ST.state.asPt = String(msg.pt); ST.save(); renderControls();
-          close(); place(msg.st, target);
+          ST.state.asLast = JSON.stringify(msg.st); if (msg.pt && !target) ST.state.asPt = String(msg.pt); ST.save(); renderControls();
+          close(); place(msg.st, target, msg.pt);
         } else if (msg.type === "close") close();
       });
       dialog.addEventHandler(Office.EventType.DialogEventReceived, function () { dialog = null; });

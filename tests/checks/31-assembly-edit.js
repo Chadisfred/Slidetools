@@ -52,7 +52,8 @@ module.exports = [
       t.eq(await p.evaluate(() => __m.slides.length), before, 'same number of slides');
       t.eq(b.map(s => [s.name, s.id]), a.map(s => [s.name, s.id]), 'one assembly, with the ids animations use');
       t.eq(new Set((x.match(/<p:cNvPr id="\d+"/g))).size, x.match(/<p:cNvPr id="\d+"/g).length, 'every id once');
-      t.ok(near(middle(b[0]), middle(a[0]), 30), 'the drawing stays in place: ' + middle(a[0]) + ' to ' + middle(b[0]));
+      t.ok(near(middle(b[0]), middle(a[0]), 0.1) && Math.abs(b[0].h - a[0].h) < 0.1, 'the drawing keeps its middle and its scale: ' + JSON.stringify([a[0], b[0]]));
+      t.eq(await p.evaluate(() => ST.state.asPt), '12', 'the panel keeps its own text size');
       t.ok(/3"/.test(x) && !/>2" /.test(x), 'the callout reads 3 in');
       t.eq(await p.evaluate(() => __m.sel.length), 1, 'the callouts are selected, ready to edit again');
       const again = await edit(p);
@@ -70,7 +71,7 @@ module.exports = [
       await select(p, [small[1].id]);
       await answer(p, (await edit(p)).st, '14');
       const b = await parts(p);
-      t.ok(b[0].h < a[0].h && b[0].x > 90 && b[0].y > 190, 'fitted in the smaller area: ' + JSON.stringify(b[0]));
+t.ok(near([b[0].w, b[0].h], [small[0].w, small[0].h], 0.1) && near(middle(b[0]), middle(small[0]), 0.1), 'as small as it was made, in its place: ' + JSON.stringify([small[0], b[0]]));
 
       // A copy beside it: same tags, other place
       await p.evaluate(async () => { const all = await __m.shapesOn(); all.filter(s => /^Assembly/.test(s.name)).forEach((s, i) => all.push(Object.assign({}, s, { id: String(9000 + i), left: s.left + 400 }))); });
@@ -125,6 +126,11 @@ module.exports = [
       t.eq([await edit(p), /^Select a placed assembly first/.test(await toast(p))], [null, true], 'nothing selected');
       await place(p, wall);
       const a = await parts(p);
+      const nudge = d => p.evaluate(async d => { (await __m.shapesOn()).filter(s => s.name === 'Assembly callouts')[0].left += d; }, d);
+      await select(p, [a[0].id]); await nudge(60);
+      t.eq([await edit(p), await p.locator('.sheet h2').textContent()], [null, 'Callouts were changed'], 'callouts moved off the drawing');
+      await p.click('#asChangedCancel'); await nudge(-60);
+      t.eq((await edit(p)).pt, 14, 'back in place, it opens without asking');
       // The slide no longer reads as it was placed
       await p.evaluate(async () => { (await __m.shapesOn()).filter(s => s.name === 'Assembly callouts').forEach(({ tagStore: k }) => {
         const T = 'SLIDETOOLS_ASSEMBLY', n = JSON.parse(k[T]).n; let all = '';
@@ -132,10 +138,10 @@ module.exports = [
         k[T + '_0'] = JSON.stringify(Object.assign(JSON.parse(all), { text: 'Typed' }));
       }); });
       await select(p, [a[1].id]);
-      t.eq([await edit(p), await p.locator('.sheet h2').textContent()], [null, 'Callout text was changed'], 'asks first');
-      await p.click('#asTypedCancel');
+      t.eq([await edit(p), await p.locator('.sheet h2').textContent()], [null, 'Callouts were changed'], 'asks first');
+      await p.click('#asChangedCancel');
       t.eq([await p.evaluate(() => window.__handed), await p.locator('.sheet').count()], [null, 0], 'cancel leaves it');
-      await edit(p); await p.click('#asTypedGo');
+      await edit(p); await p.click('#asChangedGo');
       t.eq(await p.evaluate(() => window.__handed.st.layers.length), wall.layers.length, 'continue opens it');
       // The text changes between opening and placing
       const n = await p.evaluate(() => { const was = ST.rebuild.matchShapes; ST.rebuild.matchShapes = function () { const els = was.apply(this, arguments); els.forEach(el => { const x = el && el.localName === 'grpSp' && el.getElementsByTagNameNS(ST.rebuild.NS_A, 't')[0]; if (x) x.textContent += ' typed'; }); return els; }; return __m.inserted.length; });
