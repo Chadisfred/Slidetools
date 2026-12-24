@@ -71,7 +71,7 @@ module.exports = [
       const here = await found(p);
       t.ok(here.length > 0 && here.every(f => f.sid === 's2'), 'only the slide you are on');
       await p.click('#dcScope [data-v=deck]');
-      for (const k of ['grid', 'margins', 'fonts']) await p.click(`#dcChecks [data-v=${k}]`);
+      for (const k of ['grid', 'align', 'gaps', 'margins', 'fonts']) await p.click(`#dcChecks [data-v=${k}]`);
       t.eq(await p.evaluate(() => ST.state.dcChecks), 'outline', 'chips save the list');
       const c = await t.count(p, () => runCheck(p), 0);
       t.ok((await found(p)).every(f => f.kind === 'outline'), 'only outlines when only Outlines is on');
