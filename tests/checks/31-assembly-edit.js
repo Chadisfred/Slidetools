@@ -75,10 +75,12 @@ module.exports = [
       // A copy beside it: same tags, other place
       await p.evaluate(async () => { const all = await __m.shapesOn(); all.filter(s => /^Assembly/.test(s.name)).forEach((s, i) => all.push(Object.assign({}, s, { id: String(9000 + i), left: s.left + 400 }))); });
       const two = await parts(p);
-      const pair = await p.evaluate(() => PowerPoint.run(c => ST._assembly.find(c, { id: null, slide: __m.cur, by: [0, 0] })));
-      t.eq(pair, null, 'an assembly that is gone');
-      const right = await p.evaluate(id => PowerPoint.run(c => ST._assembly.find(c, { id: id, slide: __m.cur, by: [400, 0] })).then(f => [f.picture.id, f.callouts.id]), two[0].tag.id);
-      t.eq(right, ['9000', '9001'], 'the copy that was selected');
+      const find = o => p.evaluate(o => PowerPoint.run(c => ST._assembly.find(c, Object.assign({ slide: __m.cur, shapes: [], by: [0, 0] }, o))).then(f => f && [f.picture && f.picture.id, f.callouts && f.callouts.id]), o);
+      const id = two[0].tag.id, own = [two[0].id, two[1].id], copy = ['9000', '9001'];
+      t.eq(await find({ id: 'gone' }), null, 'an assembly that is gone');
+      t.eq([await find({ id, by: [400, 0] }), await find({ id, shapes: own, by: [400, 0] }), await find({ id, shapes: ['9001'] })], [copy, own, copy], 'by its place, and by its shapes even when it has moved since');
+      await p.evaluate(async () => { (await __m.shapesOn()).filter(s => s.id === '9000').forEach(s => { s.left -= 250; }); });
+      t.eq([await find({ id, shapes: ['9000'] }), await find({ id, shapes: own.slice(0, 1) })], [copy, own], 'a copy pulled apart keeps its own callouts');
       await select(p, [two[0].id, '9000']); await edit(p);
       t.eq(await toast(p), 'Select one assembly at a time.', 'two at once');
     }
@@ -97,12 +99,22 @@ module.exports = [
       const saved = id => p.evaluate(async id => { const s = (await __m.shapesOn(id)).filter(x => x.name === 'Assembly drawing')[0]; return JSON.parse(s.tagStore.SLIDETOOLS_ASSEMBLY_0 + (s.tagStore.SLIDETOOLS_ASSEMBLY_1 || '')).st.layers.some(l => l.t === 3); }, id);
       t.eq([await saved(), await saved(dup)], [true, false], 'only the one that was opened changed');
 
+      // Another tool replaces the slide, then the duplicate is clicked
       const b = await parts(p);
       await select(p, [b[0].id]);
       const st2 = (await edit(p)).st;
+      await p.evaluate(() => PowerPoint.run(c => ST.rebuild.edit(c, () => ({ count: 1 }))));
+      await p.evaluate(id => { __m.cur = id; __m.sel = []; }, dup);
+      await answer(p, Object.assign({}, st2, { layers: st2.layers.slice(0, 5) }), '14');
+      const layers = id => p.evaluate(async id => { const k = (await __m.shapesOn(id)).filter(x => x.name === 'Assembly drawing')[0].tagStore; let all = ''; for (let i = 0; k['SLIDETOOLS_ASSEMBLY_' + i]; i++) all += k['SLIDETOOLS_ASSEMBLY_' + i]; return JSON.parse(all).st.layers.length; }, id);
+      t.eq([await layers(), await layers(dup)], [5, wall.layers.length], 'follows its slide, not the one showing');
+
+      const d = await parts(p);
+      await select(p, [d[0].id]);
+      const st3 = (await edit(p)).st;
       await p.evaluate(async () => { (await __m.shapesOn()).filter(s => /^Assembly/.test(s.name)).forEach(s => s.delete()); });
       const n = await p.evaluate(() => __m.inserted.length);
-      await answer(p, st2, '14');
+      await answer(p, st3, '14');
       t.eq([await p.evaluate(() => __m.inserted.length) - n, /isn't on its slide any more/.test(await toast(p)), await p.evaluate(() => document.getElementById('asPlace').disabled)], [0, true, false], 'nothing placed, still there to place again');
     }
   },
@@ -125,6 +137,10 @@ module.exports = [
       t.eq([await p.evaluate(() => window.__handed), await p.locator('.sheet').count()], [null, 0], 'cancel leaves it');
       await edit(p); await p.click('#asTypedGo');
       t.eq(await p.evaluate(() => window.__handed.st.layers.length), wall.layers.length, 'continue opens it');
+      // The text changes between opening and placing
+      const n = await p.evaluate(() => { const was = ST.rebuild.matchShapes; ST.rebuild.matchShapes = function () { const els = was.apply(this, arguments); els.forEach(el => { const x = el && el.localName === 'grpSp' && el.getElementsByTagNameNS(ST.rebuild.NS_A, 't')[0]; if (x) x.textContent += ' typed'; }); return els; }; return __m.inserted.length; });
+      await answer(p, wall, '14');
+      t.eq([await p.evaluate(() => __m.inserted.length) - n, /changed on the slide while the builder was open/.test(await toast(p))], [0, true], 'typed text is not replaced');
       await p.evaluate(async () => { (await __m.shapesOn()).forEach(s => Object.keys(s.tagStore).forEach(k => delete s.tagStore[k])); });
       t.eq([await edit(p), /placed before settings were saved/.test(await toast(p))], [null, true], 'one from an earlier version');
     }

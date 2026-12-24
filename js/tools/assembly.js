@@ -99,18 +99,20 @@
     return ST.theme.get(context).then(function (parts) { return ST.theme.fontsOf(parts).body || ""; }).catch(function () { return ""; });
   }
 
+  function askSwap() { return ST.confirmSwap("place an assembly with native callouts"); }
   // target: the placed assembly to replace, from edit(). Without one the assembly is added.
   function place(st, target) {
     if (!ST.needOffice() || !ST.require(R.supported(), "place an assembly", "1.8")) return;
     if (!st || !st.layers || !st.layers.length) { ST.toast("Build an assembly first: click Open builder.", true); return; }
-    var pt = +ST.state.asPt || 14, fromSel = !target && ST.state.asFit === "selection", missing = false, made = null;
+    var pt = +ST.state.asPt || 14, fromSel = !target && ST.state.asFit === "selection", problem = "", made = null;
     ST.run(function (context) {
       var sel = context.presentation.getSelectedShapes();
       sel.load(BOX);
       return context.sync().then(function () { return target ? find(context, target) : null; }).then(function (was) {
         if (target && !was) { ST.toast("The assembly you opened isn't on its slide any more. Click Place last assembly to add this one.", true); return null; }
         if (fromSel && sel.items.length !== 1) { ST.toast("Select one shape to place the assembly in, or choose Grid area.", true); return null; }
-        return ST.confirmSwap("place an assembly with native callouts").then(function (ok) {
+        // An edit asked before the builder opened
+        return (target ? Promise.resolve(true) : askSwap()).then(function (ok) {
           if (!ok) return null;
           return bodyFont(context);
         }).then(function (font) {
@@ -128,7 +130,11 @@
             return R.edit(context, function (doc, extra) {
               var tree = doc.getElementsByTagNameNS(R.NS_P, "spTree")[0], box = box0;
               var els = R.matchShapes(doc, olds.map(function (o) { return { left: o.left, top: o.top, width: o.width, height: o.height, name: o.name, id: o.id }; }), ["sp", "pic", "grpSp", "cxnSp", "graphicFrame"]);
-              if (els.indexOf(null) >= 0) { missing = true; return { count: 0 }; }
+              if (els.indexOf(null) >= 0) { problem = R.missText(); return { count: 0 }; }
+              if (was && was.callouts && typed(els[olds.indexOf(was.callouts)]) !== target.text) {
+                problem = "Callout text was changed on the slide while the builder was open, so nothing was replaced. Click Place last assembly to add the new one as well.";
+                return { count: 0 };
+              }
               if (!pre) {
                 box = gridBox(ST.anim.slideSize(extra.files));
                 if (Math.abs(box.w - box0.w) > 0.5 || Math.abs(box.h - box0.h) > 0.5) fit = ST.assembly.fit(st2, box.w, box.h, pt);
@@ -139,12 +145,12 @@
               var first = Math.max(1, R.maxId(doc)) + 1;
               var pic = R.shapes.picture(first, PICTURE, pb, extra.addImage(bytes, "png"), extra.addImage(new TextEncoder().encode(flat), "svg"));
               var call = calloutsXml(fit, at, first);
-              // Each part goes where the old one was in the stack. An edited part keeps its id, so its animation stays.
+              // Each part goes where the old one was in the stack. An edited part keeps its id, for its animation, and its alt text.
               var add = function (xml, kind) {
                 if (!xml) return "";
                 var node = doc.importNode(new DOMParser().parseFromString(xml, "application/xml").documentElement, true);
                 var old = was && was[kind] ? els[olds.indexOf(was[kind])] : null, spot = old || els[0];
-                if (old) R.cNvPr(node).setAttribute("id", R.cNvPr(old).getAttribute("id"));
+                if (old) ["id", "descr", "title"].forEach(function (a) { var v = R.cNvPr(old).getAttribute(a); if (v) R.cNvPr(node).setAttribute(a, v); });
                 if (spot) spot.parentNode.insertBefore(node, spot); else tree.appendChild(node);
                 return typed(node);
               };
@@ -156,7 +162,7 @@
           });
         }).then(function (res) {
           if (res === null || res === undefined) return;
-          if (missing) { ST.toast(R.missText(), true); return; }
+          if (problem) { ST.toast(problem, true); return; }
           if (!res.count) { ST.toast("Couldn't place the assembly.", true); return; }
           ST.toast(!was ? "Placed the assembly. Its callouts are grouped, so the drawing and the callouts move apart."
             : was.callouts ? "Updated the assembly." : "Updated the assembly and added its callouts. Delete any loose callouts left from before.");
@@ -206,25 +212,34 @@
     });
   }
   function moved(x) { return [x.shape.left - x.meta.own[0], x.shape.top - x.meta.own[1]]; }
-  // The two parts of the assembly target ({ id, slide, by }) and the area to fit it in, or null when it's gone.
-  // The area follows a drawing that was moved or resized. Goes to the assembly's slide first.
+  // The two parts of an assembly and the area to fit it in, or null when it's gone. Goes to its slide first.
+  // target: { id, slide, shapes: ids of the parts that are known, by: how far the selected part had moved }
+  // The area follows a drawing that was moved or resized.
   function find(context, target) {
-    var deck = context.presentation.slides, now = context.presentation.getSelectedSlides(), shapes = null;
+    var deck = context.presentation.slides, now = context.presentation.getSelectedSlides(), swap = R.lastSwap(), shapes = null;
+    // Another tool may have replaced the slide since, which gives it a new id. Never guess: a duplicate slide holds the same assembly.
+    var home = swap && swap.from === target.slide ? swap.to : target.slide;
     deck.load("items/id"); now.load("items/id");
     return context.sync().then(function () {
-      // Another tool may have replaced the slide since, which gives it a new id
-      var slide = deck.items.filter(function (s) { return s.id === target.slide; })[0] || now.items[0];
+      var slide = deck.items.filter(function (s) { return s.id === home; })[0];
       if (!slide) return [];
-      if (!now.items[0] || now.items[0].id !== slide.id) context.presentation.setSelectedSlides([slide.id]);
+      if (!now.items[0] || now.items[0].id !== home) context.presentation.setSelectedSlides([home]);
       shapes = slide.shapes; shapes.load(BOX);
       return context.sync().then(function () { return tagged(context, shapes.items); });
     }).then(function (all) {
-      // A copy on the same slide has the same id, so the parts that moved as the selected one did are the right pair
-      var off = function (x) { var m = moved(x); return Math.abs(m[0] - target.by[0]) + Math.abs(m[1] - target.by[1]); };
-      var part = function (kind) { return all.filter(function (x) { return x.meta.id === target.id && x.meta.kind === kind; }).sort(function (x, y) { return off(x) - off(y); })[0]; };
-      var p = part("picture"), c = part("callouts"), x = p || c;
+      // Copies on the slide have the same id, so a part is known by its shape id, or else by how far it moved
+      all = all.filter(function (x) { return x.meta.id === target.id; });
+      var known = function (x) { return target.shapes.indexOf(x.shape.id) >= 0; };
+      var gap = function (x, by) { var m = moved(x); return Math.abs(m[0] - by[0]) + Math.abs(m[1] - by[1]); };
+      var nearest = function (list, by) { return list.sort(function (x, y) { return known(y) - known(x) || gap(x, by) - gap(y, by); })[0]; };
+      var x = nearest(all.slice(), target.by);
       if (!x) return null;
-      var s = x.shape, o = x.meta.own, a = x.meta.area, kx = s.width / o[2], ky = s.height / o[3];
+      // The other part, unless it belongs to a copy that is closer to it
+      var mate = nearest(all.filter(function (o) {
+        return o.meta.kind !== x.meta.kind && (known(o) || !all.some(function (q) { return q !== x && q.meta.kind === x.meta.kind && gap(o, moved(q)) < gap(o, moved(x)); }));
+      }), moved(x));
+      var p = x.meta.kind === "picture" ? x : mate, c = p === x ? mate : x, from = p || c;
+      var s = from.shape, o = from.meta.own, a = from.meta.area, kx = s.width / o[2], ky = s.height / o[3];
       return { picture: p && p.shape, callouts: c && c.shape, area: { x: s.left + (a.x - o[0]) * kx, y: s.top + (a.y - o[1]) * ky, w: a.w * kx, h: a.h * ky } };
     });
   }
@@ -244,16 +259,19 @@
           return;
         }
         if (hits.some(function (h, i) { return h.meta.id !== x.meta.id || (i && h.meta.kind === x.meta.kind); })) { ST.toast("Select one assembly at a time.", true); return; }
-        var parts = [], target = { id: x.meta.id, slide: slides.items[0].id, by: moved(x) };
+        var parts = [], target = { id: x.meta.id, slide: slides.items[0].id, shapes: hits.map(function (h) { return h.shape.id; }), by: moved(x) };
         for (var i = 0; i < x.meta.n; i++) { parts.push(x.shape.tags.getItemOrNullObject(TAG + "_" + i)); parts[i].load("value"); }
         return find(context, target).then(function (was) {
           var saved = ST.readJson(parts.map(function (p) { return p.isNullObject ? "" : p.value; }).join(""), null);
           if (!saved || !saved.st) { ST.toast("The settings saved with this assembly couldn't be read.", true); return; }
-          var go = function () { open(Object.assign(saved.st, { mode: "edit" }), x.meta.pt, target); };
+          var go = function () { askSwap().then(function (ok) { if (ok) open(Object.assign(saved.st, { mode: "edit" }), x.meta.pt, target); }); };
+          target.shapes = [was.picture, was.callouts].filter(Boolean).map(function (s) { return s.id; });
           if (!was.callouts) { go(); return; }
           return R.read(context, function (doc) {
             var el = R.matchShapes(doc, [was.callouts], ["grpSp"])[0];
-            if (el && typed(el) !== saved.text) warnTyped(go); else go();
+            if (!el) { ST.toast(R.missText(), true); return; }
+            target.text = typed(el);
+            if (target.text !== saved.text) warnTyped(go); else go();
           });
         });
       });
