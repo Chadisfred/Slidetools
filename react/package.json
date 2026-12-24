@@ -1,0 +1,26 @@
+{
+  "name": "assembly-builder-react",
+  "private": true,
+  "type": "module",
+  "description": "The assembly builder window in React, Tailwind and Motion. Builds js/builder and css/builder.css.",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
+    "cmdk": "1.1.1",
+    "motion": "15.0.3",
+    "radix-ui": "1.9.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sonner": "2.0.8",
+    "three": "0.188.0",
+    "vaul": "1.1.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "esbuild": "0.28.2",
+    "tailwindcss": "4.3.5"
+  }
+}

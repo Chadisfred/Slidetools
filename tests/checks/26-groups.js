@@ -170,7 +170,7 @@ module.exports = [
       t.eq(await mats(), before, 'keys pressed in the menu leave the layers alone');
       await p.selectOption('#asStarts', '-1');
       t.eq(await p.evaluate(() => document.getElementById('asStarts').value), '-1', 'New is picked');
-      await p.fill('.as-row [data-f="frame"]', '2x8 wood studs');
+      await p.fill('#asRows [data-f="frame"]', '2x8 wood studs');
       t.eq(await p.evaluate(() => document.getElementById('asStarts').value), '', 'a changed New is your own assembly');
     }
   }

@@ -1,0 +1,47 @@
+@import "tailwindcss" source("./");
+
+@custom-variant hover (@media (hover: hover) { &:hover });
+
+/* The add-in's own colours (from css/panel.css, added by build.mjs) as Tailwind names */
+@theme inline {
+  --breakpoint-phone: 761px;
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-card: var(--card);
+  --color-canvas: var(--canvas);
+  --color-line: var(--line);
+  --color-field: var(--field);
+  --color-field-line: var(--field-line);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-line: var(--accent-line);
+  --color-on-accent: var(--on-accent);
+  --color-trough: var(--trough);
+  --color-off: var(--off);
+  --shadow-lift: var(--lift);
+  --shadow-chosen: var(--chosen);
+  --shadow-float: var(--float);
+  --shadow-under: inset 0 -2px 0 var(--accent);
+  --font-display: var(--display);
+  --font-mono: var(--mono);
+}
+
+@layer base {
+  body { background: var(--page); color: var(--text); font: 14px/normal var(--ui); }
+  #root { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  textarea::placeholder, input::placeholder { color: var(--muted); }
+}
+@media (width < 761px) { #root { height: auto; min-height: 100vh; overflow: visible; } }
+/* iOS zooms the whole page into any field with smaller text */
+@media (pointer: coarse) { input, select, textarea { font-size: 16px !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Markup that comes from js/assembly.js, so it can't carry utility classes */
+.sw { display: block; flex: none; overflow: hidden; border: 1px solid var(--field-line); border-radius: 4px; background: #fff; }
+.sw .as-sw { display: block; width: 100%; height: 100%; }
+.sheet svg { width: 100%; height: 100%; }
+#asSheet [data-i] { cursor: pointer; transition: fill 0.18s; }
+/* Pointing at a layer dims the rest of the drawing */
+#asSheet.focus [data-i]:not(.lit) { fill: rgba(255, 255, 255, 0.72); }
+#asRows > .lit:not(.shadow-chosen) { background: var(--field); }

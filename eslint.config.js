@@ -3,6 +3,7 @@
 const globals = require("globals");
 
 module.exports = [
+  { ignores: ["js/builder/**"] }, // built from react/src
   {
     files: ["js/**/*.js"],
     languageOptions: {
