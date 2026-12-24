@@ -37,6 +37,8 @@ module.exports = [
           t.ok(got.every((f, k) => f.every((v, j) => Math.abs(v - want[k][j]) < 0.01)), 'no jump with ' + at + ': ' + JSON.stringify(got) + ' and ' + JSON.stringify(want));
         }
         t.eq(await toast(p), 'Moved 3 shapes together.', 'message');
+        const label = await p.$eval('#repeatBtn', b => b.title);
+        t.ok(/Move X \S+ Y \S+/.test(label) && !/\.\d{4}/.test(label), 'a short name to repeat it by: ' + label);
         t.eq(await p.evaluate(() => [ST.state.resW, ST.state.resH]), ['', ''], 'several shapes leave the size empty, so Resize cannot squash them');
         // Another reference point shows the same place, so the next slide still matches
         await anchor(p, 2);

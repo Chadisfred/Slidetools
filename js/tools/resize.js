@@ -221,13 +221,16 @@
     });
   }
 
+  // Use selection fills in five decimals, too long for a Recent actions button
+  function brief(text) { return text.replace(/\d*\.\d{4,}/g, function (n) { return ST.nice(+n); }); }
+
   // Moves the selection as one, so its reference point lands on X and Y. over: { x, y } as in resizeSelection.
   function moveSelection(doX, doY, over) {
     if (!ST.needOffice()) return;
     ST.calculate();
     var xText = doX ? String(over ? over.x : ST.state.resX || "").trim() : "", yText = doY ? String(over ? over.y : ST.state.resY || "").trim() : "";
     if (!xText && !yText) { ST.toast("Type an X or Y first.", true); return; }
-    ST.setRepeat("Move to" + (xText ? " X " + xText : "") + (yText ? " Y " + yText : ""), function () { moveSelection(!!xText, !!yText, { x: xText, y: yText }); });
+    ST.setRepeat("Move" + (xText ? " X " + brief(xText) : "") + (yText ? " Y " + brief(yText) : ""), function () { moveSelection(!!xText, !!yText, { x: xText, y: yText }); });
     withPlaces(function (context, boxes, all) {
       var at = anchorOf(all), vars = ST.formulaVars(all.width / PT, all.height / PT);
       var x = xText ? evalPlace(xText, vars, "x", at.x / PT) : at.x / PT;
@@ -259,7 +262,7 @@
     if (!doW && !doH) { ST.toast("Type a width or height first.", true); return; }
     var lineText = doW ? wText : hText; // a line's length comes from whichever box is used
     var rw = doW ? wText : "", rh = doH ? hText : "";
-    ST.setRepeat("Resize" + (rw ? " W " + rw : "") + (rh ? " H " + rh : ""), function () { resizeSelection(!!rw, !!rh, { w: rw, h: rh }); });
+    ST.setRepeat("Resize" + (rw ? " W " + brief(rw) : "") + (rh ? " H " + brief(rh) : ""), function () { resizeSelection(!!rw, !!rh, { w: rw, h: rh }); });
     ST.withSelection(["id", "name", "type", "left", "top", "width", "height"], function (context, items) {
       return ST.crop.pictureFlags(context, items).then(function (isPic) {
         return ST.edges.wrap(context, items, isPic).then(function (boxes) { items = boxes; return isPic; });
