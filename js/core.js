@@ -859,7 +859,8 @@
       b.left = L; b.top = T;
     }
     var b = {
-      shape: s, id: s.id, name: s.name, type: s.type, inset: i, turned: turned,
+      shape: s, get id() { return s.id; }, get name() { return s.name; }, type: s.type, // read only when used, since reading one that wasn't loaded throws
+      inset: i, turned: turned,
       get left() { return s.left + s.width / 2 - vw() / 2; }, set left(v) { s.left = v + vw() / 2 - s.width / 2; },
       get top() { return s.top + s.height / 2 - vh() / 2; }, set top(v) { s.top = v + vh() / 2 - s.height / 2; },
       get width() { return vw(); }, set width(v) { resize(true, v); },

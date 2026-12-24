@@ -32,5 +32,20 @@ module.exports = [
       const d = await frame(p);
       t.ok(onStep(d.left, g.left, g.step) && onStep(d.top, g.top, g.step), 'a 45 degree shape snaps by its frame');
     }
+  },
+  {
+    name: 'Snap, Grid Fit and Size read only what they load',
+    async run(t) {
+      // The live deck throws on a property that wasn't loaded, as PowerPoint does
+      const p = await t.open({ deck: 'live', panels: { v: 3, open: 'layout', pinned: { snap: true, resize: true }, noAutoOpen: true } });
+      await p.evaluate(() => { ST.state.arrSnap = 'cells'; __m.sel = { slides: [__m.slides[1].id], shapes: [__m.slides[1].shapes[0].id] }; });
+      await p.fill('#resW', '2');
+      for (const outline of [false, true]) for (const [button, says] of [['#arrSnap', 'Snapped 1 shape'], ['#fit', 'Fitted 1 shape'], ['#resize', 'Resized 1 shape']]) {
+        await p.evaluate(on => { ST.state.edgeOutline = on; document.getElementById('toast').textContent = ''; }, outline);
+        await p.click(button); await p.waitForTimeout(300);
+        const said = await p.textContent('#toast');
+        t.ok(said.startsWith(says), button + (outline ? ' with outlines' : '') + ' says: ' + said);
+      }
+    }
   }
 ];
