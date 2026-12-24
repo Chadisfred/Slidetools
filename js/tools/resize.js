@@ -457,15 +457,26 @@
       }).then(function (r) {
         if (!r) return;
         remember(wText, hText);
-        fill(wText ? "resW" : "resH", ST.lenValue(v));
+        fill("resW", wText ? ST.lenValue(v) : ""); fill("resH", hText ? ST.lenValue(v) : "");
         // X and Y still show the place of this selection, which has another size now
         if (placed && ["left", "top", "width", "height"].every(function (n) { return Math.abs(placed.box[n] - all[n]) < 0.05; }))
           placed.box = { left: at.x + (all.left - at.x) * k, top: at.y + (all.top - at.y) * k, width: all.width * k, height: all.height * k };
         ST.changed();
         ST.toast("Resized " + ST.plural(items.length, "shape") + (items.length > 1 ? " as one." : ".") + r.text, r.failed);
-        return ST.crop.selectNames(context, r.slideId, items.map(function (s) { return s.name; })).then(ST.refreshSelection);
+        return (r.slideId ? selectAt(context, r) : Promise.resolve()).then(ST.refreshSelection);
       });
     });
+  }
+  // Selects the shapes again on the new copy of the slide, by their place in the stack, since a copied
+  // drawing has the same names. Selects nothing when the stack isn't the one that was written.
+  function selectAt(context, r) {
+    var slide = context.presentation.slides.getItem(r.slideId), shapes = slide.shapes;
+    shapes.load("items/id,items/name");
+    return context.sync().then(function () {
+      if (shapes.items.length !== r.stack || !r.at.every(function (a) { return shapes.items[a.index].name === a.name; })) return;
+      slide.setSelectedShapes(r.at.map(function (a) { return shapes.items[a.index].id; }));
+      return context.sync();
+    }).catch(function () { /* resized, only not selected */ });
   }
   // Writes the new frames and the scaled text to the slide in one go. Resolves to nothing when it didn't
   function scaleSlide(context, plans, k) {
@@ -476,15 +487,20 @@
       return R.edit(context, function (doc, extra) {
         var els = R.matchShapes(doc, plans.map(function (p) { var s = p.shape; return { left: s.left, top: s.top, width: s.width, height: s.height, name: s.name, id: s.id }; }), ["sp", "pic", "grpSp", "cxnSp", "graphicFrame"]);
         if (els.indexOf(null) >= 0) throw R.stop(R.missText());
+        var stack = Array.prototype.filter.call(doc.getElementsByTagNameNS(R.NS_P, "spTree")[0].childNodes, function (n) { return n.nodeType === 1 && ["nvGrpSpPr", "grpSpPr", "extLst"].indexOf(n.localName) < 0; });
         els.forEach(function (el, i) {
           var r = scaleInside(el, k, extra);
           least = Math.min(least, r.least); kept += r.kept;
+          // PowerPoint has no text under 1 pt, so it couldn't be scaled back up
+          if (least < 1) throw R.stop("That size makes text smaller than 1 pt, so nothing was changed.");
           // A placeholder may take its turn from the layout, and its own frame ends that
           R.writeBox(el, Object.assign({ rot: plans[i].shape.rotation }, plans[i].frame), { turn: !R.xfrmOf(el) && ST.supports("1.10") });
         });
-        return { count: els.length };
+        return { count: els.length, stack: stack.length, at: els.map(function (el, i) {
+          return { index: stack.findIndex(function (n) { return n.contains(el); }), name: plans[i].shape.name };
+        }) };
       }).then(function (r) {
-        return { slideId: r.slideId, text: (k < 1 && least < 12 ? " The smallest text is now " + Math.round(least * 10) / 10 + " pt." : "") +
+        return { slideId: r.slideId, stack: r.stack, at: r.at, text: (least < 12 ? " The smallest text is now " + Math.round(least * 10) / 10 + " pt." : "") +
           (kept ? " Text inside charts and SmartArt kept its size." : "") };
       });
     });

@@ -119,6 +119,23 @@ module.exports = [
       t.eq(await toast(p), 'Resized 5 shapes as one. The smallest text is now 7 pt.', 'message');
       t.budget('Resize as one with text: slides swapped', c.inserts, 1);
       t.eq(await p.evaluate(() => __m.sel.length), 5, 'still selected');
+      await type(p, '#resW', '3pt', 700);
+      t.eq([await toast(p), (await shown(p))[0]], ['That size makes text smaller than 1 pt, so nothing was changed.', [100, 100, 100, 50]], 'too small to come back from');
+    }
+  },
+  {
+    name: 'two of three copies with one name stay selected, and both boxes filled leave no old height',
+    async run(t) {
+      const p = await open(t, 'picture'), label = (id, y) => sp(id, 'Label', [100, y, 200, 40], '<a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr sz="1000"/><a:t>Same</a:t></a:r></a:p>');
+      await show(p, label(2, 100) + label(3, 200) + label(4, 300));
+      const pick = ids => p.evaluate(ids => { __m.sel = ids; ST.refreshSelection(); }, ids).then(() => p.waitForTimeout(300));
+      await pick(['2', '4']);
+      await p.fill('#resW', '100pt');
+      await p.evaluate(() => { ST.state.resH = document.getElementById('resH').value = '9'; });
+      await click(p, '#resize', 700);
+      t.eq([await shown(p), await p.evaluate(() => __m.sel), await p.inputValue('#resH')], [[[100, 100, 100, 20], [100, 200, 200, 40], [100, 200, 100, 20]], ['2', '4'], ''], 'the outer two');
+      await type(p, '#resW', '110pt', 700);
+      t.ok(/smallest text is now 5.5 pt/.test(await toast(p)), 'small text is named when it grows too: ' + await toast(p));
     }
   },
   {
