@@ -198,6 +198,6 @@
     });
   }
 
-  ST.crop = { cropFor: cropFor, writeZip: R.writeZip, crc32: R.crc32, bytesToB64: R.bytesToB64, canCrop: R.supported, pictureFlags: pictureFlags, resize: resize, place: place, aim: aim, selectNames: selectNames,
+  ST.crop = { cropFor: cropFor, writeZip: R.writeZip, crc32: R.crc32, bytesToB64: R.bytesToB64, canCrop: R.supported, pictureFlags: pictureFlags, apply: apply, resize: resize, place: place, aim: aim, selectNames: selectNames,
               _readCrop: readCrop, _writePicture: writePicture };
 })();
