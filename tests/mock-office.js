@@ -214,3 +214,69 @@ if (window.__deck === "picture") (function(){
     });
   };
 })();
+
+// window.__live (picture deck): a deck that keeps what is placed on it. Every slide has its own file, its shapes are
+// read from that file, and moves, tags and deletions go back into the next export, as in PowerPoint. window.__m.cur is
+// the slide being shown, __m.sel the ids of the selected shapes, __m.shapesOn(id) the shapes of a slide once read.
+if (window.__live && window.__deck === "picture") (function () {
+  var M = window.__m, n = 0, work = [], KEEP = "data-mock-tags", KINDS = ["sp", "pic", "grpSp", "cxnSp", "graphicFrame"];
+  function part(f) { return /^ppt\/slides\/slide\d+\.xml$/.test(f.name); }
+  function parse(text) { return new DOMParser().parseFromString(text, "application/xml"); }
+  function tagsOf(store) {
+    return { add: function (k, v) { store[k.toUpperCase()] = String(v); }, delete: function (k) { delete store[k.toUpperCase()]; },
+      getItemOrNullObject: function (k) { var o = { load: function () {} }; Object.defineProperties(o, { isNullObject: { get: function () { return !(k.toUpperCase() in store); } }, value: { get: function () { return store[k.toUpperCase()]; } } }); return o; } };
+  }
+  function topLevel(doc) { return ST.rebuild.kids(doc.getElementsByTagNameNS(ST.rebuild.NS_P, "spTree")[0], ST.rebuild.NS_P).filter(function (el) { return KINDS.indexOf(el.localName) >= 0; }); }
+  function slide(b64) {
+    var s = { id: "live" + (++n), slideMaster: { id: "m1", load: function () {} }, b64: b64 }, items = null;
+    function read() {
+      return s.reading = s.reading || ST.zip.readZip(ST.zip.b64ToBytes(b64), function (f) { return part({ name: f }); }).then(function (files) {
+        items = topLevel(parse(files.filter(part)[0].text)).map(function (el) {
+          var c = ST.rebuild.cNvPr(el), b = ST.rebuild.readBox(el) || { left: 0, top: 0, width: 0, height: 0 }, store = JSON.parse(c.getAttribute(KEEP) || "{}");
+          return { id: c.getAttribute("id"), name: c.getAttribute("name"), type: el.localName === "pic" ? "Image" : el.localName === "grpSp" ? "Group" : "GeometricShape",
+            left: b.left, top: b.top, width: b.width, height: b.height, tagStore: store, tags: tagsOf(store), load: function () {}, delete: function () { items = items.filter(function (x) { return x !== this; }, this); } };
+        });
+      });
+    }
+    s.read = read;
+    s.shapes = { get items() { return items || []; }, load: function () { work.push(read()); } };
+    s.setSelectedShapes = function (ids) { M.sel = ids; };
+    s.delete = function () { window.__count.deletes++; M.slides = M.slides.filter(function (x) { return x !== s; }); };
+    s.exportAsBase64 = function () {
+      window.__count.exports++;
+      var out = {};
+      work.push(read().then(function () { return ST.zip.readZip(ST.zip.b64ToBytes(b64), function (f) { return part({ name: f }) ? true : "raw"; }); }).then(function (files) {
+        out.value = ST.rebuild.bytesToB64(ST.rebuild.writeZip(files.map(function (f) {
+          if (!part(f)) return f;
+          var doc = parse(f.text);
+          topLevel(doc).forEach(function (el) {
+            var c = ST.rebuild.cNvPr(el), it = items.filter(function (x) { return x.id === c.getAttribute("id"); })[0];
+            if (!it) { el.parentNode.removeChild(el); return; }
+            var was = ST.rebuild.readBox(el);
+            if (was && (was.left !== it.left || was.top !== it.top || was.width !== it.width || was.height !== it.height)) ST.rebuild.writeBox(el, it);
+            c.setAttribute(KEEP, JSON.stringify(it.tagStore));
+          });
+          return { name: f.name, bytes: new TextEncoder().encode(new XMLSerializer().serializeToString(doc)) };
+        })));
+      }));
+      return out;
+    };
+    return s;
+  }
+  M.slides = [slide(window.__fixture), slide(window.__fixture)];
+  M.cur = M.slides[0].id;
+  function current() { return M.slides.filter(function (s) { return s.id === M.cur; })[0]; }
+  M.shapesOn = function (id) { var s = M.slides.filter(function (x) { return x.id === (id || M.cur); })[0]; return s.read().then(function () { return s.shapes.items; }); };
+  M.duplicate = function (id) { var i = M.slides.map(function (s) { return s.id; }).indexOf(id), out = M.slides[i].exportAsBase64(); return Promise.all(work.splice(0)).then(function () { var d = slide(out.value); M.slides.splice(i + 1, 0, d); return d.id; }); };
+  window.PowerPoint.run = function (task) {
+    window.__count.runs++;
+    var ctx = { presentation: { tags: tagsOf(M.presTags),
+      slides: { get items() { return M.slides; }, load: function () {}, getItem: function (id) { return M.slides.filter(function (s) { return s.id === id; })[0]; } },
+      getSelectedSlides: function () { return { get items() { return [current()].filter(Boolean); }, load: function () {} }; },
+      setSelectedSlides: function (ids) { M.cur = ids[0]; M.sel = []; },
+      getSelectedShapes: function () { return { get items() { var s = current(); return s ? s.shapes.items.filter(function (x) { return M.sel.indexOf(x.id) >= 0; }) : []; }, load: function () { var s = current(); if (s) work.push(s.read()); }, getItemAt: function (i) { return this.items[i]; } }; },
+      insertSlidesFromBase64: function (b64, opt) { window.__count.inserts++; M.inserted.push({ b64: b64, opt: opt }); M.slides.splice(M.slides.map(function (s) { return s.id; }).indexOf(opt.targetSlideId) + 1, 0, slide(b64)); } },
+      sync: function () { window.__count.syncs++; return Promise.all(work.splice(0)); } };
+    return Promise.resolve().then(function () { return task(ctx); });
+  };
+})();

@@ -1,7 +1,8 @@
 /* Assembly tool (id "assembly"): opens the assembly builder in a dialog, then places the drawing on the slide
    as one picture with its callouts as native PowerPoint shapes (text boxes, leaders with arrowheads, numbered
    circles and a key), grouped so the drawing and the callouts move apart. Text is set in points on the slide,
-   whatever the drawing's scale. Drawing code is in js/assembly.js, materials in js/assemblylib.js. */
+   whatever the drawing's scale. The assembly's settings go on both parts as shape tags, so anyone with the deck
+   can open it again and replace it where it stands. Drawing code is in js/assembly.js, materials in js/assemblylib.js. */
 (function () {
   "use strict";
 
@@ -13,11 +14,15 @@
   var STORE = "slideToolsAssembly"; // what the dialog opens with, and the slide's space
   var MARGIN = 36; // points around the slide when the grid area isn't set
   var GROUP = "Assembly callouts", PICTURE = "Assembly drawing";
+  // On both shapes: TAG holds { id, kind, pt, area, own, n }, TAG_0 to TAG_(n - 1) the settings in parts, as a tag holds a limited length
+  var TAG = "SLIDETOOLS_ASSEMBLY", TAG_PART = 2000;
+  var BOX = "items/id,items/name,items/left,items/top,items/width,items/height";
 
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3v18M9 3v18M15 3v18"/><path d="M9 6l6 3M9 10l6 3M9 14l6 3"/><path d="M19 8h2M19 14h2"/></svg>';
 
   var MARKUP =
     '<button class="btn primary" id="asOpen">Open builder</button>' +
+    '<button class="btn" id="asEdit" title="Open the selected assembly in the builder">Edit selected assembly</button>' +
     '<div class="sublabel label-row">Text size' + ST.info("Callout text is set in points on the slide. The drawing is scaled to fit around it.", "About text size") + '</div>' +
     ST.ui.segHtml("asPt", [["12", "12 pt"], ["14", "14 pt"], ["18", "18 pt"]]) +
     '<div class="sublabel label-row">Place in' + ST.info("Grid area: the area set in Grid, or the slide less 0.5 in. Selected shape: fits the drawing in the shape's box and replaces the shape.", "About placing") + '</div>' +
@@ -30,7 +35,7 @@
   function last() { return ST.readJson(ST.state.asLast, null); }
 
   // ---------- Native callouts ----------
-  // fit: ST.assembly.fit's answer, at: the top left of the drawing's box on the slide. Returns { xml, name }.
+  // fit: ST.assembly.fit's answer, at: the top left of the drawing's box on the slide. Returns { xml, next, box }.
   function calloutsXml(t, at, firstId) {
     var S = R.shapes, P2 = t.parts, k = t.k, id = firstId + 2, kids = [];
     var black = R.colourXml("#000000");
@@ -63,7 +68,8 @@
       grow(p[0], p[1], w, h);
     }
     if (!kids.length) return { xml: "", next: id };
-    return { xml: S.group(firstId + 1, GROUP, { x: bb[0], y: bb[1], w: bb[2] - bb[0], h: bb[3] - bb[1] }, kids), next: id };
+    var b = { x: bb[0], y: bb[1], w: bb[2] - bb[0], h: bb[3] - bb[1] };
+    return { xml: S.group(firstId + 1, GROUP, b, kids), next: id, box: b };
   }
 
   // The drawing alone as PNG bytes, drawn three times the size it takes on the slide
@@ -93,14 +99,16 @@
     return ST.theme.get(context).then(function (parts) { return ST.theme.fontsOf(parts).body || ""; }).catch(function () { return ""; });
   }
 
-  function place(st) {
+  // target: the placed assembly to replace, from edit(). Without one the assembly is added.
+  function place(st, target) {
     if (!ST.needOffice() || !ST.require(R.supported(), "place an assembly", "1.8")) return;
     if (!st || !st.layers || !st.layers.length) { ST.toast("Build an assembly first: click Open builder.", true); return; }
-    var pt = +ST.state.asPt || 14, fromSel = ST.state.asFit === "selection", missing = false, placed = null;
+    var pt = +ST.state.asPt || 14, fromSel = !target && ST.state.asFit === "selection", missing = false, made = null;
     ST.run(function (context) {
       var sel = context.presentation.getSelectedShapes();
-      sel.load("items/id,items/name,items/left,items/top,items/width,items/height");
-      return context.sync().then(function () {
+      sel.load(BOX);
+      return context.sync().then(function () { return target ? find(context, target) : null; }).then(function (was) {
+        if (target && !was) { ST.toast("The assembly you opened isn't on its slide any more. Click Place last assembly to add this one.", true); return null; }
         if (fromSel && sel.items.length !== 1) { ST.toast("Select one shape to place the assembly in, or choose Grid area.", true); return null; }
         return ST.confirmSwap("place an assembly with native callouts").then(function (ok) {
           if (!ok) return null;
@@ -108,19 +116,20 @@
         }).then(function (font) {
           if (font === null || font === undefined) return null;
           var s = sel.items[0], st2 = Object.assign({}, st, { sel: -1, font: font || "" });
+          // The shapes the assembly takes the place of
+          var olds = was ? [was.picture, was.callouts].filter(Boolean) : fromSel ? [s] : [];
           // The fit is worked out before the slide is read, so the picture can be made first
-          var pre = fromSel ? { x: s.left, y: s.top, w: s.width, h: s.height } : null;
+          var pre = was ? was.area : fromSel ? { x: s.left, y: s.top, w: s.width, h: s.height } : null;
           var box0 = pre || gridBox({ w: 960, h: 540 }), fit = ST.assembly.fit(st2, box0.w, box0.h, pt);
           var bw = (fit.parts.body[2] - fit.parts.body[0]) * fit.k, bh = (fit.parts.body[3] - fit.parts.body[1]) * fit.k;
           // Plain paths cut to their layers, so Convert to Shape in PowerPoint keeps every line inside its layer
           var flat = ST.assembly.flatten(fit.parts.svg);
           return png(flat, bw, bh).then(function (bytes) {
             return R.edit(context, function (doc, extra) {
-              var tree = doc.getElementsByTagNameNS(R.NS_P, "spTree")[0], old = null, box = box0;
-              if (fromSel) {
-                old = R.matchShapes(doc, [{ left: s.left, top: s.top, width: s.width, height: s.height, name: s.name, id: s.id }], ["sp", "pic", "grpSp", "cxnSp", "graphicFrame"])[0];
-                if (!old) { missing = true; return { count: 0 }; }
-              } else {
+              var tree = doc.getElementsByTagNameNS(R.NS_P, "spTree")[0], box = box0;
+              var els = R.matchShapes(doc, olds.map(function (o) { return { left: o.left, top: o.top, width: o.width, height: o.height, name: o.name, id: o.id }; }), ["sp", "pic", "grpSp", "cxnSp", "graphicFrame"]);
+              if (els.indexOf(null) >= 0) { missing = true; return { count: 0 }; }
+              if (!pre) {
                 box = gridBox(ST.anim.slideSize(extra.files));
                 if (Math.abs(box.w - box0.w) > 0.5 || Math.abs(box.h - box0.h) > 0.5) fit = ST.assembly.fit(st2, box.w, box.h, pt);
               }
@@ -130,35 +139,140 @@
               var first = Math.max(1, R.maxId(doc)) + 1;
               var pic = R.shapes.picture(first, PICTURE, pb, extra.addImage(bytes, "png"), extra.addImage(new TextEncoder().encode(flat), "svg"));
               var call = calloutsXml(fit, at, first);
-              var add = function (xml) { if (!xml) return; var node = doc.importNode(new DOMParser().parseFromString(xml, "application/xml").documentElement, true); if (old) old.parentNode.insertBefore(node, old); else tree.appendChild(node); };
-              add(pic); add(call.xml);
-              if (old) old.parentNode.removeChild(old);
-              placed = call.xml ? GROUP : PICTURE;
+              // Each part goes where the old one was in the stack. An edited part keeps its id, so its animation stays.
+              var add = function (xml, kind) {
+                if (!xml) return "";
+                var node = doc.importNode(new DOMParser().parseFromString(xml, "application/xml").documentElement, true);
+                var old = was && was[kind] ? els[olds.indexOf(was[kind])] : null, spot = old || els[0];
+                if (old) R.cNvPr(node).setAttribute("id", R.cNvPr(old).getAttribute("id"));
+                if (spot) spot.parentNode.insertBefore(node, spot); else tree.appendChild(node);
+                return typed(node);
+              };
+              add(pic, "picture");
+              made = { area: box, text: add(call.xml, "callouts"), boxes: { picture: pb, callouts: call.box } };
+              els.forEach(function (el) { el.parentNode.removeChild(el); });
               return { count: 1 };
             });
           });
+        }).then(function (res) {
+          if (res === null || res === undefined) return;
+          if (missing) { ST.toast(R.missText(), true); return; }
+          if (!res.count) { ST.toast("Couldn't place the assembly.", true); return; }
+          ST.toast(!was ? "Placed the assembly. Its callouts are grouped, so the drawing and the callouts move apart."
+            : was.callouts ? "Updated the assembly." : "Updated the assembly and added its callouts. Delete any loose callouts left from before.");
+          if (!res.slideId) return;
+          return tagPlaced(context, res.slideId, st, pt, made);
         });
-      }).then(function (res) {
-        if (res === null || res === undefined) return;
-        if (missing) { ST.toast(R.missText(), true); return; }
-        if (!res.count) { ST.toast("Couldn't place the assembly.", true); return; }
-        ST.toast("Placed the assembly. Its callouts are grouped, so the drawing and the callouts move apart.");
-        if (!res.slideId || !ST.supports("1.5")) return;
-        var slide = context.presentation.slides.getItem(res.slideId), shapes = slide.shapes;
-        shapes.load("items/id,items/name");
-        return context.sync().then(function () {
-          var hit = shapes.items.filter(function (x) { return x.name === placed; })[0];
-          if (hit) { slide.setSelectedShapes([hit.id]); return context.sync(); }
-        }).catch(function () {});
       });
     });
   }
 
+  // ---------- Settings saved with a placed assembly ----------
+  // The text in a callouts group, without spaces, to tell whether someone typed in it
+  function typed(node) {
+    return Array.prototype.map.call(node.getElementsByTagNameNS(R.NS_A, "t"), function (t) { return t.textContent; }).join("").replace(/\s/g, "");
+  }
+  // Tags the two new shapes and selects the callouts. made: { area, text, boxes } from place()
+  function tagPlaced(context, slideId, st, pt, made) {
+    var slide = context.presentation.slides.getItem(slideId), shapes = slide.shapes, hits = {};
+    shapes.load(BOX);
+    return context.sync().then(function () {
+      var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text = JSON.stringify({ st: st, text: made.text }), parts = [];
+      for (var i = 0; i < text.length; i += TAG_PART) parts.push(text.slice(i, i + TAG_PART));
+      [["picture", PICTURE], ["callouts", GROUP]].forEach(function (k) {
+        var b = made.boxes[k[0]], off = function (s) { return Math.abs(s.left - b.x) + Math.abs(s.top - b.y) + Math.abs(s.width - b.w) + Math.abs(s.height - b.h); };
+        // Another assembly on the slide has the same names, so the nearest box is the new one
+        var s = b && shapes.items.filter(function (x) { return x.name === k[1]; }).sort(function (x, y) { return off(x) - off(y); })[0];
+        if (!s) return;
+        hits[k[0]] = s;
+        s.tags.add(TAG, JSON.stringify({ id: id, kind: k[0], pt: pt, area: made.area, own: [s.left, s.top, s.width, s.height], n: parts.length }));
+        parts.forEach(function (p, j) { s.tags.add(TAG + "_" + j, p); });
+      });
+      if (!hits.picture) throw new Error("The new shapes weren't found");
+      return context.sync();
+    }).catch(function (e) {
+      if (window.console) console.error(e);
+      ST.toast("Placed the assembly, but its settings couldn't be saved with it, so it can't be edited later.", true);
+    }).then(function () {
+      var hit = hits.callouts || hits.picture;
+      if (hit) { slide.setSelectedShapes([hit.id]); return context.sync(); }
+    }).catch(function () { /* placed, only not selected */ });
+  }
+  // The shapes that carry an assembly's tag: [{ shape, meta }]
+  function tagged(context, items) {
+    var tags = items.map(function (s) { var t = s.tags.getItemOrNullObject(TAG); t.load("value"); return t; });
+    return context.sync().then(function () {
+      return items.map(function (s, i) { return { shape: s, meta: tags[i].isNullObject ? null : ST.readJson(tags[i].value, null) }; }).filter(function (x) { return x.meta; });
+    });
+  }
+  function moved(x) { return [x.shape.left - x.meta.own[0], x.shape.top - x.meta.own[1]]; }
+  // The two parts of the assembly target ({ id, slide, by }) and the area to fit it in, or null when it's gone.
+  // The area follows a drawing that was moved or resized. Goes to the assembly's slide first.
+  function find(context, target) {
+    var deck = context.presentation.slides, now = context.presentation.getSelectedSlides(), shapes = null;
+    deck.load("items/id"); now.load("items/id");
+    return context.sync().then(function () {
+      // Another tool may have replaced the slide since, which gives it a new id
+      var slide = deck.items.filter(function (s) { return s.id === target.slide; })[0] || now.items[0];
+      if (!slide) return [];
+      if (!now.items[0] || now.items[0].id !== slide.id) context.presentation.setSelectedSlides([slide.id]);
+      shapes = slide.shapes; shapes.load(BOX);
+      return context.sync().then(function () { return tagged(context, shapes.items); });
+    }).then(function (all) {
+      // A copy on the same slide has the same id, so the parts that moved as the selected one did are the right pair
+      var off = function (x) { var m = moved(x); return Math.abs(m[0] - target.by[0]) + Math.abs(m[1] - target.by[1]); };
+      var part = function (kind) { return all.filter(function (x) { return x.meta.id === target.id && x.meta.kind === kind; }).sort(function (x, y) { return off(x) - off(y); })[0]; };
+      var p = part("picture"), c = part("callouts"), x = p || c;
+      if (!x) return null;
+      var s = x.shape, o = x.meta.own, a = x.meta.area, kx = s.width / o[2], ky = s.height / o[3];
+      return { picture: p && p.shape, callouts: c && c.shape, area: { x: s.left + (a.x - o[0]) * kx, y: s.top + (a.y - o[1]) * ky, w: a.w * kx, h: a.h * ky } };
+    });
+  }
+
+  // Opens the selected assembly in the builder
+  function edit() {
+    if (!ST.needOffice() || !ST.require(R.supported(), "edit an assembly", "1.8")) return;
+    ST.run(function (context) {
+      var sel = context.presentation.getSelectedShapes(), slides = context.presentation.getSelectedSlides();
+      sel.load(BOX); slides.load("items/id");
+      return context.sync().then(function () { return tagged(context, sel.items); }).then(function (hits) {
+        var x = hits[0];
+        if (!x) {
+          ST.toast(sel.items.some(function (s) { return s.name === PICTURE || s.name === GROUP; })
+            ? "This assembly was placed before settings were saved with it, so it can't be edited. Build it again."
+            : "Select a placed assembly first, its drawing or its callouts. Ungroup it if it's in a larger group.", true);
+          return;
+        }
+        if (hits.some(function (h, i) { return h.meta.id !== x.meta.id || (i && h.meta.kind === x.meta.kind); })) { ST.toast("Select one assembly at a time.", true); return; }
+        var parts = [], target = { id: x.meta.id, slide: slides.items[0].id, by: moved(x) };
+        for (var i = 0; i < x.meta.n; i++) { parts.push(x.shape.tags.getItemOrNullObject(TAG + "_" + i)); parts[i].load("value"); }
+        return find(context, target).then(function (was) {
+          var saved = ST.readJson(parts.map(function (p) { return p.isNullObject ? "" : p.value; }).join(""), null);
+          if (!saved || !saved.st) { ST.toast("The settings saved with this assembly couldn't be read.", true); return; }
+          var go = function () { open(Object.assign(saved.st, { mode: "edit" }), x.meta.pt, target); };
+          if (!was.callouts) { go(); return; }
+          return R.read(context, function (doc) {
+            var el = R.matchShapes(doc, [was.callouts], ["grpSp"])[0];
+            if (el && typed(el) !== saved.text) warnTyped(go); else go();
+          });
+        });
+      });
+    });
+  }
+  function warnTyped(go) {
+    var s = ST.sheet("Callout text was changed", ST.html(
+      '<p class="sheet-text">Someone changed the callout text on the slide. The builder doesn\'t have those changes, so placing the assembly again replaces them. Copy any text you want to keep, then type it in the builder.</p>' +
+      '<div class="btn-row"><button class="btn" id="asTypedCancel">Cancel</button><button class="btn primary" id="asTypedGo">Open builder</button></div>'));
+    $("asTypedCancel").addEventListener("click", s.close);
+    $("asTypedGo").addEventListener("click", function () { s.close(); go(); });
+  }
+
   // ---------- The builder dialog ----------
-  function open() {
+  // st and pt: what it starts with. target: the placed assembly it replaces, or nothing to add a new one
+  function open(st, pt, target) {
     if (!ST.needOffice()) return;
     if (!ST.require(Office.context.requirements.isSetSupported("DialogApi", "1.1"), "open the assembly builder", "DialogApi 1.1")) return;
-    try { localStorage.setItem(STORE, JSON.stringify({ st: last(), pt: ST.state.asPt, font: ST.theme.fontsOf(ST.theme.cached()).body || "" })); } catch (e) { /* the dialog starts fresh */ }
+    try { localStorage.setItem(STORE, JSON.stringify({ st: st, pt: pt, font: ST.theme.fontsOf(ST.theme.cached()).body || "" })); } catch (e) { /* the dialog starts fresh */ }
     var url = location.href.replace(/[^/]*([?#].*)?$/, "") + "assembly.html?v=" + encodeURIComponent(ST.version || "");
     Office.context.ui.displayDialogAsync(url, { height: 88, width: 86, displayInIframe: false }, function (r) {
       if (r.status !== Office.AsyncResultStatus.Succeeded) { ST.toast("The builder couldn't open: " + ST.reason(r.error), true); return; }
@@ -167,7 +281,7 @@
         var msg = ST.readJson(arg.message, {});
         if (msg.type === "place" && msg.st) {
           ST.state.asLast = JSON.stringify(msg.st); if (msg.pt) ST.state.asPt = String(msg.pt); ST.save(); renderControls();
-          close(); place(msg.st);
+          close(); place(msg.st, target);
         } else if (msg.type === "close") close();
       });
       dialog.addEventHandler(Office.EventType.DialogEventReceived, function () { dialog = null; });
@@ -187,7 +301,8 @@
     body.appendChild(ST.html(MARKUP));
     ST.ui.onSeg($("asPt"), function (v) { ST.state.asPt = v; ST.save(); renderControls(); });
     ST.ui.onSeg($("asFit"), function (v) { ST.state.asFit = v; ST.save(); renderControls(); });
-    $("asOpen").addEventListener("click", open);
+    $("asOpen").addEventListener("click", function () { open(last(), ST.state.asPt); });
+    $("asEdit").addEventListener("click", edit);
     $("asPlace").addEventListener("click", function () { place(last()); });
     ST.on("reset", renderControls);
     renderControls();
@@ -200,10 +315,10 @@
     levels: [1],
     defaultLevel: 1,
     defaults: defaults,
-    tip: { what: "Builds a wall, floor or roof section and places it with native, editable callouts.", steps: ["Click Open builder.", "Answer the questions, or edit the layers.", "Click Place on slide."] },
+    tip: { what: "Builds a wall, floor or roof section and places it with native, editable callouts.", steps: ["Click Open builder.", "Answer the questions, or edit the layers.", "Click Place on slide.", "To change it later, select it and click Edit selected assembly."] },
     build: build
   });
 
   // Exposed for testing only
-  ST._assembly = { place: place, calloutsXml: calloutsXml, gridBox: gridBox };
+  ST._assembly = { place: place, edit: edit, find: find, calloutsXml: calloutsXml, gridBox: gridBox };
 })();
