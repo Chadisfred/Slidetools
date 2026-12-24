@@ -106,10 +106,10 @@ module.exports = [
       t.eq(await p.evaluate(() => [__m.byId('100').width, __m.byId('100').height]), [140, 0], 'a pasted line keeps its zero side');
       await p.evaluate(() => { Object.assign(__m.byId('100'), { width: 90, height: 0, rotation: 0 }); });
       await select(p, ['100']); await click(p, '#posCopy'); await select(p, ['101']); await click(p, '#posPaste');
-      t.eq(await p.evaluate(() => [__m.byId('101').width, __m.byId('101').height]), [90, 0], 'so does a flat line pasted onto a turned one');
+      t.eq(await p.evaluate(() => [__m.byId('101').width, __m.byId('101').height]), [0, 90], 'a flat line pasted onto a turned one looks flat, with no slant');
       await p.evaluate(() => { Object.assign(__m.byId('100'), { width: 0, height: 70 }); });
       await select(p, ['100']); await click(p, '#posCopy'); await select(p, ['101']); await click(p, '#posPaste');
-      t.eq(await p.evaluate(() => [__m.byId('101').width, __m.byId('101').height]), [0, 70], 'and one drawn upright');
+      t.eq(await p.evaluate(() => [__m.byId('101').width, __m.byId('101').height]), [70, 0], 'and one drawn upright looks upright');
       await p.evaluate(() => { [['100'], ['101']].forEach(([id]) => { __m.byId(id).type = 'GeometricShape'; }); });
       await setUp(p, false); await select(p, IDS);
       // PowerPoint throws on a property that wasn't loaded, and the stand in doesn't

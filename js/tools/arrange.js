@@ -198,8 +198,10 @@
     if (!copied) { ST.toast("Copy a shape first.", true); return; }
     withBoxes(function (context, items) {
       var what = ST.state.pasteWhat || "both", anchor = ST.state.pasteAnchor || 0;
+      // A line has no text to keep straight, so it is pasted the way you see it and stays upright
+      var line = !copied.width || !copied.height;
       items.forEach(function (s) {
-        var p = placement(s, copied, what, anchor, !!s.turned !== copied.turned);
+        var p = placement(s, copied, what, anchor, !line && !!s.turned !== copied.turned);
         if (what !== "position") {
           s.width = p.width; s.height = p.height;
           // A turned box makes every side at least 1 pt, so a line's zero side goes to the shape itself
