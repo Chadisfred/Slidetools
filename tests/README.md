@@ -21,7 +21,17 @@ Add part of a check's name to run only matching checks, for example `node tests/
 - `mock-office.js` stands in for PowerPoint. It has three decks: text boxes, shapes and tables (the default), a picture deck for the tools that rebuild a slide, and `live`, which keeps the shapes it is given, writes them into its exports, and throws when a property is read without being loaded, as PowerPoint does. It counts PowerPoint runs, syncs, slide exports, inserts and deletes.
 - `fixtures/` holds the small decks the simulated PowerPoint exports, as base64. `text-style-font.json` is a plain text style font that checks share (`t.FX.font` in a check, `__fx.font` in the page).
 - `checks/` holds the checks, one file per area.
+- `validate/` is described below.
 - `checks/16-release.js` fails when a file in `taskpane.html` lacks the `?v=` of `version.json`, when a script in `js/` is never loaded, or when the newest changelog entry is another version.
+
+## Checking the slide files
+
+Tools that rebuild a slide hand PowerPoint a whole file. `tests/validate` checks those files with Microsoft's Open XML validator, so a file PowerPoint might refuse or offer to repair fails the run. It needs the .NET 8 SDK. GitHub runs it after the checks.
+
+```bash
+SAVE_SLIDES=slides npm test
+dotnet run --project tests/validate slides
+```
 
 ## Budgets
 
