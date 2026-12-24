@@ -21,7 +21,7 @@
     '</div>' +
     '<div class="calc" id="calc" data-min="2"></div>' +
     '<div class="inline" data-min="2"><div class="row">' +
-      '<label class="field"><span class="label-row">X' + ST.info("Where the reference point goes, from the top left corner of the slide. Several shapes move together as one. Takes the same formulas, and <code>x</code> in X or <code>y</code> in Y is where the point is now: <code>x-g</code> moves left one step, <code>+g</code> moves right.", "About position") + '</span><input type="text" id="resX" placeholder="e.g. 2g"></label>' +
+      '<label class="field"><span class="label-row">X' + ST.info("Where the reference point goes, from the top left corner of the slide. Several shapes move together as one. Takes the same formulas, and <code>x</code> in X or <code>y</code> in Y is where the point is now: <code>x-g</code> moves left one step, <code>+g</code> moves right. <code>-g</code> alone is a place off the slide.", "About position") + '</span><input type="text" id="resX" placeholder="e.g. 2g"></label>' +
       '<label class="field">Y<input type="text" id="resY" placeholder="e.g. y+g"></label>' +
     '</div><button class="btn" id="resMove" title="Move the selection to X and Y">Move</button></div>' +
     '<div class="calc" id="moveCalc" data-min="2"></div>' +
@@ -84,10 +84,11 @@
     [["resX", "X", "x"], ["resY", "Y", "y"]].forEach(function (f) {
       var text = String(ST.state[f[0]] || "").trim();
       if (!text) return;
-      var v = ST.evalLength(text, ST.formulaVars());
+      var v = ST.evalLength(text, ST.formulaVars(), f[2]);
       if (v !== null) { parts.push(f[1] + " = " + ST.lenText(v)); tips.push(ST.lenAlt(v)); }
-      // One that starts from the shape is worked out when it moves, since that reads its turn and outline
       else if (evalPlace(text, ST.formulaVars(2, 3), f[2], 5) === null) { parts.push(f[1] + ": check the formula"); bad = true; }
+      // Worked out on Move, which reads the turn and outline of the shapes
+      else parts.push(f[1] + ": from the selection");
     });
     var calc = $("moveCalc");
     ST.readout(calc, parts.join("   "));
@@ -133,7 +134,11 @@
       var b = document.createElement("button");
       b.title = "Use the " + name + " as the reference point";
       b.setAttribute("aria-label", b.title);
-      b.addEventListener("click", function () { ST.state.anchor = i; ST.changed(); renderAnchor(); });
+      b.addEventListener("click", function () {
+        ST.state.anchor = i;
+        if (placed) showPlace(placed.box, placed.resX === ST.state.resX, placed.resY === ST.state.resY);
+        ST.changed(); renderAnchor();
+      });
       el.appendChild(b);
     });
     anchorGrids.push([gridId, nameId]);
@@ -190,14 +195,29 @@
   function anchorOf(box) { var f = anchorFactors(); return { x: box.left + box.width * f.x, y: box.top + box.height * f.y }; }
   function fill(key, text) { ST.state[key] = text; $(key).value = text; }
 
+  // The box that X and Y were last read from, with what they showed, so a new reference point can
+  // show the same place while they still show it
+  var placed = null;
+  function showPlace(box, doX, doY) {
+    var at = anchorOf(box);
+    if (doX) fill("resX", placeValue(at.x / PT));
+    if (doY) fill("resY", placeValue(at.y / PT));
+    placed = { box: box, resX: doX && ST.state.resX, resY: doY && ST.state.resY };
+  }
+
   function useSelection() {
     withPlaces(function (context, boxes, all) {
-      // The size as Resize sets it: by the shape's own sides, with the outline when that is measured
-      var s = boxes[0].shape || boxes[0], edge = 2 * (boxes[0].inset || 0), at = anchorOf(all);
-      if (isLine(s)) { fill("resW", ST.lenValue(lengthOf(s) / PT)); fill("resH", ""); } // a line: its length
-      else { fill("resW", ST.lenValue((s.width + edge) / PT)); fill("resH", ST.lenValue((s.height + edge) / PT)); }
-      fill("resX", placeValue(at.x / PT)); fill("resY", placeValue(at.y / PT));
-      ST.changed();
+      var s = boxes[0].shape || boxes[0], one = boxes.length === 1;
+      return ST.crop.pictureFlags(context, [s]).then(function (isPic) {
+        // The size as Resize sets it: by the shape's own sides, with the outline when that is measured.
+        // Several shapes have no one size, and the first one's would squash a drawing on Resize.
+        var edge = isPic[0] ? 0 : 2 * (boxes[0].inset || 0), line = isLine(s) && !isPic[0];
+        fill("resW", one ? ST.lenValue(line ? lengthOf(s) / PT : (s.width + edge) / PT) : "");
+        fill("resH", one && !line ? ST.lenValue((s.height + edge) / PT) : "");
+        showPlace(all, true, true);
+        ST.changed();
+        ST.toast(one ? "Copied the size and place." : "Copied the place of " + boxes.length + " shapes.");
+      });
     });
   }
 
@@ -213,15 +233,15 @@
       var x = xText ? evalPlace(xText, vars, "x", at.x / PT) : at.x / PT;
       var y = yText ? evalPlace(yText, vars, "y", at.y / PT) : at.y / PT;
       if (x === null || y === null) { ST.toast("That formula couldn't be worked out.", true); return; }
+      var dx = x * PT - at.x, dy = y * PT - at.y, still = Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01;
       boxes.forEach(function (b) {
-        if (xText) b.left += x * PT - at.x;
-        if (yText) b.top += y * PT - at.y;
+        if (xText) b.left += dx;
+        if (yText) b.top += dy;
       });
       return context.sync().then(function () {
-        if (xText) fill("resX", placeValue(x));
-        if (yText) fill("resY", placeValue(y));
+        showPlace({ left: all.left + dx, top: all.top + dy, width: all.width, height: all.height }, !!xText, !!yText);
         ST.changed();
-        ST.toast("Moved " + ST.plural(boxes.length, "shape") + (boxes.length > 1 ? " together." : "."));
+        ST.toast(still ? "Already there." : "Moved " + ST.plural(boxes.length, "shape") + (boxes.length > 1 ? " together." : "."));
         ST.refreshSelection();
       });
     });

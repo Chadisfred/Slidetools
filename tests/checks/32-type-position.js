@@ -37,6 +37,15 @@ module.exports = [
           t.ok(got.every((f, k) => f.every((v, j) => Math.abs(v - want[k][j]) < 0.01)), 'no jump with ' + at + ': ' + JSON.stringify(got) + ' and ' + JSON.stringify(want));
         }
         t.eq(await toast(p), 'Moved 3 shapes together.', 'message');
+        t.eq(await p.evaluate(() => [ST.state.resW, ST.state.resH]), ['', ''], 'several shapes leave the size empty, so Resize cannot squash them');
+        // Another reference point shows the same place, so the next slide still matches
+        await anchor(p, 2);
+        const i = await put(p, detail(12, 34));
+        await click(p, '#resMove');
+        const got = await frames(p, i);
+        t.ok(got.every((f, k) => f.every((v, j) => Math.abs(v - want[k][j]) < 0.02)), 'no jump after a new reference point with ' + at + ': ' + JSON.stringify(got));
+        await click(p, '#resMove');
+        t.eq(await toast(p), 'Already there.', 'a second click');
       }
     }
   },
@@ -60,6 +69,10 @@ module.exports = [
       i = await put(p, [{ left: 50, top: 60, width: 100, height: 40, rotation: 90 }]);
       await type(p, '#resX', '1');
       t.eq(await frames(p, i), [[42, 60, 100, 40]], 'the seen left edge is 1 in from the slide edge');
+      // A place typed by hand stays as typed when the reference point changes
+      await p.fill('#resX', '3'); await anchor(p, 4);
+      t.eq(await p.inputValue('#resX'), '3', 'typed places are left alone');
+      await anchor(p, 0);
       await p.evaluate(() => { ST.state.edgeOutline = true; });
       i = await put(p, [{ left: 50, top: 60, width: 100, height: 40, line: { weight: 6, color: '#000000' } }]);
       await type(p, '#resX', '1');
@@ -82,7 +95,7 @@ module.exports = [
       await click(p, '#resMove');
       t.eq([await toast(p), await frames(p, i)], ["That formula couldn't be worked out.", [[72, 72, 100, 40]]], 'nothing moves when one is wrong');
       await p.fill('#resX', ''); await p.fill('#resY', '+0.5in');
-      t.eq(await p.$eval('#moveCalc', e => e.className), 'calc', 'a relative formula is fine');
+      t.eq(await p.$eval('#moveCalc', e => [e.textContent, e.className]), ['Y: from the selection', 'calc'], 'a relative formula never shows as a place');
       const c = await t.count(p, () => click(p, '#resMove'), 400);
       t.budget('Move: syncs, with the selection read again', c.syncs, 3);
       t.eq(await frames(p, i), [[72, 108, 100, 40]], 'half an inch down');

@@ -91,7 +91,7 @@ Every tool header has the same controls:
 
 The sliders button at the top right shows the versions and updates, and lists every tool so you can show or hide each one. It also has Show all tools in one list, Open tools with the selection, Plain numbers are steps of g, Unpin all (or Unfold all and Fold all in the one list view), Share settings, Keyboard shortcuts, Ask before replacing a slide again and Reset panel arrangement.
 
-The circular arrow next to it repeats the last action on the current selection, with the same values. Hover it to see what it will do. It covers Resize, Match size, Make copies, Align, Distribute, Even gaps, Snap, Round corners, and applying a style or colour.
+The circular arrow next to it repeats the last action on the current selection, with the same values. Hover it to see what it will do. It covers Resize, Move, Match size, Make copies, Align, Distribute, Even gaps, Snap, Round corners, and applying a style or colour.
 
 Share settings copies a settings code for your text styles, shape styles, table styles, chart styles, colours, grid presets and animation presets. Send it to someone, and they paste it under Import, then choose Merge (add new items and update ones with the same name) or Replace. The code is plain text you copy and paste yourself.
 
