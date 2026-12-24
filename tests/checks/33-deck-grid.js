@@ -27,7 +27,7 @@ module.exports = [
       // Size is open, and Grid was never built
       const p = await open(t, { tags, state: MINE, tool: 'resize' });
       const was = await grid(p), wasCells = await cells(p), at = await shapes(p);
-      t.eq(await offer(p), 'This deck has its own grid: 4 x 2, g 0.41667 in. It differs from yours in columns, rows, spacing, area and gaps.', 'the offer');
+      t.eq(await offer(p), 'This deck has its own grid: 4 x 2, g 0.417 in. It differs from yours in columns, rows, spacing, area and gaps.', 'the offer');
       t.eq(await grid(p), was, 'an offer changes nothing');
       await click(p, '#offerUse');
       t.eq([await cells(p), await offer(p)], [house, null], 'accepted');
@@ -63,7 +63,7 @@ module.exports = [
     name: 'the same grid written another way is not offered, and Golden travels as a ratio',
     async run(t) {
       const p = await open(t, { tags: await saved(t, HOUSE), state: Object.assign({}, HOUSE, { spacing: '0.41667', maxW: '6*2' }) });
-      t.eq([await offer(p), await p.textContent('#gridNote')], [null, '4 x 2, g 0.41667 in. Same as yours.'], 'same grid');
+      t.eq([await offer(p), await p.textContent('#gridNote')], [null, '4 x 2, g 0.417 in. Same as yours.'], 'same grid');
       const q = await open(t, { tags: await saved(t, MINE), state: HOUSE }), g = await open(t, { state: MINE });
       await click(q, '#offerUse');
       t.eq(await cells(q), await cells(g), 'Golden widths');

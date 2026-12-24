@@ -312,7 +312,7 @@
   }
   function renderDeckGrid() {
     var diff = deckGrid ? gridDiff() : [], differs = diff.length > 0;
-    var text = deckGrid ? deckGrid.cols + " x " + deckGrid.rows + ", g " + deckGrid.spacing + " in. " : "";
+    var text = deckGrid ? deckGrid.cols + " x " + deckGrid.rows + ", g " + ST.nice(deckGrid.spacing) + " in. " : "";
     var where = "differs from yours in " + ST.joinWords(diff) + ".";
     renderOffer(differs && ST.state.gridKept.indexOf(deckGrid.at) < 0 ? "This deck has its own grid: " + text + "It " + where : "");
     if (!$("gridNote")) return; // the tool isn't built yet
