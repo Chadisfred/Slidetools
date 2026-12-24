@@ -58,7 +58,8 @@
       var e = list[f.moves[0].i], all = f.moves.concat(f.line.filter(function (i) { return !f.moves.some(function (m) { return m.i === i; }); }).map(function (i) { return { i: i, side: f.side, by: 0 }; }));
       all.forEach(function (m) { at[key(list[m.i])] = { left: boxes[m.i].left, top: boxes[m.i].top }; });
       return { kind: f.kind, si: e.si, sid: e.sid, path: e.path, name: e.shape.name || e.shape.type,
-        text: f.kind === "align" ? round(Math.abs(f.moves[0].by)) + " pt too " + (f.side === "left" ? (f.moves[0].by > 0 ? "far left" : "far right") : f.moves[0].by > 0 ? "high" : "low") : "Gaps " + (f.side === "left" ? "across " : "down ") + round(f.low) + " to " + round(f.high) + " pt",
+        text: (f.kind === "align" ? round(Math.abs(f.moves[0].by)) + " pt too " + (f.side === "left" ? (f.moves[0].by > 0 ? "far left" : "far right") : f.moves[0].by > 0 ? "high" : "low") : "Gaps " + (f.side === "left" ? "across " : "down ") + round(f.low) + " to " + round(f.high) + " pt") +
+          (f.moves.length > 1 ? ", moves " + ST.plural(f.moves.length, "shape") : ""),
         ids: f.boxes.map(function (i) { return list[i].path[0]; }),
         moves: all.map(function (m) { return { sid: e.sid, path: list[m.i].path, side: m.side, by: m.by }; }) };
     });

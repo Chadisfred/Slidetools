@@ -44,7 +44,7 @@ module.exports = [
       const grid = [['title', 40, 20, 860, 50, text]];
       [120, 260].forEach((top, r) => [0, 1, 2, 3].forEach(i => { const d = r === 0 && i === 3 ? -3 : 0; grid.push(['card' + r + i, 40 + 220 * i + d, top, 200, 100], ['label' + r + i, 50 + 220 * i + d, top + 10, 60 + 9 * i, 20, text]); }));
       await put(p, grid);
-      t.eq(await check(p), ['card03: 3 pt too far left'], 'one finding for a card and its label');
+      t.eq(await check(p), ['card03: 3 pt too far left, moves 2 shapes'], 'one finding for a card and its label');
       await fixAll(p);
       const now = await at(p);
       t.eq([now.card03, now.label03], [[700, 120], [710, 130]], 'the label goes along');
@@ -75,6 +75,9 @@ module.exports = [
       await p.click('#dcChecks [data-v=align]');
       t.eq(await check(p), ['c3: Gaps across 17 to 20 pt'], 'Uneven gaps on its own');
       await p.click('#dcChecks [data-v=align]');
+      // Chevrons run into each other a little
+      await put(p, [0, 1, 2, 3].map(i => ['v' + i, 40 + 172 * i, i === 2 ? 119 : 116, 184, 60]));
+      t.eq(await check(p), ['v2: 3 pt too low'], 'chevrons');
       // A group counts as one shape
       const groups = row(3, 100, { type: 'Group', shapes: [{ id: '90', type: 'GeometricShape', name: 'in', left: 43, top: 107, width: 20, height: 20, rotation: 0, line: null }, { id: '91', type: 'GeometricShape', name: 'in 2', left: 83, top: 109, width: 20, height: 20, rotation: 0, line: null }] }); groups[1][2] = 97;
       await put(p, groups);
@@ -97,6 +100,8 @@ module.exports = [
       // Shadows and evenly placed logos stay, even next to a line that other shapes keep
       await alone('shadows under other rows', [...row(4, 60), ...row(4, 200).flatMap(c => [['s' + c[0], c[1] + 4, 204, 200, 100], ['p' + c[0], c[1], 200, 200, 100]])]);
       await alone('logos over a chart', [...[[40, 110], [190, 72], [302, 140], [482, 90], [612, 124]].map((v, i) => ['g' + i, v[0], 132, v[1], 36, { type: 'Image' }]), ['column', 200, 332, 44, 118], ['year', 200, 456, 44, 14, text]]);
+      await alone('a header row further from its table', [0, 1, 2].flatMap(c => [104, 146, 183, 220, 257].map((v, i) => ['t' + c + i, 48 + 146 * c, v, 134, 30])));
+      await alone('two photos beside text with its own top', [48, 488].flatMap((v, i) => [['p' + i, v, 110, 120, 160, { type: 'Image' }], ['n' + i, v + 130, 108, 200, 24, text], ['q' + i, v + 340, 108, 60, 40]]));
       await alone('a label near the edge of its card', [['title', 40, 20, 300, 40], ['body', 40, 70, 300, 40], ['card', 40, 130, 300, 200], ['label', 45, 134, 100, 20, text]]);
     }
   },
