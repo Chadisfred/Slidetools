@@ -10,7 +10,7 @@
   var NS_R = ST.rebuild.NS_R_DOC;
   // Reading, sizing and cropping pictures is shared with Elements (js/picture.js)
   var P = ST.picture, imageOf = P.imageOf, capped = P.capped, shrunkText = P.shrunkText, allowCompress = P.allowCompress,
-    coverCrop = P.coverCrop, movedCrop = P.movedCrop, uncroppedBox = P.uncroppedBox;
+    coverCrop = P.coverCrop, movedCrop = P.movedCrop, uncroppedBox = P.uncroppedBox, factors = P.factors;
   // Lucide icon "image" (ISC licence, see THIRD-PARTY-NOTICES.md)
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></svg>';
   var NAMES = ["top left", "top middle", "top right", "middle left", "centre", "middle right", "bottom left", "bottom middle", "bottom right"];
@@ -19,8 +19,6 @@
 
   var defaults = { imgPos: 4, imgPpi: "330" };
   ST.addDefaults(defaults);
-
-  function factors(i) { return { x: (i % 3) / 2, y: Math.floor(i / 3) / 2 }; }
 
   // ---------- Slide XML ----------
   function writeCrop(doc, pic, c) {
@@ -71,15 +69,6 @@
     if (!ST.require(R.supported(), "place or crop pictures", "1.8")) return false;
     return true;
   }
-  function selectNames(context, slideId, names) {
-    if (!slideId || !names.length || !ST.supports("1.5")) return Promise.resolve();
-    var slide = context.presentation.slides.getItem(slideId), shapes = slide.shapes;
-    shapes.load("items/id,items/name");
-    return context.sync().then(function () {
-      var ids = shapes.items.filter(function (x) { return names.indexOf(x.name) >= 0; }).map(function (x) { return x.id; });
-      if (ids.length) { slide.setSelectedShapes(ids); return context.sync(); }
-    }).catch(function () {});
-  }
 
   // ---------- Paste into shape ----------
   function place(file) {
@@ -120,7 +109,7 @@
             });
             return { count: out.placed };
           }).then(function (r) {
-            return selectNames(context, r.slideId, out.names).then(function () { return out; });
+            return ST.crop.selectNames(context, r.slideId, out.names).then(function () { return out; });
           });
         }).then(function (r) {
           if (r.cancelled) { ST.toast("The picture wasn't placed."); return; }
@@ -133,7 +122,7 @@
   }
 
   // ---------- Crop position and reset ----------
-  // fn(doc, pic, box) changes one picture. Resolves the number changed.
+  // fn(doc, pic, box, extra) changes one picture. Resolves the number changed.
   // quiet: say nothing when no pictures are selected (a crop position click with a shape selected)
   function editPictures(what, fn, done, quiet) {
     if (quiet ? !(ST.inOffice && R.supported()) : !ready()) return;
@@ -144,12 +133,12 @@
         return ST.confirmSwap(what).then(function (ok) {
           if (!ok) return null;
           var names = [];
-          return R.edit(context, function (doc) {
+          return R.edit(context, function (doc, extra) {
             var boxes = pics.map(function (s) { return { left: s.left, top: s.top, width: s.width, height: s.height, name: s.name, id: s.id }; });
             var els = R.matchShapes(doc, boxes, ["pic"]), n = 0;
-            els.forEach(function (el, i) { if (el && fn(doc, el, R.readBox(el) || boxes[i])) { n++; names.push(boxes[i].name); } });
+            els.forEach(function (el, i) { if (el && fn(doc, el, R.readBox(el) || boxes[i], extra)) { n++; names.push(boxes[i].name); } });
             return { count: n };
-          }).then(function (r) { return selectNames(context, r.slideId, names).then(function () { return r.count; }); });
+          }).then(function (r) { return ST.crop.selectNames(context, r.slideId, names).then(function () { return r.count; }); });
         }).then(function (n) {
           if (n === null) { ST.toast("Nothing was changed."); return; }
           ST.toast(n ? done(n) : "Those pictures already look like that.");
@@ -160,7 +149,8 @@
   }
   function moveCrop(i, quiet) {
     var f = factors(i);
-    editPictures("move the crop", function (doc, pic) {
+    editPictures("move the crop", function (doc, pic, box, extra) {
+      ST.crop.aim(pic, extra, f);
       var c = R.readCrop(pic), m = movedCrop(c, f);
       if (["l", "t", "r", "b"].every(function (k) { return Math.abs(m[k] - c[k]) < 1e-5; })) return false;
       writeCrop(doc, pic, m); return true;
@@ -183,10 +173,10 @@
     '<div class="group-label label-row">Paste into shape' + ST.info("Select a shape, such as a rounded card, and paste a picture into it. The shape becomes a real picture with the same position, size, corners and outline, cropped to fill it without stretching. The whole picture is kept, so PowerPoint\'s Crop button can pan or zoom it afterwards. Pasting onto a picture swaps its image. The picture stays on this computer. PowerPoint add-ins can\'t place cropped pictures directly, so the slide is swapped for an identical copy. Slide comments may not carry over, and Undo takes more than one step.", "About paste into shape") + '</div>' +
     '<div class="pic-drop" id="imgDrop" tabindex="0" role="button" aria-label="Paste or drop a picture into the selected shapes"><b>Click here and press Ctrl+V</b><span>or drop a picture, or <a href="#" id="imgChoose">choose a file</a></span></div>' +
     '<input type="file" id="imgFile" accept="image/*" hidden>' +
-    '<div class="anchor-row"><span class="anchor-text"><span class="label-row">Crop position' + ST.info("Where new pictures are cropped from. With pictures selected, clicking a point also moves their crop there, keeping how much is cropped.", "About crop position") + '</span><b id="imgPosName"></b></span><div class="anchor" id="imgPos"></div></div>' +
+    '<div class="anchor-row"><span class="anchor-text"><span class="label-row">Crop position' + ST.info("Where new pictures are cropped from, and pictures Fit selection or Snap crops for the first time. With pictures selected, clicking a point also moves their crop there, keeping how much is cropped.", "About crop position") + '</span><b id="imgPosName"></b></span><div class="anchor" id="imgPos"></div></div>' +
     '<button class="btn" id="imgReset" title="Remove the crop so the whole picture shows">Reset crop</button>' +
     '<div class="field" data-min="2"><span class="label-row">Resolution' + ST.info("New pictures with far more pixels than their frame can show are made smaller to this many pixels per inch, the way PowerPoint's own Insert does. Very large photos make PowerPoint slow to move or recolour. The whole picture is kept, so you can still change the crop. <b>Full</b> keeps every picture as it is.", "About resolution") + '</span><div class="seg seg3" id="imgPpi"></div></div>' +
-    '<div class="toggle" data-min="2"><span class="label-row">Crop pictures to fit' + ST.info("When Size changes a picture\'s frame shape, the picture is cropped to fill it instead of being stretched. The slide is swapped for an identical copy with the new crop. Turn this off to keep pictures in proportion instead.", "About cropping pictures") + '</span><label class="switch"><input type="checkbox" id="cropPictures"><span></span></label></div>';
+    '<div class="toggle" data-min="2"><span class="label-row">Crop pictures to fit' + ST.info("When Size, Fit selection or Snap changes a picture\'s frame shape, the picture is cropped to fill it instead of being stretched. The slide is swapped for an identical copy with the new crop. Turn this off to keep pictures in proportion instead.", "About cropping pictures") + '</span><label class="switch"><input type="checkbox" id="cropPictures"><span></span></label></div>';
 
   function renderPos() {
     var el = $("imgPos"), i0 = ST.state.imgPos === undefined ? 4 : ST.state.imgPos;

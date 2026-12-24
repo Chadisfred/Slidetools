@@ -2,6 +2,28 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.31.0] 2026-12-24
+
+### Added
+
+1. Check this PowerPoint, in the settings menu, tries turning, outlines, snapping, placing a picture and cropping on a scratch slide, removes the slide and lists what passed. Copy results gives a report with the PowerPoint and Slide Tools versions.
+2. Assembly: Edit selected assembly opens a placed assembly in the builder and replaces it where it stands. Its settings are saved in the presentation, so a colleague can edit it too. The drawing keeps its middle and its scale, also when it was moved or resized on the slide. The panel warns first when callouts were typed in or moved. Assemblies placed before this version can't be edited.
+
+### Changed
+
+1. Grid and Snap: shapes stay selected after Fit selection or Snap crops a picture, so you can try another grid.
+2. Position: a line pasted onto from another line takes its length and keeps its own direction.
+3. Size, Grid Fit and Snap share one way to size pictures, `ST.crop.resize` and `ST.crop.place`.
+
+### Fixed
+
+1. Snap and Grid Fit no longer stop with an error on shapes turned 90 degrees, or on outlined shapes with Measure to the outline on. Not yet confirmed in PowerPoint itself.
+2. Position: align, Across, Down, Even gaps, Swap and Paste place a shape turned 90 or 270 degrees by the box you see. Before, a 200 by 100 pt shape turned 90 degrees landed 50 pt off the line. Other angles are placed by their frame as before.
+3. Position: Measure to the outline now counts here too, so the outside of an outline sits on the line and gaps are measured between outlines.
+4. Grid and Snap: Fit selection, and Snap when it resizes, crop pictures, SVG ones included, to fill their new frame instead of stretching them. With Crop pictures to fit off, pictures stay whole and in proportion.
+5. Grid and Snap: the crop starts from Crop position in Images, never brings back what was cropped out by hand, and keeps its place when you try another grid.
+6. Size, Grid and Snap no longer count a picture as done when PowerPoint refused the change.
+
 ## [4.30.0] 2026-12-23
 
 ### Added

@@ -842,10 +842,10 @@
 
   // ---------- Visible edges ----------
   // PowerPoint draws an outline centred on a shape's edge, so half its weight shows outside the
-  // size it reports. With Measure to the outline on, Size, Snap and Grid Fit work with the box
+  // size it reports. With Measure to the outline on, Size, Snap, Position and Grid Fit work with the box
   // you see: a wrapped shape reads and writes left, top, width and height of that box.
   // PowerPoint also reports a turned shape's frame as it was before turning, so a shape turned a
-  // quarter turn looks w x h swapped around the same centre. Snap and Grid Fit ask for that too.
+  // quarter turn looks w x h swapped around the same centre. Snap, Position and Grid Fit ask for that too.
   ST.addDefaults({ edgeOutline: false });
   var OUTLINED = ["GeometricShape", "TextBox", "Placeholder", "Callout", "Freeform"];
   function quarterTurn(deg) { var r = ((deg % 180) + 180) % 180; return Math.abs(r - 90) < 0.01; }
@@ -859,7 +859,8 @@
       b.left = L; b.top = T;
     }
     var b = {
-      shape: s, id: s.id, name: s.name, type: s.type, inset: i, turned: turned,
+      shape: s, get id() { return s.id; }, get name() { return s.name; }, type: s.type, // read only when used, since reading one that wasn't loaded throws
+      inset: i, turned: turned,
       get left() { return s.left + s.width / 2 - vw() / 2; }, set left(v) { s.left = v + vw() / 2 - s.width / 2; },
       get top() { return s.top + s.height / 2 - vh() / 2; }, set top(v) { s.top = v + vh() / 2 - s.height / 2; },
       get width() { return vw(); }, set width(v) { resize(true, v); },

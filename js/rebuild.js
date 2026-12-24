@@ -574,6 +574,6 @@
 
   ST.rebuild = { NS_P: NS_P, read: read, maxId: maxId, readCrop: readCrop, resolvePath: resolvePath, relsPath: relsPath, colourXml: colourXml, specXml: specXml, solidXml: solidXml, lineXml: lineXml, shapes: { para: para, txBody: txBody, sp: sp, freeform: freeform, picture: picture, group: group, table: table, textH: textH, textW: textW }, relations: relations, NS_R_DOC: NS_R_DOC, NS_A: NS_A, EMU: EMU, crc32: crc32, writeZip: writeZip, bytesToB64: bytesToB64,
                  kids: kids, kid: kid, make: make, cNvPr: cNvPr, xfrmOf: xfrmOf, readBox: readBox, writeBox: writeBox,
-                 matchShapes: matchShapes, missText: missText, supported: supported, edit: edit, _mediaHelper: mediaHelper,
+                 matchShapes: matchShapes, missText: missText, stop: stop, supported: supported, edit: edit, _mediaHelper: mediaHelper,
                  isBusy: function () { return busy; }, lastSwap: function () { return lastSwap; } };
 })();

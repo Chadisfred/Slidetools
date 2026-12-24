@@ -53,39 +53,10 @@
   function lineSize(s, len) { var now = lengthOf(s); return [s.width * len / now, s.height * len / now]; }
   // The frame a resize would give, without touching the shape.
   function frameFor(s, nw, nh) { var b = { left: s.left, top: s.top, width: s.width, height: s.height }; applySize(b, nw, nh); return b; }
-  function sameShape(w1, h1, w2, h2) { return Math.abs(w1 * h2 - w2 * h1) <= 0.002 * Math.max(w1 * h2, w2 * h1); }
-
-  // Runs after plain resizes have synced: crops pictures whose frame changes shape,
-  // or keeps them in proportion when cropping is off or unavailable.
-  // plans: [{ shape, nw, nh }] in points. Resolves { cropped, kept, missed, note }.
-  function finishPictures(context, plans) {
-    var out = { resized: 0, cropped: 0, kept: 0, missed: [], note: "" };
-    if (!plans.length) return Promise.resolve(out);
-    var jobs = [];
-    var crop = ST.state.cropPictures !== false && ST.crop.canCrop();
-    if (ST.state.cropPictures !== false && !ST.crop.canCrop()) out.note = " This version of PowerPoint can't crop pictures, so they kept their proportions.";
-    plans.forEach(function (p) {
-      var s = p.shape, nw = p.nw === null ? s.width : p.nw, nh = p.nh === null ? s.height : p.nh;
-      if (sameShape(s.width, s.height, nw, nh)) { applySize(s, nw, nh); out.resized++; return; }
-      if (crop) { jobs.push({ shape: s, frame: frameFor(s, nw, nh), anchor: anchorFactors(), nw: nw, nh: nh, typedW: p.nw !== null }); return; }
-      // Keep proportions, led by the box that was typed
-      if (p.nw !== null) nh = s.height * nw / s.width; else nw = s.width * nh / s.height;
-      applySize(s, nw, nh); out.kept++;
-    });
-    return context.sync().then(function () {
-      if (!jobs.length) return out;
-      return ST.confirmSwap("crop pictures").then(function (ok) {
-        if (ok) return ST.crop.apply(context, jobs).then(function (r) { out.cropped = r.cropped; out.missed = r.missed; return out; });
-        // Not swapping the slide: keep the pictures in proportion instead
-        jobs.forEach(function (j) { var sh = j.shape, w = j.nw, h = j.nh; if (j.typedW) h = sh.height * w / sh.width; else w = sh.width * h / sh.height; applySize(sh, w, h); out.kept++; });
-        return context.sync().then(function () { return out; });
-      });
-    });
-  }
-  function pictureMessage(r) {
-    return (r.cropped ? " Cropped " + ST.plural(r.cropped, "picture") + " to fit." : "") +
-      (r.kept ? " " + ST.plural(r.kept, "picture") + " kept " + (r.kept === 1 ? "its" : "their") + " proportions." : "") +
-      (r.missed.length ? " Couldn't find " + r.missed.join(", ") + " in the slide, so it wasn't cropped." : "") + r.note;
+  // What ST.crop.resize needs for a picture. Kept in proportion, the box that was typed leads.
+  function picturePlan(s, nw, nh) {
+    var w = nw === null ? s.width : nw, h = nh === null ? s.height : nh;
+    return { shape: s, frame: frameFor(s, w, h), keep: nw !== null ? frameFor(s, w, s.height * w / s.width) : frameFor(s, s.width * h / s.height, h), anchor: anchorFactors() };
   }
 
   function updateCalc() {
@@ -216,22 +187,20 @@
           if (lock && nw !== null) nh = s.height * nw / s.width;
           if (lock && nh !== null && nw === null) nw = s.width * nh / s.height;
           if (firstW === null && firstH === null) { firstW = doW ? nw / PT : null; firstH = doH ? nh / PT : null; }
-          if (isPic[i]) pics.push({ shape: s, nw: nw, nh: nh });
+          if (isPic[i]) pics.push(picturePlan(s, nw, nh));
           else updates.push([s, nw, nh]);
         }
         if (!updates.length && !pics.length) { ST.toast(skipped ? "Those lines have no length to scale." : "Select the shapes on your slide first.", true); return; }
         updates.forEach(function (u) { applySize(u[0], u[1], u[2]); });
-        return context.sync().then(function () {
-          return finishPictures(context, pics).catch(function (e) { return { resized: 0, cropped: 0, kept: 0, missed: [], note: " " + ST.failText("crop the pictures", e), failed: true }; });
-        }).then(function (r) {
+        return context.sync().then(function () { return ST.crop.resize(context, pics); }).then(function (r) {
           remember(doW ? wText : "", doH ? hText : "");
           if (doW && firstW !== null) { ST.state.resW = ST.lenValue(firstW); $("resW").value = ST.state.resW; }
           if (doH && firstH !== null) { ST.state.resH = ST.lenValue(firstH); $("resH").value = ST.state.resH; }
           ST.changed();
           var plain = updates.length + r.resized;
-          var msg = (plain ? "Resized " + ST.plural(plain, "shape") + (lines ? " (" + ST.plural(lines, "line") + " by length)" : "") + "." : "") + pictureMessage(r);
+          var msg = (plain ? "Resized " + ST.plural(plain, "shape") + (lines ? " (" + ST.plural(lines, "line") + " by length)" : "") + "." : "") + r.text;
           if (skipped) msg += " Skipped " + ST.plural(skipped, "line") + " with no length.";
-          ST.toast(msg.trim(), !!r.failed);
+          ST.toast(msg.trim(), r.failed);
           ST.refreshSelection();
         });
       });
@@ -264,15 +233,13 @@
           tw = target.width; th = target.height;
           others.forEach(function (o) {
             if (o.s === target) return;
-            if (o.pic) pics.push({ shape: o.s, nw: tw, nh: th }); else { applySize(o.s, tw, th); changed++; }
+            if (o.pic) pics.push(picturePlan(o.s, tw, th)); else { applySize(o.s, tw, th); changed++; }
           });
         }
-        return context.sync().then(function () {
-          return finishPictures(context, pics).catch(function (e) { return { resized: 0, cropped: 0, kept: 0, missed: [], note: " " + ST.failText("crop the pictures", e), failed: true }; });
-        }).then(function (r) {
+        return context.sync().then(function () { return ST.crop.resize(context, pics); }).then(function (r) {
           changed += r.resized + r.kept;
           if (others.length >= 2 && (changed || !pics.length)) parts.unshift("Matched " + ST.plural(changed, "shape") + " to " + ST.nice(tw / PT) + " x " + ST.nice(th / PT) + " in.");
-          ST.toast((parts.join(" ") + pictureMessage(r)).trim(), !!r.failed);
+          ST.toast((parts.join(" ") + r.text).trim(), r.failed);
           ST.refreshSelection();
         });
       });
