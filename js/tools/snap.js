@@ -422,17 +422,17 @@
   function snapToGuides(edges) {
     ST.run(function (context) {
       var shapes = context.presentation.getSelectedShapes();
-      shapes.load(ST.edges.props(["type", "left", "top", "width", "height"]).map(function (k) { return "items/" + k; }).join(","));
+      shapes.load(ST.edges.props(["id", "name", "type", "left", "top", "width", "height"]).map(function (k) { return "items/" + k; }).join(","));
       return loadGuides(context, false).then(function (g) {
         return context.sync().then(function () {
           if (!g) { ST.toast(ST.unsupportedText("read guides"), true); return; }
           if (!g.v.length && !g.h.length) { ST.toast("No guides found. See the guide report at the More level.", true); return; }
           if (!shapes.items.length) { ST.toast("Select the shapes on your slide first.", true); return; }
-          return ST.edges.wrap(context, shapes.items, null, { turns: true }).then(function (items) { return toGuides(context, items, g); });
+          return ST.crop.place(context, shapes.items, function (items) { toGuides(items, g); }, "Snapped", " to the guides");
         });
       });
     });
-    function toGuides(context, items, g) {
+    function toGuides(items, g) {
       items.forEach(function (s) {
         var r = s.left + s.width, b = s.top + s.height;
         if (g.v.length) {
@@ -444,7 +444,6 @@
           if (edges) { var bs = g.h.filter(function (y) { return y > s.top; }); if (bs.length) s.height = bs[nearest(bs, b)] - s.top; }
         }
       });
-      return context.sync().then(function () { ST.toast("Snapped " + ST.plural(items.length, "shape") + " to the guides."); ST.refreshSelection(); });
     }
   }
 
@@ -457,14 +456,15 @@
     }
     var g = ST.calculate();
     if (!g.valid) { ST.toast("The grid isn't valid. Check its spacing and area.", true); return; }
-    ST.withSelection(ST.edges.props(["type", "left", "top", "width", "height"]), function (context, all) {
-      return ST.edges.wrap(context, all, null, { turns: true }).then(function (items) { return toGrid(context, items, g); });
+    var fine = ST.state.arrSnap === "fine";
+    if (fine && !(g.spacing > 0)) { ST.toast("Grid spacing needs to be more than 0.", true); return; }
+    ST.withSelection(ST.edges.props(["id", "name", "type", "left", "top", "width", "height"]), function (context, all) {
+      return ST.crop.place(context, all, function (items) { toGrid(items, g); }, "Snapped", fine ? " to steps of " + ST.nice(g.spacing) + " in" : " to the grid cells");
     });
   }
-  function toGrid(context, items, g) {
+  function toGrid(items, g) {
     if (ST.state.arrSnap === "fine") {
       var step = g.spacing * PT, ox = g.left * PT, oy = g.top * PT;
-      if (!(step > 0)) { ST.toast("Grid spacing needs to be more than 0.", true); return; }
       var round = function (v, o) { return o + Math.round((v - o) / step) * step; };
       items.forEach(function (s) {
         var r = s.left + s.width, b = s.top + s.height;
@@ -474,7 +474,7 @@
           s.height = Math.max(step, round(b, oy) - s.top);
         }
       });
-      return context.sync().then(function () { ST.toast("Snapped " + ST.plural(items.length, "shape") + " to steps of " + ST.nice(g.spacing) + " in."); ST.refreshSelection(); });
+      return;
     }
     var L = gridLines();
     items.forEach(function (s) {
@@ -486,7 +486,6 @@
         s.width = L.xe[ce] - L.xs[c]; s.height = L.ye[re] - L.ys[r];
       }
     });
-    return context.sync().then(function () { ST.toast("Snapped " + ST.plural(items.length, "shape") + " to the grid cells."); ST.refreshSelection(); });
   }
 
   function renderSegs() {
