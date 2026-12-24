@@ -130,14 +130,9 @@
   }
 
   // ---------- Tidy ----------
-  // The largest shape this one sits on, such as the card under a label, if any. A little may
-  // stick out, and a text box may be exactly the size of its card. A picture on a picture is only a pile of photos, so those are told apart.
+  // The largest shape this one sits on, such as the card under a label, if any
   function under(s, items) {
-    var area = function (b) { return b.width * b.height; };
-    var on = function (o, side, size) { return Math.min(s[side] + s[size], o[side] + o[size]) - Math.max(s[side], o[side]) >= 0.9 * s[size]; };
-    return items.filter(function (o) {
-      return o.type !== "Line" && (area(o) > area(s) || (area(o) === area(s) && s.type === "TextBox" && o.type !== "TextBox")) && !(s.type === "Image" && o.type === "Image") && on(o, "left", "width") && on(o, "top", "height");
-    }).sort(function (a, b) { return area(b) - area(a); })[0];
+    return items.filter(function (o) { return ST.sitsOn(s, o); }).sort(function (a, b) { return b.width * b.height - a.width * a.height; })[0];
   }
   function tidy() {
     var gap = amount("arrGap");

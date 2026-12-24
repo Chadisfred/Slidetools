@@ -2,6 +2,29 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.33.0] 2026-12-24
+
+### Added
+
+1. Size: Resize as one scales several shapes together, like one drawing, to a typed width or height. Text, line spacing and margins scale with them, outlines keep their weight and pictures are never stretched.
+2. Size: with Resize as one on, Use selection reads the size of the whole selection.
+3. Deck check finds shapes almost in line with their neighbours, up to 6 pt off, and moves them onto the line with what sits on them.
+4. Deck check finds rows and columns with almost equal gaps and evens them out by moving as few shapes as it can.
+5. Assembly: when callouts leave no room for a readable drawing, nothing is placed, and the panel and the builder name the text size or callout style that fits.
+6. Assembly: the builder previews the drawing in the area set in Grid.
+
+### Changed
+
+1. Deck check has two new chips, Almost in line and Uneven gaps. Turn them on once if you have used Deck check before, since your saved choice is kept.
+2. Deck check leaves the drawing and callouts of a placed assembly alone. Before, Fix all could move them apart.
+3. Assembly: an edited assembly keeps its callout layout and stays in the area it was placed in, unless it was moved or resized.
+
+### Fixed
+
+1. Assembly: roofs with numbered callouts at 14 or 18 pt got a tiny drawing that ran off the slide. Walls and floors at 18 pt had the same fault.
+2. Assembly: numbers 10 and up broke onto two lines in their circle.
+3. Assembly: a grid set for a wider slide ran an assembly off a 4:3 slide.
+
 ## [4.32.0] 2026-12-24
 
 ### Added

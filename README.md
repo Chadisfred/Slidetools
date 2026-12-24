@@ -176,7 +176,7 @@ Sets the width and height of every selected shape, and the place of the selectio
 | Level | Shows |
 | --- | --- |
 | Basic | Width, Height, Resize |
-| More | Live result, X, Y and Move, lock aspect ratio, reference point, Use selection, match size, width or height to largest or smallest |
+| More | Live result, X, Y and Move, lock aspect ratio, Resize as one, reference point, Use selection, match size, width or height to largest or smallest |
 | Full | Recent formulas |
 
 Hover over the small i in the tool's header, or tab to it, to read how formulas work.
@@ -192,6 +192,7 @@ Tips:
 7. Lines are resized by length, whichever box you type in. Horizontal, vertical and diagonal lines keep their direction.
 8. X and Y are where the reference point goes, from the top left corner of the slide. Several shapes move together as one. To put a drawing at the same spot on another slide, click Use selection, select the drawing there and click Move.
 9. With Crop pictures to fit on (in Images), a picture whose frame changes shape is cropped to fill it instead of being stretched. PowerPoint add-ins can't crop directly, so the slide is swapped for an identical copy with the new crop. This happens in memory inside the panel and nothing is sent anywhere. Slide comments may not carry over, and Undo takes more than one step. Turn it off to keep pictures in proportion instead.
+10. Resize as one scales the whole selection like one drawing, to a typed width or height, and keeps the arrangement. Text, line spacing and text margins scale with it, outlines keep their weight and pictures are never cropped. PowerPoint add-ins can't scale the text in a group, so a selection with text or a group swaps the slide in the same way as cropping. The message names the smallest text when it ends up under 12 pt.
 
 ### Copies
 
@@ -332,8 +333,11 @@ Finds what breaks the grid and the theme across the deck, and fixes it.
 1. Off the grid: a left or top edge more than 0.05 pt from a step of g, counted from the grid area in Grid. Fix moves it to the nearest step, like Snap with Steps, using the box you see for turned shapes and with Measure to the outline.
 2. Outlines: shapes, text boxes and placeholders with an outline on. Fix turns it off.
 3. Margins: text with a margin other than 0, g/4, g/2 or g. Fix sets each side to the nearest of those.
-4. Fonts: text in one font that isn't the theme's heading or body font. Fix sets the body font, or the heading font when the shape's name has Title in it.
-5. Click a row to go to its slide and select the shape. Shapes inside groups are checked where PowerPoint can read them. Masters and layouts are not.
+4. Almost in line: a left, centre or right edge, or a top, middle or bottom, up to 6 pt off a line that at least two neighbours keep, or off a neighbour of the same size. Fix moves the shape, with what sits on it, onto the line.
+5. Uneven gaps: three or more shapes in a row or column whose gaps are almost equal. Fix makes the gaps equal by moving as little as it can. A heading lined up with a card moves with it.
+6. Both leave alone what looks meant: offsets over 6 pt or half a grid step, repeating gaps such as icon, number, icon, number, overlapping shapes, lines and tilted shapes (where PowerPoint can read the rotation, API 1.10). A group counts as one shape. With Off the grid on as well, shapes on a grid step stay there and Fix all ends with single shapes on the grid. Groups are not checked against the grid.
+7. Fonts: text in one font that isn't the theme's heading or body font. Fix sets the body font, or the heading font when the shape's name has Title in it.
+8. Click a row to go to its slide and select the shape, or all the shapes of an uneven row. Shapes inside groups are checked where PowerPoint can read them. Masters and layouts are not.
 
 ### Styles
 

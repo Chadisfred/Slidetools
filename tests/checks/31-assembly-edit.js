@@ -70,6 +70,7 @@ module.exports = [
       const small = await parts(p);
       await select(p, [small[1].id]);
       await answer(p, (await edit(p)).st, '14');
+      t.ok(/callouts are 14 pt again/.test(await toast(p)), 'says the text is full size again: ' + await toast(p));
       const b = await parts(p);
       t.ok(near([b[0].w, b[0].h], [small[0].w, small[0].h], 0.1) && near(middle(b[0]), middle(small[0]), 0.1), 'as small as it was made, in its place: ' + JSON.stringify([small[0], b[0]]));
 

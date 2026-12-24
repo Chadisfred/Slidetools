@@ -7,7 +7,7 @@ import { Editor } from "./editor.jsx";
 import { Palette, Sheet, useWide } from "./extras.jsx";
 import { Guide } from "./guide.jsx";
 import { Lens, NumberTicker } from "./magic.jsx";
-import { sheetSvg, useBuilder } from "./state.js";
+import { sheetOf, useBuilder } from "./state.js";
 import { Btn, Kbd, Seg, Select, Switch } from "./ui.jsx";
 
 const ST = window.ST, A = ST.assembly, L = ST.assemblyLib;
@@ -28,7 +28,7 @@ class Guard extends Component {
 function App({ before }) {
   const b = useBuilder(before), { S } = b, guide = S.mode === "guide", sheet = useRef(null), lit = useRef(null);
   const wide = useWide(), [solid, setSolid] = useState(false), [find, setFind] = useState(false), [zoom, setZoom] = useState(false);
-  const svg = useMemo(() => sheetSvg(S), [S]);
+  const { svg, problem } = useMemo(() => sheetOf(S), [S]);
 
   useEffect(() => { window.claude?.hot?.snapshot(() => b.live.current); }, []);
 
@@ -80,7 +80,7 @@ function App({ before }) {
           : zoom ? <Lens view={<div className="sheet aspect-video" dangerouslySetInnerHTML={{ __html: svg }} />} zoomFactor={2.2} lensSize={wide ? 220 : 150} ariaLabel="Magnified drawing">{paper}</Lens> : paper}
         {!solid && <Hint guide={guide} />}
       </div>
-      {wide ? <Settings b={b} /> : <Sheet><Settings b={b} /></Sheet>}
+      {wide ? <Settings b={b} problem={problem} /> : <Sheet><Settings b={b} problem={problem} /></Sheet>}
     </main>
   </MotionConfig>;
 }
@@ -112,7 +112,7 @@ const Hint = ({ guide }) => <div id="asHint" className="absolute inset-x-6 botto
   <span className="ml-auto">Starters follow the ROCKWOOL details. Check each project.</span>
 </div>;
 
-function Settings({ b }) {
+function Settings({ b, problem }) {
   const { S } = b, set = (k, v) => b.change(s => { s[k] = v; });
   const row = (k, id, caption, label, title, options) => <><span className="mt-2 text-xs text-muted">{caption}</span><Seg small id={id} label={label} title={title} options={options} value={S[k]} onPick={v => set(k, v)} /></>;
   const h2 = "text-sm font-medium";
@@ -130,6 +130,7 @@ function Settings({ b }) {
     <h2 className={h2 + " mt-3 border-t border-line pt-4"}>Callouts</h2>
     {row("out", "asOut", "Layout", "Layout", "Detail: callouts as on the detail sheets, scaled with the drawing. Slide: callout text set in points.", [["drawing", "Detail"], ["slide", "Slide"]])}
     {S.out === "slide" && row("pt", "asPt", "Text size", "Callout text size", "Callout text size on the slide", [["12", "12 pt"], ["14", "14 pt"], ["18", "18 pt"]])}
+    <p id="asNoRoom" role="status" className="mt-1 text-xs text-(--danger) empty:hidden">{problem}</p>
     {row("labels", "asLabels", "Style", "Callout style", "How layers are labelled", [["text", "Labels"], ["numbers", "Numbers"]])}
     {row("units", "asUnits", "Units", "Units", "Units in the labels", [["both", "in (mm)"], ["in", "in"], ["mm", "mm"]])}
   </section>;
