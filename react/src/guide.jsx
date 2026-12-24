@@ -36,7 +36,7 @@ export function Guide({ b }) {
         </div>
       </> : <div className="rounded-[10px] bg-field p-4">
         <h2 className="mb-1 font-display text-2xl">Your assembly is ready</h2>
-        <p className="text-xs text-muted">Fine tune layers, thicknesses and labels in the editor, or copy it now.</p>
+        <p className="text-xs text-muted">Fine tune layers, thicknesses and labels in the editor, or {window.Office ? "place" : "copy"} it now.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Btn primary data-nav="edit" onClick={() => go("edit")}>Fine tune in the editor</Btn>
           <Btn data-nav="back" onClick={() => go("back")}>Back</Btn>

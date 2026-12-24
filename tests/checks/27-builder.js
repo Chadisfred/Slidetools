@@ -1,28 +1,10 @@
-// Runs the add-in's own builder window checks (tests/checks/24-assembly.js) on dist/assembly.html, and times both
-// windows. Usage: node build.mjs && node check.mjs
-import { createRequire } from "node:module";
-import http from "node:http";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { extname, join } from "node:path";
+// The assembly builder window (react/src, built into js/builder): dragging, search, gallery, magnifier, the 3D view,
+// the phone layout, and what passes between it and the panel. Its layer editor is checked in 24-assembly.js.
+const crypto = require("crypto"), fs = require("fs"), path = require("path");
 
-const require = createRequire(import.meta.url), { chromium } = require("playwright");
-const repo = join(import.meta.dirname, ".."), TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css" };
-const server = http.createServer((q, r) => {
-  const f = join(repo, decodeURIComponent(q.url.split("?")[0]));
-  if (!f.startsWith(repo) || !existsSync(f) || statSync(f).isDirectory()) return r.writeHead(404).end();
-  r.writeHead(200, { "Content-Type": TYPES[extname(f)] || "application/octet-stream" }).end(readFileSync(f));
-});
-await new Promise(r => server.listen(0, "127.0.0.1", r));
-const root = `http://127.0.0.1:${server.address().port}/`, base = root + "react/dist/";
-const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
-
-// The page has Copy SVG where the add-in has Place on slide, the only difference the checks may see
-const module = { exports: [] };
-new Function("module", "require", readFileSync(join(repo, "tests/checks/24-assembly.js"), "utf8").replaceAll("asPlace", "asCopy"))(module, require);
-// What only this window does
-const edit = async (t, o) => { const p = await t.open({ width: 1280, height: 760, ...o }); await p.goto(t.base + "assembly.html"); await p.click('#asMode [data-v="edit"]'); return p; };
+const edit = async (t, o) => { const p = await t.open({ width: 1280, height: 760, settle: 100, ...o }); await p.goto(t.base + "assembly.html"); await p.click('#asMode [data-v="edit"]'); return p; };
 const layers = p => p.evaluate(() => ST._assemblyDialog.state().layers.map(l => l.m));
-const own = [
+module.exports = [
   { name: "Drag a layer by its grip, one undo puts it back", async run(t) {
     const p = await edit(t), was = await layers(p), from = await p.locator(".as-row .as-grip").nth(0).boundingBox(), to = await p.locator(".as-row").nth(2).boundingBox();
     await p.mouse.move(from.x + 5, from.y + 9); await p.mouse.down(); await p.mouse.move(from.x + 5, to.y + to.height, { steps: 25 }); await p.waitForTimeout(300); await p.mouse.up();
@@ -85,41 +67,24 @@ const own = [
     t.eq(await p.evaluate(() => document.documentElement.scrollWidth), 390, "width");
     await p.click("text=Drawing settings"); await p.waitForTimeout(600); await p.click('#asView [data-v="plan"]');
     t.eq(await p.evaluate(() => ST._assemblyDialog.state().view), "plan", "plan");
+  } },
+  { name: "Place on slide sends the assembly to the panel, the window reopens with it, Cancel closes", async run(t) {
+    const p = await edit(t);
+    const sent = async id => { await p.evaluate(() => { window.__sent = []; Office.context.ui = { messageParent: m => window.__sent.push(JSON.parse(m)) }; }); await p.click(id); return p.evaluate(() => window.__sent); };
+    await p.selectOption("#asStarts", "2"); await p.click('#asPt [data-v="18"]');
+    const [msg, ...more] = await sent("#asPlace"), want = await layers(p);
+    t.eq([msg.type, msg.pt, msg.st.sel, msg.st.layers.map(l => l.m), more.length], ["place", "18", -1, want, 0], "one message with the assembly");
+    t.eq((await sent("#asCancel")).map(m => m.type), ["close"], "cancel");
+    // What the panel leaves for the window (js/tools/assembly.js, open)
+    await p.evaluate(st => localStorage.setItem("slideToolsAssembly", JSON.stringify({ st, pt: "12", font: "Georgia" })), msg.st); await p.reload(); await p.waitForSelector("#asSheet svg");
+    t.eq(await p.evaluate(() => { const S = ST._assemblyDialog.state(); return [S.mode, S.pt, S.font, S.layers.map(l => l.m)]; }), ["edit", "12", "Georgia", want], "the last assembly, ready to edit");
+    // One saved by a version before this window, with fewer settings
+    await p.evaluate(() => localStorage.setItem("slideToolsAssembly", JSON.stringify({ st: { type: "roof", labels: "text", units: "both", sel: -1, layers: ST.assemblyLib.STARTS.roof[0].L() } }))); await p.reload(); await p.waitForSelector("#asSheet svg");
+    t.eq(await p.evaluate(() => { const S = ST._assemblyDialog.state(); return [S.type, S.fast, S.pt]; }), ["roof", true, "14"], "an older one takes the defaults");
+  } },
+  { name: "Files in js/builder were built from react/src as it is now", async run(t) {
+    const root = path.join(__dirname, "../.."), read = f => fs.readFileSync(path.join(root, f), "utf8");
+    const sources = ["build.mjs", "package-lock.json", ...fs.readdirSync(path.join(root, "react/src")).sort().map(f => "src/" + f)].map(f => read("react/" + f)).concat(read("css/panel.css").split("* { box-sizing")[0]);
+    t.eq(read("js/builder/source.txt").trim(), crypto.createHash("sha256").update(sources.join("\n").replace(/\r/g, "")).digest("hex"), "run npm run build in react/ and commit the result");
   } }
 ];
-let failed = 0;
-for (const c of [...module.exports.filter(c => /assembly\.html/.test(c.run)), ...own]) {
-  const errors = [], pages = [];
-  const t = {
-    base,
-    async open(o) { const p = await browser.newPage({ viewport: o }); p.on("pageerror", e => errors.push(e.message)); p.setDefaultTimeout(5000); pages.push(p); return p; },
-    eq(a, b, m) { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${m}\n   got      ${JSON.stringify(a)}\n   expected ${JSON.stringify(b)}`); }
-  };
-  try { await c.run(t); if (errors.length) throw new Error(errors.join(" | ")); console.log("ok   " + c.name); }
-  catch (e) { failed++; console.log("FAIL " + c.name + "\n   " + e.message.slice(0, 700)); }
-  for (const p of pages) await p.close();
-}
-
-if (process.argv.includes("--time")) {
-  const median = a => a.sort((x, y) => x - y)[a.length >> 1].toFixed(0) + " ms";
-  for (const [name, url] of [["current", root + "assembly.html"], ["React  ", base + "assembly.html"]]) {
-    const open = [], pick = [];
-    for (let i = 0; i < 7; i++) {
-      const p = await browser.newPage({ viewport: { width: 1175, height: 676 } });
-      await p.route(/appsforoffice/, r => r.fulfill({ contentType: "application/javascript", body: "" }));
-      await p.addInitScript(() => { new MutationObserver((_, o) => { if (document.querySelector("#asSheet svg")) { window.__drawn = performance.now(); o.disconnect(); } }).observe(document, { childList: true, subtree: true }); });
-      const cdp = await p.context().newCDPSession(p);
-      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-      await p.goto(url);
-      await p.waitForFunction(() => window.__drawn);
-      open.push(await p.evaluate(() => window.__drawn));
-      await p.click('#asMode [data-v="edit"]');
-      // From a click to the next painted frame
-      pick.push(await p.evaluate(() => new Promise(r => { const t = performance.now(); document.querySelector('#asUnits [data-v="mm"]').click(); requestAnimationFrame(() => setTimeout(() => r(performance.now() - t))); })));
-      await p.close();
-    }
-    console.log(name, "opens in", median(open), " redraws after a click in", median(pick), "(processor slowed 4 times)");
-  }
-}
-await browser.close(); server.close();
-process.exit(failed ? 1 : 0);

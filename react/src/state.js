@@ -16,8 +16,13 @@ function starter(type, i) {
 }
 function answer(S) { Object.assign(S, { type: L.typeOf(S.A), layers: L.build(S.A), interior: S.A.kind === "int", sel: -1, start: -1 }); }
 
+// What the panel left for the window: the last assembly, the text size and the deck's body font (js/tools/assembly.js)
+function handed() { try { return JSON.parse(localStorage.getItem("slideToolsAssembly")) || {}; } catch { return {}; } }
+
 function first() {
-  const S = { ...DEFAULTS, ...starter("wall", 0), mode: "guide", A: L.settle({}), step: 0 };
+  const { st, pt, font } = handed(), extra = { font: font || "", ...(pt && { pt: String(pt) }) };
+  if (st && st.layers) return keyed({ ...DEFAULTS, mode: "edit", A: {}, step: 0, ...st, ...extra });
+  const S = { ...DEFAULTS, ...extra, ...starter("wall", 0), mode: "guide", A: L.settle({}), step: 0 };
   answer(S);
   return keyed(S);
 }

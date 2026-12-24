@@ -12,6 +12,9 @@ import { Btn, Kbd, Seg, Select, Switch } from "./ui.jsx";
 
 const ST = window.ST, A = ST.assembly, L = ST.assemblyLib;
 
+// Opened by the add-in, it places on the slide. As a page on its own (react/dist), it copies the drawing
+const inOffice = !!window.Office;
+
 // three.js is fetched the first time 3D is opened, so the window opens without it
 const Scene = lazy(() => import("./scene.jsx"));
 
@@ -31,6 +34,9 @@ function App({ before }) {
   };
   useLayoutEffect(() => light(lit.current), [svg, solid, zoom]);
 
+  // The mouse can leave the window without crossing out of the layers first
+  useEffect(() => { const f = () => light(null), page = document.documentElement; page.addEventListener("pointerleave", f); return () => page.removeEventListener("pointerleave", f); }, []);
+
   ST._assemblyDialog = { state: () => b.live.current }; // for the checks
 
   const keys = useRef(null);
@@ -38,9 +44,14 @@ function App({ before }) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setFind(!find); }
     else if (!document.querySelector("[role=dialog]")) onKey(e, b);
   };
+  const place = () => {
+    const send = window.Office?.context?.ui?.messageParent;
+    if (!send) return toast("Open the builder from the Assembly tool in PowerPoint to place it.");
+    Office.context.ui.messageParent(JSON.stringify({ type: "place", st: { ...b.live.current, sel: -1 }, pt: S.pt }));
+  };
   const copy = () => navigator.clipboard.writeText(A.flatten(svg)).then(() => toast("SVG copied"), () => toast("Copy was blocked"));
   const flip = (k, on, off) => [S[k] ? off : on, () => b.change(s => { s[k] = !s[k]; })];
-  const actions = [["Undo", b.undo, "Ctrl+Z"], ["Redo", b.redo, "Ctrl+Y"], [solid ? "Show the drawing" : "Show the layers in 3D", () => setSolid(!solid)], ["Copy SVG", copy],
+  const actions = [["Undo", b.undo, "Ctrl+Z"], ["Redo", b.redo, "Ctrl+Y"], [solid ? "Show the drawing" : "Show the layers in 3D", () => setSolid(!solid)], ["Copy SVG", copy], ...(inOffice ? [["Place on slide", place]] : []),
     ...(S.type === "roof" ? [] : [[S.view === "plan" ? "Show the section" : "Show the plan", () => b.change(s => { s.view = s.view === "plan" ? "section" : "plan"; })]]),
     flip("colour", "Turn on material colours", "Turn off material colours"), flip("fast", "Show fasteners", "Hide fasteners"), flip("brk", "Show break lines", "Hide break lines"),
     [S.labels === "text" ? "Number the callouts" : "Label the callouts", () => b.change(s => { s.labels = s.labels === "text" ? "numbers" : "text"; })]];
@@ -49,7 +60,7 @@ function App({ before }) {
   const paper = <div id="asSheet" ref={sheet} className="sheet aspect-video w-full max-w-[1000px] overflow-hidden rounded-lg bg-white shadow-lift" onClick={e => { const p = e.target.closest("[data-i]"); b.select(p ? +p.dataset.i : -1); }} dangerouslySetInnerHTML={{ __html: svg }} />;
 
   return <MotionConfig reducedMotion="user">
-    <Header b={b} copy={copy} find={() => setFind(true)} />
+    <Header b={b} copy={copy} place={place} find={() => setFind(true)} />
     <Palette b={b} open={find} setOpen={setFind} actions={actions} />
     <Toaster position="bottom-center" />
     <main className="as-main grid min-h-0 flex-1 grid-cols-[clamp(320px,30vw,400px)_minmax(0,1fr)_clamp(224px,18vw,256px)] max-phone:flex max-phone:flex-col"
@@ -73,14 +84,18 @@ function Total({ layers }) {
   return <span id="asTotal" className="ml-auto text-sm whitespace-nowrap tabular-nums"><NumberTicker value={t} startValue={t} format={A.inch} /> <span className="text-muted">(<NumberTicker value={Math.round(t * 25.4)} startValue={Math.round(t * 25.4)} /> mm)<span className="max-phone:hidden"> thick</span></span></span>;
 }
 
-function Header({ b, copy, find }) {
+// Closes the Office dialog from the panel, which opened it
+const cancel = () => window.Office?.context?.ui?.messageParent ? Office.context.ui.messageParent(JSON.stringify({ type: "close" })) : window.close();
+
+function Header({ b, copy, place, find }) {
   const { S } = b;
   return <header className="as-head flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-card px-4 py-3 max-phone:px-3 max-phone:py-2">
     <h1 className="mr-2 font-display text-base font-medium max-phone:hidden">Assembly builder</h1>
     <Seg id="asMode" label="Mode" title="Guided questions or the full editor" options={[["guide", "Guided"], ["edit", "Editor"]]} value={S.mode} onPick={b.setMode} />
     {S.mode === "edit" && <Seg id="asType" label="Assembly type" options={[["wall", "Wall"], ["floor", "Floor"], ["roof", "Roof"]]} value={S.type} onPick={b.setType} />}
     <Btn id="asFind" className="ml-auto flex items-center gap-2" onClick={find}>Search<span className="max-phone:hidden"><Kbd>Ctrl+K</Kbd></span></Btn>
-    <Btn primary id="asCopy" title="Copy the drawing as SVG" onClick={copy}>Copy SVG</Btn>
+    {inOffice ? <><Btn id="asCancel" title="Close without placing" onClick={cancel}>Cancel</Btn><Btn primary id="asPlace" title="Place the drawing and its callouts on the slide" onClick={place}>Place on slide</Btn></>
+      : <Btn primary id="asCopy" title="Copy the drawing as SVG" onClick={copy}>Copy SVG</Btn>}
   </header>;
 }
 
@@ -135,4 +150,5 @@ function onKey(e, b) {
 document.body.insertAdjacentHTML("afterbegin", `<svg width="0" height="0" style="position:absolute"><defs>${A.defs(0)}</defs></svg>`);
 const start = before => createRoot(document.getElementById("root")).render(<App before={before} />);
 const hot = window.claude?.hot;
-if (hot?.ready) hot.ready(start); else start(hot?.data);
+if (inOffice && Office.onReady) Office.onReady(() => start());
+else if (hot?.ready) hot.ready(start); else start(hot?.data);

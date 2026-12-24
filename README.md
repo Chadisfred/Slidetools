@@ -628,13 +628,17 @@ js/tools/shapestyles.js  Shape styles tool
 js/tools/tables.js       Tables tool (table styles, insert and format)
 js/tools/charts.js       Charts tool (chart styles and series roles)
 js/tools/colours.js      Colours tool (palette)
+assembly.html            The assembly builder window, opened by the Assembly tool
+react/                   Source of that window (React, Tailwind, three.js) and its build
+js/builder/              That window, built from react/. Do not edit
+css/builder.css          Its styling, built from react/. Do not edit
 js/app.js                Starts everything and connects to PowerPoint
 assets/                  Ribbon icons
 install/                 One click installer and uninstaller for Windows
 INSTALL.md               Short pointer to the install guide in the manual
 ```
 
-There is no build step. GitHub Pages serves the files as they are.
+GitHub Pages serves the files as they are, with no build step. The one part that is built is the assembly builder window: after a change in `react/src`, or to the colours at the top of `css/panel.css`, run `npm ci` once and then `npm run build` in `react/`, and commit `js/builder/` and `css/builder.css` with the change. A check fails when they are out of date.
 
 ## Adding a new tool
 

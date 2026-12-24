@@ -2,6 +2,18 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.28.0] 2026-12-23
+
+### Added
+
+1. Assembly builder: a 3D view of walls, floors and roofs, drawn like the 3D details in the ROCKWOOL guides. Cut sides carry the insulation patterns of the 2D drawing, and names with arrows follow as you turn it. A switch cuts the layers back straight or on a diagonal, a slider pulls them apart, and Material colours shows real materials. 3D is for looking: Place on slide still places the 2D drawing.
+2. Assembly builder: Ctrl+K searches materials, starters and settings, Browse shows the starters as pictures, and Magnify enlarges the drawing under the pointer.
+3. Assembly builder: a slider sets the thickness of the selected layer, and removing a layer offers Undo.
+
+### Changed
+
+1. The assembly builder window is built with React and Tailwind. Its source is in `react/`, and `npm run build` there writes the files the add-in loads. Everything else in the add-in is as before, and nothing needs to be installed again.
+
 ## [4.27.0] 2026-12-23
 
 ### Added

@@ -1,2 +1,4 @@
 # Windows batch files must keep CRLF line endings
 *.cmd -text
+js/builder/** linguist-generated -diff
+css/builder.css linguist-generated -diff

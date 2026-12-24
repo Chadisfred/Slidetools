@@ -2,10 +2,9 @@
   "name": "assembly-builder-react",
   "private": true,
   "type": "module",
-  "description": "Trial: the assembly builder window in React, Tailwind and Motion. Builds one self contained page.",
+  "description": "The assembly builder window in React, Tailwind and Motion. Builds js/builder and css/builder.css.",
   "scripts": {
-    "build": "node build.mjs",
-    "check": "node check.mjs"
+    "build": "node build.mjs"
   },
   "dependencies": {
     "@react-three/drei": "10.7.9",

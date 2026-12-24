@@ -2,6 +2,10 @@
 
 Slide Tools uses the following open-source material.
 
+## Assembly builder window
+
+The window is built with React, Tailwind CSS, Motion, Radix UI, three.js and smaller packages. Each one, with its version and licence, is listed in [js/builder/LICENSES.txt](js/builder/LICENSES.txt).
+
 ## Lucide icons
 
 The tool icons come from Lucide (https://lucide.dev), lucide-static 1.86.0, used under the ISC licence below.
