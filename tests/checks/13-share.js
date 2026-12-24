@@ -73,9 +73,9 @@ module.exports = [
   {
     name: 'saved lists use ST.library instead of reading and saving tags themselves',
     async run(t) {
-      // Colours reads its list together with the theme in one PowerPoint run, and Snap saves
-      // guides, not a list
-      const ALLOWED = ['js/core.js', 'js/tools/colours.js', 'js/tools/snap.js'];
+      // Colours reads its list together with the theme in one PowerPoint run, Snap saves guides
+      // and Grid saves one grid, not lists
+      const ALLOWED = ['js/core.js', 'js/tools/colours.js', 'js/tools/snap.js', 'js/tools/layout.js'];
       const found = [];
       for (const d of ['js', 'js/tools']) for (const f of fs.readdirSync(path.join(ROOT, d)).filter(f => f.endsWith('.js'))) {
         const file = d + '/' + f;

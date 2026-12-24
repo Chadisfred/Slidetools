@@ -116,7 +116,7 @@ Works out an evenly spaced grid, draws it on the slide, and fits selected shapes
 | Level | Shows |
 | --- | --- |
 | Basic | Presets, columns and rows, Draw on slide, Fit selection |
-| More | Preview, cell size, grid spacing, area width and height, Use selection as area, gap sizes, ratios |
+| More | Preview, cell size, grid spacing, area width and height, Use selection as area, gap sizes, ratios, the grid saved in the deck |
 | Full | Gap and grid tiles, left and top position, draw with rounded corners, group after drawing, save your own presets |
 
 Tips:
@@ -129,6 +129,7 @@ Tips:
 6. Choose None for a gap to put cells edge to edge.
 7. Column ratio and Row ratio make unequal columns and rows. Type `2:1:1` for a first column twice as wide as the other two. The number of parts sets Columns or Rows, and changing the count by hand clears the ratio.
 8. Fit crops pictures to fill their cells and never stretches them. It trims from Crop position in Images, the centre unless you change it, and never brings back what you cropped out by hand. Trying another grid starts again from what showed before, until the panel closes. To keep a head or a tower in view, select the picture and click a Crop position. The next grid keeps that choice, and pictures fitted for the first time start from the last one clicked. This replaces the slide with an edited copy, as Size does when it crops. With Crop pictures to fit off, or if you cancel that message, each picture stays whole and in proportion inside its cell. A group takes its cell's size as a whole, so ungroup a photo and its caption first.
+9. Save in deck keeps the grid in the presentation. A colleague whose grid differs sees an offer at the top of the panel when they open it, and nothing changes until they click Use deck grid. Back to my grid returns the one they had. After Keep mine the offer comes back only when the deck's grid is saved again, or when their own spacing, area or gaps change. Replacing a grid already in the deck asks first.
 
 ### Position
 

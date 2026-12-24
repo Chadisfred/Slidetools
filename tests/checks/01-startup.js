@@ -8,7 +8,7 @@ module.exports = [
       const p = await t.open({ settle: 1200 });
       const c = await p.evaluate(() => Object.assign({}, window.__count));
       const tools = await p.evaluate(built);
-      t.budget('startup: PowerPoint runs', c.runs, 1);
+      t.budget('startup: PowerPoint runs (the selection, and the grid saved in the deck)', c.runs, 2);
       t.budget('startup: slide exports', c.exports, 0);
       t.budget('startup: tools built', tools, 1);
     }
