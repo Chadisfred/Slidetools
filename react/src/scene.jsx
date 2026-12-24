@@ -31,7 +31,9 @@ export default function Scene({ b, light }) {
   const span = W + slope * H + curve;
   const layers = S.layers.map((l, i) => {
     const from = to; to += run[i] / whole * span;
-    const w = Math.min(W, to), it = { l, i, z, w, from, to, slope, curve, short: curve && i === c0 ? (to - from) * 0.5 : 0, behind: i >= c1, held: !flat && i < c0 && S.fast !== false, near: ink ? Math.min(slope ? W * 0.7 : W - 3, Math.max(0, memberAt(from, to) - slope * H / 2)) : undefined, h: H, before: i > c0 && i <= c1 ? cavity : 0 };
+    const w = Math.min(W, to), it = { l, i, z, w, from, to, slope, curve, short: curve && i === c0 ? (to - from) * 0.5 : 0, held: !flat && i < c0 && S.fast !== false,
+      about: { behind: i >= c1, out: i < c0 && flat !== "floor", second: i > 0 && l.m === S.layers[i - 1].m, straps: S.layers.some((q, j) => j < i && q.m === "strap"), rails: !flat && l.m === "gap" && /^(profile|cmp)$/.test(i && ST.assemblyLib.M[S.layers[i - 1].m].k) },
+      near: ink ? Math.min(slope ? W * 0.7 : W - 3, Math.max(0, memberAt(from, to) - slope * H / 2)) : undefined, h: H, before: i > c0 && i <= c1 ? cavity : 0 };
     if (i >= c0 && i <= c1) cavity += depthOf(l);
     // The layer in front that shades this one, and whether there is air between them
     if (ST.assemblyLib.M[l.m].k === "gap") air = true; else { if (front !== null && !ink) Object.assign(it, { front, air }); front = to; air = false; }
@@ -95,14 +97,16 @@ function Eye({ type, ink }) {
   return <OrbitControls makeDefault enablePan={false} minDistance={130} maxDistance={800} />;
 }
 
-function Layer({ l, z, w, h, before, near, to, slope, curve, short, behind, held, front, air, gap, groups, flat, on, lit, onPick, onPoint }) {
+function Layer({ l, z, w, h, before, near, to, slope, curve, short, held, about, front, air, gap, groups, flat, on, lit, onPick, onPoint }) {
   const at = useRef(null), ink = near !== undefined, { key, text, ...made } = l;
+  // Nothing under a layer that lies on this one is drawn, as it would show through
+  const lies = front > 0 && !air && gap === 0;
   // Rebuilt only when something that changes the parts does, and the old parts freed
   const parts = useMemo(() => {
-    const cut = curve ? { curve, c: to, h, slope: 0 } : slope ? { slope, c: to } : null;
+    const over = lies ? { curve, slope, h, c: front } : null, cut = curve ? { curve, c: to, h, slope: 0 } : slope ? { slope, c: to } : null;
     if (ink) return partsOf(l, w, h, flat, before, near, cut);
-    return paintedParts(l, w, h, flat, before, cut, behind, short, held && front && !air ? { curve, slope, h, c: front } : held).map(p => { const e = new EdgesGeometry(p.geo, 24), at = [...e.attributes.position.array, ...p.joints]; e.dispose(); return { ...p, line: at.length ? strokes(at, 0.85, lineOf(p.look)) : null }; });
-  }, [JSON.stringify(made), /i-?joist/i.test(text || ""), w, h, flat, before, near, slope, curve, short, behind, held, front, air, to]);
+    return paintedParts(l, w, h, flat, before, cut, short, held, over, about).map(p => { const e = new EdgesGeometry(p.geo, 24), at = [...e.attributes.position.array, ...p.joints]; e.dispose(); return { ...p, line: at.length ? strokes(at, 0.85, lineOf(p.look)) : null }; });
+  }, [JSON.stringify(made), /i-?joist/i.test(text || ""), w, h, flat, before, near, slope, curve, short, held, JSON.stringify(about), lies && front, to]);
   // Goes as the layers are pulled apart, when the light's own shadows take over
   const dim = useMemo(() => front && shade({ curve, slope, h, c: front }, w, h, ...(air ? [2, 0.42, 0.55, 0.4] : [5, 0.22, 0, 0]), { curve, slope, h, c: to - short }), [front, air, curve, slope, h, w, to, short]);
   useEffect(() => () => dim?.dispose(), [dim]);

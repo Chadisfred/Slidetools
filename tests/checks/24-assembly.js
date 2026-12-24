@@ -300,7 +300,8 @@ module.exports = [
           ventLabel: labels({ a: vent, l: ventL }).filter(x => /ventilated/.test(x))[0],
           ventFirst: ventL.findIndex(l => l.ca) < ventL.findIndex(l => l.fx), hotVb: hot.vb,
           roofLayers: hotL.filter(l => l.m === hot.ci).map(l => l.t),
-          abWall: q('ab').o(S({ kind: 'ext' })).map(o => o.v), slab: S({ kind: 'floor', floor: 'slab' }).ci,
+          abWall: q('ab').o(S({ kind: 'ext' })).map(o => o.v), abGyp: q('ab').o(S({ kind: 'ext', sheath: 'egyp' })).map(o => o.v),
+          zip: L.build(S({ kind: 'ext', ab: 'zip' })).filter(l => /^(zip|ply|wrb)$/.test(l.m)).map(l => l.m), slab: S({ kind: 'floor', floor: 'slab' }).ci,
           units: units.slice(-3).map(l => l.m + ':' + l.text),
           stucco: stucco.slice(0, 2).map(l => l.m),
           startVcl: starts.map(ls => ls.some(l => l.m === 'vcl' || l.m === 'poly')),
@@ -310,7 +311,7 @@ module.exports = [
       });
       t.eq(r, {
         ventCav: ['batt', 'none'], ventVb: 'vcl', ventLabel: 'Min. 2½" ventilated air space with baffles', ventFirst: true, hotVb: 'none',
-        roofLayers: [2.5, 2.5], abWall: ['wrb', 'abi'], slab: 'cb110',
+        roofLayers: [2.5, 2.5], abWall: ['wrb', 'abi', 'zip'], abGyp: ['wrb', 'abi'], zip: ['zip'], slab: 'cb110',
         units: ['rc:Resilient channel @ 24" o.c.', 'gyp:2 layers of ⅝" (16mm) Type X gypsum board', 'gyp:'],
         stucco: ['stucco', 'bpaper'], startVcl: [true, true, true, true, true, true], startFrame: [true, true, true, true, true],
         stag: '2 true'

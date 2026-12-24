@@ -118,6 +118,13 @@
     t: 0.5,
     text: "Plywood/OSB sheathing"
   }, {
+    id: "zip",
+    g: "Boards",
+    n: "Sheathing with membrane",
+    k: "ply",
+    t: 0.5,
+    text: "Sheathing with integrated membrane (AB/WRB), joints taped"
+  }, {
     id: "subfl",
     g: "Boards",
     n: "Plywood subfloor",
@@ -704,7 +711,7 @@
       return A.kind === "ext" || A.kind === "roof" && A.ci !== "none";
     },
     o: function (A) {
-      return [opt("wrb", "Yes, vapor permeable", A.kind === "ext" ? "Sheathing membrane (AB/WRB)" : "", "wrb"), opt("abi", "Yes, vapor impermeable", "", "abi")].concat(A.kind === "ext" ? [] : [opt("none", "No")]);
+      return [opt("wrb", "Yes, vapor permeable", A.kind === "ext" ? "Sheathing membrane (AB/WRB)" : "", "wrb"), opt("abi", "Yes, vapor impermeable", "", "abi")].concat(A.kind !== "ext" ? [opt("none", "No")] : A.sheath === "ply" ? [opt("zip", "Built into the sheathing", "Panels with taped joints", "zip")] : []);
     },
     d: function () {
       return "wrb";
@@ -935,10 +942,11 @@
       if (A.ci !== "none") L.push(Ly(A.ci, {
         t: +A.cit
       }));
-      if (A.ab !== "none") L.push(Ly(A.ab, A.ab === "abi" ? {
+      if (A.ab === "zip") L.push(Ly("zip"));
+      else if (A.ab !== "none") L.push(Ly(A.ab, A.ab === "abi" ? {
         text: "Air barrier membrane (vapor impermeable)"
       } : {}));
-      if (A.sheath !== "none") L.push(Ly(A.sheath, {
+      if (A.sheath !== "none" && A.ab !== "zip") L.push(Ly(A.sheath, {
         t: 0.5
       }));
       L.push.apply(L, cavity(A).concat(vbar(A), finish(A)));

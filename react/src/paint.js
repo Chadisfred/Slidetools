@@ -67,10 +67,19 @@ const figure = g => {
   for (let x = 6; x < N - 8; x += 9 + r() * r() * 42) if (!arches.some(q => Math.abs(q[0] - x) < 17)) { const w = wave(), X = x; line(y => X + w(y), 0, N, 0.13 + r() * 0.17); }
   for (const [x, top, tall] of arches) { const w = wave(); for (let i = 0; i < 2; i++) for (const side of [-1, 1]) { const T = top + i * 44 + r() * 8, wide = 15.5 - i * 6.5; line(y => x + w(y) + side * wide * Math.sqrt(Math.min(1, Math.max(0, y - T) / (tall * 0.8))), T, T + tall, 0.19); } }
 };
-// Wood strands pressed into a board, curled and lying every way
+// Wood strands pressed into a board, 2 to 5 inches long and lying mostly along it
 const strands = g => {
-  scatter(g, 4200, 61, r => [5 + r() * 12, 1.5 + r() * 3.5, r() * TAU, (r() - 0.5) * 0.25, r() < 0.55 ? `rgba(252,234,194,${0.08 + r() * 0.2})` : `rgba(196,150,88,${0.05 + r() * 0.13})`]);
-  scatter(g, 6500, 67, r => [2 + r() * 7, 0.5 + r() * 1.2, r() * TAU, (r() - 0.5) * 0.35, r() < 0.6 ? `rgba(160,114,54,${0.08 + r() * 0.34})` : `rgba(255,243,214,${0.15 + r() * 0.35})`]);
+  const r = dice(61), tones = ["#F3DDB0", "#EBCF9B", "#DDB97E", "#E6C68F", "#D2A96C", "#F0D6A6"];
+  g.lineWidth = 0.7;
+  for (let i = 0; i < 900; i++) {
+    const x = r() * N, y = r() * N, long = 42 + r() * 64, wide = 8 + r() * 13, turn = (r() + r() - 1) * 1.1, slant = r() * 9;
+    g.fillStyle = tones[r() * 6 | 0]; g.strokeStyle = `rgba(140,98,48,${0.15 + r() * 0.3})`; g.globalAlpha = 0.75;
+    for (const X of [x, x - N, x + N]) for (const Y of [y, y - N, y + N]) {
+      if (Math.abs(X - N / 2) > N / 2 + 60 || Math.abs(Y - N / 2) > N / 2 + 60) continue;
+      g.save(); g.translate(X, Y); g.rotate(turn); g.beginPath(); g.moveTo(-long / 2, -wide / 2); g.lineTo(long / 2 - slant, -wide / 2); g.lineTo(long / 2, wide / 2); g.lineTo(slant - long / 2, wide / 2); g.closePath(); g.fill(); g.stroke(); g.restore();
+    }
+  }
+  g.globalAlpha = 1;
 };
 
 // Rounded stones packed together, each a little different, over the dark between them
@@ -94,18 +103,18 @@ function pebbles(g) {
 // The whole tile is one washer: dark ribs out from a pale centre
 function rays(g) {
   const r = dice(31);
-  for (let i = 0; i < 420; i++) { const a = Math.round(r() * 26) / 26 * Math.PI * 2 + r() * 0.06, d = N * (0.09 + r() * 0.36), e = d + N * (0.015 + r() * 0.04); g.strokeStyle = `rgba(96,34,14,${0.35 + r() * 0.5})`; g.lineWidth = N * 0.022; g.beginPath(); g.moveTo(N / 2 + d * Math.cos(a), N / 2 + d * Math.sin(a)); g.lineTo(N / 2 + e * Math.cos(a), N / 2 + e * Math.sin(a)); g.stroke(); }
-  g.fillStyle = "#E9A88A"; g.beginPath(); g.arc(N / 2, N / 2, N * 0.045, 0, 7); g.fill();
+  for (let i = 0; i < 420; i++) { const a = Math.round(r() * 26) / 26 * Math.PI * 2 + r() * 0.06, d = N * (0.09 + r() * 0.36), e = d + N * (0.015 + r() * 0.04); g.strokeStyle = `rgba(10,11,12,${0.35 + r() * 0.5})`; g.lineWidth = N * 0.022; g.beginPath(); g.moveTo(N / 2 + d * Math.cos(a), N / 2 + d * Math.sin(a)); g.lineTo(N / 2 + e * Math.cos(a), N / 2 + e * Math.sin(a)); g.stroke(); }
+  g.fillStyle = "#8B9093"; g.beginPath(); g.arc(N / 2, N / 2, N * 0.045, 0, 7); g.fill();
 }
 export const SURFACE = {
   batt: ["#D3BC84", 26, 0.085, wool, fibres], board: ["#D5BF87", 26, 0.085, wool, fibres],
-  wood: ["#F0CB98", 16, 0.12, lumber], plywood: ["#F7D2A0", 64, 0.07, plywood, figure], ply: ["#E8C88F", 24, 0.06, paper, strands],
+  wood: ["#F0CB98", 16, 0.12, lumber], plywood: ["#F7D2A0", 64, 0.07, plywood, figure], ply: ["#E8C88F", 24, 0.06, paper, strands], zip: ["#86A878", 24, 0.05, paper], tape: ["#4B4F50", 24, 0.05, paper],
   siding: ["#9AA3AF", 30, 0.09, brushed], brick: ["#C08A73", 12, 0.15, speck(0.02)], mortar: ["#DEDAD0", 12, 0.08, paper], stucco: ["#F1EADC", 14, 0.1, speck(0.02)],
   metal: ["#C6C9CB", 24, 0.06, brushed], panel: ["#E3E6E7", 30, 0.05, brushed], cladding: ["#C2C8CC", 24, 0.06, brushed], roofing: ["#8D9296", 24, 0.07, brushed],
-  washer: ["#BF6431", 24, 0.12, speck(0.05), rays],
+  washer: ["#3A3D3F", 24, 0.12, speck(0.05), rays],
   concrete: ["#D3D0C9", 22, 0.1, speck(0.015)], stone: ["#A39A8A", 13, 0.06, paper, pebbles], shingle: ["#7B7B7A", 14, 0.16, speck(0.03)],
   gypsum: ["#FAFAF8", 30, 0.03, paper], kraft: ["#E4D2B9", 30, 0.06, paper], sheath: ["#DAD9D1", 24, 0.07, paper], glassmat: ["#DCE3D2", 24, 0.07, paper], deck: ["#CFCDC7", 24, 0.08, paper],
-  foam: ["#F5E9C2", 22, 0.07, bumps], wrb: ["#BDE2F5", 30, 0.022, wash], abi: ["#6EA5CF", 24, 0.1, wash], under: ["#D9DADB", 24, 0.06, paper], bpaper: ["#C2A988", 30, 0.09, paper],
+  foam: ["#F5E9C2", 22, 0.07, bumps], wrb: ["#A9AFB2", 30, 0.05, paper], abi: ["#6EA5CF", 24, 0.1, wash], under: ["#D9DADB", 24, 0.06, paper], bpaper: ["#C2A988", 30, 0.09, paper],
   vcl: ["#F4F6F6", 30, 0.03, paper], poly: ["#E6F0F4", 30, 0.03, paper]
 };
 // The line round a surface: its own colour, deepened, as a pencil line over a wash looks. Greys and whites get a cool one
