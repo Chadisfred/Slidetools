@@ -1,5 +1,5 @@
 // What each layer is made of, as real parts in inches: x along the wall, y up, z out towards the exterior face at 0
-import { BufferGeometry, CanvasTexture, Float32BufferAttribute, IcosahedronGeometry, RepeatWrapping, SRGBColorSpace } from "three";
+import { BufferGeometry, CylinderGeometry, Float32BufferAttribute } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 const A = window.ST.assembly, L = window.ST.assemblyLib, TILE = 24;
@@ -8,6 +8,22 @@ export const depthOf = l => isLine(l) ? 0.12 : l.t;
 
 // The same speckle every time, so the drawing does not shimmer when it is rebuilt
 export function dice(seed) { return () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; }
+
+// Where a curved cut crosses the height y: upright at the bottom and the top, sweeping back between
+export const curveAt = (cut, y) => { const t = Math.min(1, Math.max(0, y / cut.h)); return cut.c - cut.curve * (t - Math.sin(t * Math.PI * 2) / (Math.PI * 2)); };
+// A box cut along a curve, as rows of [y, left, right] going up. A thin part can come out in more than one piece
+function rows([x, y, , w, h], cut) {
+  const n = Math.max(2, Math.ceil(h / 1)), ys = Array.from({ length: n + 1 }, (_, i) => y + h * i / n), at = Y => curveAt(cut, Y);
+  for (let i = 0; i < n; i++) for (const edge of [x, x + w]) { // the exact corners
+    let a = y + h * i / n, b = y + h * (i + 1) / n;
+    if ((at(a) - edge) * (at(b) - edge) >= 0) continue;
+    for (let k = 0; k < 24; k++) { const m = (a + b) / 2; if ((at(a) - edge) * (at(m) - edge) <= 0) b = m; else a = m; }
+    ys.push(a);
+  }
+  const out = [[]];
+  for (const Y of ys.sort((a, b) => a - b)) { const right = Math.min(x + w, at(Y)); if (right >= x - 1e-4) out.at(-1).push([Y, x, Math.max(x, right)]); else if (out.at(-1).length) out.push([]); }
+  return out.filter(r => r.length > 1);
+}
 
 // A box seen from the front, cut along the diagonal x + slope * y = c when there is one: its corners in order, anticlockwise
 function outline([x, y, , w, h], cut) {
@@ -24,23 +40,39 @@ function outline([x, y, , w, h], cut) {
 }
 
 // One mesh from many boxes [x, y, z, w, h, d, tilt], x y z the low left front corner. The pattern runs on across boxes
-function boxes(list, cut) {
-  const at = [], n = [], uv = [];
+// and turns with a part that lies on its side. vary = how far parts differ in shade.
+// warm = sides in shade go browner, not only darker
+function boxes(list, cut, vary = 0, along = false, warm = false) {
+  const at = [], n = [], uv = [], tone = [], r = dice(list.length * 37 + 5);
   for (const box of list) {
-    const [x, y, z, , h, d, tilt = 0] = box, edge = outline(box, cut), Z = z - d, cy = y + h / 2, cz = z - d / 2, C = Math.cos(tilt), S = Math.sin(tilt);
-    if (edge.length < 3) continue;
+    const [x, y, z, w, h, d, tilt = 0] = box, bent = cut?.curve, edge = bent ? [] : outline(box, cut), Z = z - d, cy = y + h / 2, cz = z - d / 2, C = Math.cos(tilt), S = Math.sin(tilt), shade = 1 - r() * vary, lies = along && w > h;
+    if (!bent && edge.length < 3) continue;
     const turn = (v, w) => [v * C - w * S, v * S + w * C];
     const put = (nx, ny, nz, ...pts) => pts.forEach(([X, Y, D]) => {
       const [v, q] = turn(Y - cy, D - cz), [ny2, nz2] = turn(ny, nz);
-      at.push(X, v + cy, q + cz); n.push(nx, ny2, nz2); uv.push((Math.abs(nx) > 0.5 ? D : X) / TILE, (Math.abs(ny) > 0.5 && Math.abs(nx) <= 0.5 ? D : Y) / TILE);
+      const U = (Math.abs(nx) > 0.5 ? D : X) / TILE, V = (Math.abs(ny) > 0.5 && Math.abs(nx) <= 0.5 ? D : Y) / TILE;
+      at.push(X, v + cy, q + cz); n.push(nx, ny2, nz2); uv.push(...(lies ? [V, U] : [U, V])); tone.push(shade * (warm && nx > 0.3 ? 0.92 : 1), ...(warm && nx > 0.3 ? [shade * 0.86, shade * 0.62] : [shade, shade]));
     });
+    for (const run of bent ? rows(box, cut) : []) {
+      const top = run.at(-1), [b0, l0, r0] = run[0], [t0, l1, r1] = top;
+      put(0, -1, 0, [l0, b0, z], [l0, b0, Z], [r0, b0, Z], [l0, b0, z], [r0, b0, Z], [r0, b0, z]);
+      put(0, 1, 0, [l1, t0, z], [r1, t0, z], [r1, t0, Z], [l1, t0, z], [r1, t0, Z], [l1, t0, Z]);
+      run.slice(1).forEach(([Y2, L2, R2], i) => {
+        const [Y, L1, R1] = run[i], far = Math.hypot(R2 - R1, Y2 - Y) || 1, a = [L1, Y], b = [R1, Y], e = [R2, Y2], f = [L2, Y2];
+        const wide = [R1 - L1 > 1e-3, R2 - L2 > 1e-3]; // no slivers where the curve leaves the part
+        if (wide[0]) { put(0, 0, 1, [...a, z], [...b, z], [...(wide[1] ? e : f), z]); put(0, 0, -1, [...a, Z], [...(wide[1] ? e : f), Z], [...b, Z]); }
+        if (wide[1]) { put(0, 0, 1, [...a, z], [...e, z], [...f, z]); put(0, 0, -1, [...a, Z], [...f, Z], [...e, Z]); }
+        put((Y2 - Y) / far, (R1 - R2) / far, 0, [...b, z], [...b, Z], [...e, Z], [...b, z], [...e, Z], [...e, z]);
+        put(-1, 0, 0, [...a, z], [...f, z], [...f, Z], [...a, z], [...f, Z], [...a, Z]);
+      });
+    }
     edge.forEach((a, i) => {
       const b = edge[(i + 1) % edge.length], far = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, p = [...a, z], q = [...b, z], P = [...a, Z], Q = [...b, Z];
       put((b[1] - a[1]) / far, (a[0] - b[0]) / far, 0, p, P, Q, p, Q, q);
       if (i > 0 && i < edge.length - 1) { put(0, 0, 1, [...edge[0], z], p, q); put(0, 0, -1, [...edge[0], Z], Q, P); }
     });
   }
-  return at.length ? new BufferGeometry().setAttribute("position", new Float32BufferAttribute(at, 3)).setAttribute("normal", new Float32BufferAttribute(n, 3)).setAttribute("uv", new Float32BufferAttribute(uv, 2)) : null;
+  return at.length ? new BufferGeometry().setAttribute("position", new Float32BufferAttribute(at, 3)).setAttribute("normal", new Float32BufferAttribute(n, 3)).setAttribute("uv", new Float32BufferAttribute(uv, 2)).setAttribute("color", new Float32BufferAttribute(tone, 3)) : null;
 }
 const every = (step, end, start = 0) => Array.from({ length: Math.max(0, Math.ceil((end - start) / step)) }, (_, i) => start + i * step);
 
@@ -52,15 +84,6 @@ function members(fx, w, h, d, near = 0) {
   if (fx.ft === "stag") return [...at.map(x => [x, 0, 0, 1.5, h, row]), ...every(sp, w - 1.4, (from + sp / 2) % sp).map(x => [x, 0, row - d, 1.5, h, row])];
   if (fx.ft === "dbl") return at.flatMap(x => [[x, 0, 0, 1.5, h, row], [x, 0, row - d, 1.5, h, row]]);
   return at.map(x => [x, 0, 0, 1.5, h, d]);
-}
-
-function gravel(w, h, d, cut) {
-  const r = dice(7), stone = () => {
-    const s = 0.7 + r() * 0.7, side = r() * (w * h + w * d + h * d);
-    const at = side < w * h ? [r() * w, r() * h, -s] : side < w * h + w * d ? [r() * w, s, -r() * d] : [w - s, r() * h, -r() * d];
-    return cut && at[0] + cut.slope * at[1] > cut.c ? [] : new IcosahedronGeometry(s, 0).scale(1, 0.8, 0.9).rotateZ(r() * 6).translate(...at);
-  };
-  return mergeGeometries(Array.from({ length: Math.round((w * h + w * d + h * d) / 3) }, stone).flat());
 }
 
 // ---------- Lines only the guide's style draws, as runs of [x, y, z, x2, y2, z2] ----------
@@ -110,7 +133,7 @@ export function partsOf(l, w, h, flat, before, near, cut) {
   const k = L.M[l.m].k, parts = shapes(l, w, h, flat, before, near, cut), posts = parts.find(p => p.look === "wood" || p.look === "metal")?.list.filter(p => p[4] === h && p[3] > 1) || [];
   for (const p of parts) {
     const { list } = p, own = cut && /batt|mortar/.test(p.look) ? { ...cut, c: cut.c - 0.03 } : cut; // batts and mortar run through the framing and bricks, a hair short so those show in the cut
-    p.geo ??= boxes(list, own);
+    p.geo = boxes(list, own);
     if (near === undefined) continue;
     p.many = /siding|shingle|brick/.test(p.look);
     if (p.look === "wood") p.ink = [[0.42, ends(list, cut)]];
@@ -151,33 +174,50 @@ function shapes(l, w, h, flat, before, near, cut) {
   if (k === "shingle") return one("shingle", every(5.6, h - 0.5).flatMap((y, r) => every(12, w, r % 2 ? -6 : 0).map(x => { const x0 = Math.max(0, x); return [x0, y, 0, Math.min(x + 11.8, w) - x0, Math.min(6, h - y), 0.2 + (x * 7 + r * 13) % 3 * 0.05, -0.02]; }).filter(q => q[3] > 0.2)));
   if (k === "brick") return [{ look: "mortar", list: [[0, 0, -0.3, w - 0.1, h - 0.1, d - 0.4]] }, { look: "brick", list: every(8 / 3, h - 1).flatMap((y, r) => every(8, w, r % 2 ? -4 : 0).map(x => { const x0 = Math.max(0, x); return [x0, y, 0, Math.min(x + 7.6, w) - x0, Math.min(2.27, h - y), d]; }).filter(q => q[3] > 0.4)) }];
   if (k === "profile" || k === "rpanel") return one("metal", [[0, 0, 0.1 - d, w, h, 0.1], ...every(k === "rpanel" ? 12 : 4, w - 1.5, 1).map(x => [x, 0, 0, 1.5, h, d])]);
-  if (k === "gravel") return near !== undefined ? solid("stone") : [{ look: "concrete", list: [[0, 0.8, -0.8, w - 0.8, h - 0.8, d - 0.8]] }, { look: "stone", geo: gravel(w, h, d, cut), soft: true }];
+  if (k === "gravel") return solid("stone");
   if (isLine(l)) return solid(/poly|vcl/.test(l.m) ? "poly" : k === "abi" ? "abi" : "membrane");
   return solid({ board: "board", cavity: "board", batt: "batt", ply: "ply", conc: "concrete", cmp: "metal", stucco: "stucco", foam: "foam", egyp: "sheath", dots: "sheath" }[k] || "gypsum");
 }
 
-// Surfaces, in the Material colours of the drawing: colour, roughness, metalness, then what is drawn on the pattern
-const fibres = (n, tone) => (g, r) => { for (let i = 0; i < n; i++) { g.strokeStyle = `rgba(${tone},${0.05 + r() * 0.13})`; g.beginPath(); const x = r() * 256, y = r() * 256; g.moveTo(x, y); g.quadraticCurveTo(x + r() * 20, y + r() * 12 - 6, x + 12 + r() * 26, y + r() * 14 - 7); g.stroke(); } };
-const specks = (n, size, tone) => (g, r) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${tone},${r() * 0.22})`; g.fillRect(r() * 256, r() * 256, size * r() + 0.6, size * r() + 0.6); } };
-const grain = (g, r) => { for (let x = 0; x < 256; x += 3 + r() * 6) { g.strokeStyle = `rgba(120,80,20,${0.08 + r() * 0.2})`; g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + 4, 80, x - 4, 170, x, 256); g.stroke(); } };
-const flakes = (g, r) => { for (let i = 0; i < 700; i++) { g.save(); g.translate(r() * 256, r() * 256); g.rotate(r() * 6.3); g.fillStyle = r() < 0.5 ? `rgba(120,78,24,${r() * 0.28})` : `rgba(255,238,196,${r() * 0.35})`; g.fillRect(0, 0, 8 + r() * 16, 2 + r() * 5); g.restore(); } };
-export const LOOKS = {
-  batt: ["#DDDDC1", 1, 0, fibres(900, "95,90,40")], board: ["#BCBC83", 1, 0, fibres(1300, "70,66,20")],
-  wood: ["#E6CC8D", 0.8, 0, grain], ply: ["#D9B976", 0.85, 0, flakes], siding: ["#6E6257", 0.7, 0, (g, r) => specks(500, 5, "0,0,0")(g, r)],
-  brick: ["#9A5B47", 0.95, 0, specks(1500, 5, "40,10,0")], mortar: ["#CFC7BB", 1, 0], stucco: ["#E4DCCB", 1, 0, specks(3000, 4, "90,80,60")],
-  metal: ["#C3C8CB", 0.35, 0.75], concrete: ["#BDBAB3", 0.95, 0, specks(1800, 5, "50,50,50")], stone: ["#A39E94", 0.95, 0],
-  shingle: ["#55534F", 1, 0, specks(4000, 3, "255,255,255")], gypsum: ["#F1EFEA", 0.95, 0], sheath: ["#C9CDBB", 0.95, 0, specks(900, 3, "0,0,0")],
-  foam: ["#EFE3B4", 1, 0, specks(900, 9, "160,130,40")], membrane: ["#8D9189", 0.6, 0], abi: ["#4E5450", 0.5, 0], poly: ["#CBD3D4", 0.25, 0]
-};
-const made = {};
-export function pattern(look) {
-  const [colour, , , draw] = LOOKS[look];
-  if (!draw) return null;
-  if (made[look]) return made[look];
-  const c = document.createElement("canvas"); c.width = c.height = 256;
-  const g = c.getContext("2d"); g.fillStyle = colour; g.fillRect(0, 0, 256, 256); 
-  // Drawn over each edge as well, so the tiles join without a seam
-  for (const x of [-256, 0, 256]) for (const y of [-256, 0, 256]) { g.save(); g.translate(x, y); draw(g, dice(look.length * 991 + 17)); g.restore(); }
-  const t = new CanvasTexture(c); t.wrapS = t.wrapT = RepeatWrapping; t.colorSpace = SRGBColorSpace; t.anisotropy = 8;
-  return made[look] = t;
+// ---------- Material colours ----------
+// What each layer is painted as, where it differs from its part. behind = on the room side of the cavity, so its back shows
+const PAINT = { ply: "ply", subfl: "plywood", egyp: "glassmat", xsheath: "sheath", ncdeck: "deck", wrb: "wrb", bpaper: "bpaper", abi: "abi", under: "under", vcl: "vcl", poly: "poly", cmp: "panel", steel: "cladding", metal: "roofing" };
+const VARY = { brick: 0.2, shingle: 0.3, wood: 0.07, siding: 0.05 }, SHEET = { batt: 24, board: 24, ply: 48, plywood: 48 }; // inches between joints
+// The soft shade a layer drops on the one behind it, along its cut: a wash that fades out, as a strip w by h stopping at the cut end when given. far = how wide it is,
+// dark = how strong at the cut, core = the darker line in the corner where there is a gap behind the layer, back = how far under it that starts
+export function shade(cut, w, h, far, dark, core = 0, back = 0, end) {
+  const at = [], tone = [], n = Math.ceil(h), on = (cut, y) => cut.curve ? curveAt(cut, y) : cut.c - cut.slope * y, edge = y => on(cut, y), steps = [back ? -0.5 : 0, 0, 0.02, 0.05, 0.1, 0.18, 0.3, 0.45, 0.65, 0.82, 1];
+  const point = (y, k) => { // measured square to the cut, not along the wall
+    const lean = (edge(y + 0.1) - edge(y - 0.1)) / 0.2, x = edge(y) - back + k * far * Math.hypot(1, lean), q = Math.max(0, k), t = (1 - dark * (1 - q) ** 2) * (1 - core * Math.exp(-q * far / 0.3));
+    at.push(Math.max(0, Math.min(w, end ? on(end, y) : w, x)), y, 0.03); tone.push(1, 1, 1, 1 - t);
+  };
+  for (let i = 0; i < n; i++) for (let j = 1; j < steps.length; j++) {
+    const y = h * i / n, Y = h * (i + 1) / n, k = steps[j - 1], K = steps[j];
+    point(y, k); point(y, K); point(Y, K); point(y, k); point(Y, K); point(Y, k);
+  }
+  return new BufferGeometry().setAttribute("position", new Float32BufferAttribute(at, 3)).setAttribute("color", new Float32BufferAttribute(tone, 4));
+}
+// The round washers that hold insulation boards, two rows to a board and between the straps
+function washers(w, h, cut, over) {
+  const at = every(24, h, 0).flatMap(y => [y + 6, y + 18]).filter(y => y < h - 2).flatMap(y => every(16, w - 2, 8.75).filter(x => x + 2.2 < (!cut ? w : cut.curve ? Math.min(curveAt(cut, y - 1.4), curveAt(cut, y + 1.4)) : cut.c - cut.slope * (y + 1.4)))
+    .filter(x => !over || Math.abs(x + 0.3 - (over.curve ? curveAt(over, y) : over.c - over.slope * y)) > 2.6).map(x => [x, y])); // not half under a sheet lying on them
+  if (!at.length) return [];
+  const geo = mergeGeometries(at.map(([x, y]) => new CylinderGeometry(1.25, 1.25, 0.06, 28).rotateX(Math.PI / 2).translate(x, y, 0.03)));
+  geo.setAttribute("color", new Float32BufferAttribute(Array(geo.attributes.position.count * 3).fill(1), 3));
+  return [{ look: "washer", geo, joints: [] }];
+}
+// The parts of layer l for Material colours. held = show the washers of an insulation board. short = how far the batt stops before its framing does
+export function paintedParts(l, w, h, flat, before, cut, behind, short = 0, held = false) {
+  const parts = shapes(l, w, h, flat, before, undefined, cut).map(p => {
+    const framing = /wood|metal/.test(p.look) && (l.fx || l.frame || L.M[l.m].k === "joist"), look = framing || p.look === "mortar" ? p.look : p.look === "gypsum" && behind ? "kraft" : p.look === "batt" || l.m === "strap" ? p.look : PAINT[l.m] || p.look;
+    const own = cut && p.look === "batt" ? { ...cut, c: cut.c - short } : cut && p.look === "mortar" ? { ...cut, c: cut.c - 0.03 } : cut;
+    if (p.look === "batt" && p.list[0][2] < 0) p.list = p.list.map(([x, y, z, W, H, D]) => [x, y, z - 0.15, W, H, D - 0.15]); // clear of the framing, whose lines would show through
+    const geo = boxes(p.list, own, VARY[look], look === "wood", /batt|board|wood|ply/.test(look)), step = SHEET[look], joints = [];
+    if (step && geo) for (let y = step * (look === "batt" ? 1.6 : 1) % h || step; y < h - 2; y += step) {
+      const [x, , z, W, , D] = p.list[0], end = Math.min(x + W, !own ? w : own.curve ? curveAt(own, y) : own.c - own.slope * y);
+      if (end > x) joints.push(x, y, z + 0.03, end + 0.03, y, z + 0.03, end + 0.03, y, z + 0.03, end + 0.03, y, z - D);
+    }
+    return { look, geo, joints };
+  }).filter(p => p.geo);
+  return held && /^(board|cavity)$/.test(L.M[l.m].k) ? [...parts, ...washers(w, h, cut, held.c && held)] : parts;
 }

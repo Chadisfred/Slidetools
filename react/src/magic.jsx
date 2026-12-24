@@ -1,6 +1,6 @@
 // Five Magic UI parts (magicui.design), written to the props its docs publish, as its source could not be downloaded
 // here. Each can be replaced by the original from the shadcn command on its docs page.
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "motion/react";
 
 // A number that rolls to its new value. format is ours: Magic UI only prints decimals
@@ -21,14 +21,6 @@ export function AnimatedCircularProgressBar({ value, max = 100, min = 0, gaugePr
 export function BlurFade({ children, duration = 0.4, delay = 0, offset = 6, direction = "down", blur = "6px", ...p }) {
   const axis = /left|right/.test(direction) ? "x" : "y", from = /right|down/.test(direction) ? -offset : offset;
   return <motion.div initial={{ opacity: 0, filter: `blur(${blur})`, [axis]: from }} animate={{ opacity: 1, filter: "blur(0px)", [axis]: 0 }} transition={{ delay, duration, ease: "easeOut" }} {...p}>{children}</motion.div>;
-}
-
-export function GridPattern({ width = 40, height = 40, x = -1, y = -1, strokeDasharray = "0", className = "" }) {
-  const id = useId();
-  return <svg aria-hidden="true" className={"pointer-events-none absolute inset-0 size-full " + className}>
-    <defs><pattern id={id} width={width} height={height} x={x} y={y} patternUnits="userSpaceOnUse"><path d={`M.5 ${height}V.5H${width}`} fill="none" strokeDasharray={strokeDasharray} /></pattern></defs>
-    <rect width="100%" height="100%" strokeWidth="0" fill={`url(#${id})`} />
-  </svg>;
 }
 
 // A magnifying glass over its children, following the pointer or a finger. view is ours: what the glass shows, so that

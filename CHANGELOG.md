@@ -2,6 +2,14 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.29.0] 2026-12-23
+
+### Changed
+
+1. Assembly builder: Material colours in 3D now looks like a coloured technical illustration, with soft matte surfaces, thin lines in a deeper shade of each material and a gentle shadow where one layer lies over the next. Every material has its own painted surface, and nothing extra is downloaded for them.
+2. Assembly builder: with Material colours on, 3D opens with the layers cut back along a curve. Straight and Diagonal are still there.
+3. Assembly builder: with Fasteners on, 3D shows the round washers that hold exterior insulation boards.
+
 ## [4.28.0] 2026-12-23
 
 ### Added
