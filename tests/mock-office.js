@@ -263,11 +263,19 @@ if (window.__deck === "picture") (function(){
     }
     function shape(find) {
       var line = proxy(["visible", "weight", "color"], function (p) { var l = find().line; return p === "visible" ? !!l : l ? l[p] : p === "weight" ? 0 : ""; }, function (p, v) { var s = find(); s.line = s.line || { weight: 1, color: "#000000" }; s.line[p] = v; });
-      return proxy(["id", "type", "name", "left", "top", "width", "height", "rotation"], function (p) {
+      var o = proxy(["id", "type", "name", "left", "top", "width", "height", "rotation"], function (p) {
         var s = find(), d = (s.width - s.height) / 2;
         if (L.swapTurned && s.rotation === 90) { if (p === "width") return s.height; if (p === "height") return s.width; if (p === "left") return s.left + d; if (p === "top") return s.top - d; }
         return s[p];
-      }, function (p, v) { refuse(p); find()[p] = v; }, { lineFormat: line, textFrame: proxy(["hasText"], function () { return !!find().text; }, null, { textRange: { set text(v) { jobs.push(function () { find().text = v; }); } } }) });
+      }, function (p, v) { refuse(p); find()[p] = v; }, { lineFormat: line, textFrame: proxy(["hasText"], function () { return !!find().text; }, null, { textRange: { set text(v) { jobs.push(function () { find().text = v; }); } } }),
+        getTextFrameOrNullObject: function () { return { isNullObject: true, load: function () {} }; } });
+      // A group (type Group) holds its shapes in shapes
+      var inside = null;
+      Object.defineProperty(o, "group", { get: function () { inside = inside || { shapes: shapesIn(find) }; return inside; } });
+      return o;
+    }
+    function shapesIn(find, more) {
+      return list(function () { return find().shapes; }, shape, Object.assign({ getItem: function (id) { return shape(function () { var s = find().shapes.filter(function (x) { return x.id === id; })[0]; if (!s) throw fail("ItemNotFound"); return s; }); } }, more));
     }
     function list(all, make, more) {
       var items = null;
@@ -279,7 +287,7 @@ if (window.__deck === "picture") (function(){
       return o;
     }
     function slide(find) {
-      var shapes = list(function () { return find().shapes; }, shape, { addGeometricShape: function (kind, b) { var made = null; jobs.push(function () { refuse("addGeometricShape"); made = rect(b, find().shapes); find().shapes.push(made); }); return shape(function () { return made; }); } });
+      var shapes = shapesIn(find, { addGeometricShape: function (kind, b) { var made = null; jobs.push(function () { refuse("addGeometricShape"); made = rect(b, find().shapes); find().shapes.push(made); }); return shape(function () { return made; }); } });
       return proxy(["id"], function () { return find().id; }, null, { shapes: shapes,
         setSelectedShapes: function (ids) { jobs.push(function () { M.sel.shapes = ids.slice(); }); },
         exportAsBase64: function () { window.__count.exports++; var out = {}; jobs.push(function () { out.value = write(find()); }); return out; },

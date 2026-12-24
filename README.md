@@ -333,8 +333,11 @@ Finds what breaks the grid and the theme across the deck, and fixes it.
 1. Off the grid: a left or top edge more than 0.05 pt from a step of g, counted from the grid area in Grid. Fix moves it to the nearest step, like Snap with Steps, using the box you see for turned shapes and with Measure to the outline.
 2. Outlines: shapes, text boxes and placeholders with an outline on. Fix turns it off.
 3. Margins: text with a margin other than 0, g/4, g/2 or g. Fix sets each side to the nearest of those.
-4. Fonts: text in one font that isn't the theme's heading or body font. Fix sets the body font, or the heading font when the shape's name has Title in it.
-5. Click a row to go to its slide and select the shape. Shapes inside groups are checked where PowerPoint can read them. Masters and layouts are not.
+4. Almost in line: a left, centre or right edge, or a top, middle or bottom, up to 6 pt off a line that at least two neighbours keep, or off a neighbour of the same size. Fix moves the shape, with what sits on it, onto the line.
+5. Uneven gaps: three or more shapes in a row or column whose gaps are almost equal. Fix makes the gaps equal by moving as little as it can. A heading lined up with a card moves with it.
+6. Both leave alone what looks meant: offsets over 6 pt or half a grid step, repeating gaps such as icon, number, icon, number, overlapping shapes, lines and tilted shapes (where PowerPoint can read the rotation, API 1.10). A group counts as one shape. With Off the grid on as well, shapes on a grid step stay there and Fix all ends with single shapes on the grid. Groups are not checked against the grid.
+7. Fonts: text in one font that isn't the theme's heading or body font. Fix sets the body font, or the heading font when the shape's name has Title in it.
+8. Click a row to go to its slide and select the shape, or all the shapes of an uneven row. Shapes inside groups are checked where PowerPoint can read them. Masters and layouts are not.
 
 ### Styles
 
