@@ -14,8 +14,7 @@ foreach (var file in files)
     try
     {
         using var deck = PresentationDocument.Open(file, false);
-        // Office itself writes negative chart axis ids, which the published rules don't allow
-        errors.AddRange(validator.Validate(deck).Where(e => !(e.Description.Contains("UInt32") && e.Path?.XPath is string x && (x.Contains("c:axId") || x.Contains("c:crossAx")))).Select(e => $"{e.Part?.Uri} {e.Path?.XPath}: {e.Description}"));
+        errors.AddRange(validator.Validate(deck).Where(e => !Known(e)).Select(e => $"{e.Part?.Uri} {e.Path?.XPath}: {e.Description}"));
     }
     catch (Exception e) { errors.Add(e.Message); }
     if (errors.Count == 0) continue;
@@ -25,3 +24,9 @@ foreach (var file in files)
 }
 Console.WriteLine($"\n{files.Length} slides checked, {bad} with problems");
 return bad == 0 ? 0 : 1;
+
+// Not the add-in's mistakes: Office itself writes negative chart axis ids, which the published rules
+// don't allow, and the live deck in tests/mock-office.js keeps shape tags in data-mock-tags
+static bool Known(ValidationErrorInfo e) =>
+    e.Description.Contains("'data-mock-tags'") ||
+    (e.Description.Contains("UInt32") && e.Path?.XPath is string x && (x.Contains("c:axId") || x.Contains("c:crossAx")));
