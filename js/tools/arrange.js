@@ -9,7 +9,7 @@
   ST.addDefaults(defaults);
 
   var ANCHOR_NAMES = ["top left", "top", "top right", "left", "centre", "right", "bottom left", "bottom", "bottom right"];
-  var copied = null; // { left, top, width, height } in points, for this session only
+  var copied = null; // { left, top, width, height } of the box you see, in points, for this session only
 
   // Lucide icon "align-start-vertical" (ISC licence, see THIRD-PARTY-NOTICES.md)
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="9" height="6" x="6" y="14" rx="2" /><rect width="16" height="6" x="6" y="4" rx="2" /><path d="M2 2v20" /></svg>';
@@ -63,9 +63,18 @@
     return v === null ? null : v * PT;
   }
 
+  // Like ST.withSelection, but each shape is the box you see: a quarter turn swaps width and
+  // height, and Measure to the outline adds the outline. ST.edges.wrap reads id and name too, and
+  // PowerPoint throws on a property that wasn't loaded.
+  function withBoxes(task, emptyMessage) {
+    ST.withSelection(ST.edges.props(["id", "name", "type", "left", "top", "width", "height"]), function (context, all) {
+      return ST.edges.wrap(context, all, null, { turns: true }).then(function (items) { return task(context, items); });
+    }, emptyMessage);
+  }
+
   // ---------- Align ----------
   function align(edge) {
-    ST.withSelection(["left", "top", "width", "height"], function (context, items) {
+    withBoxes(function (context, items) {
       var mode = ST.state.arrAlignTo, ref, movers = items, note = "";
       if (mode === "area" || (mode === "selection" && items.length === 1)) {
         ref = areaBox();
@@ -92,7 +101,7 @@
   function distribute(horizontal) {
     var gap = amount("arrGap");
     if (gap === null) { ST.toast("Check the gap. Use a number or a formula like g or 0.5g.", true); return; }
-    ST.withSelection(["left", "top", "width", "height"], function (context, items) {
+    withBoxes(function (context, items) {
       if (items.length < 2) { ST.toast("Select at least two shapes.", true); return; }
       var pos = horizontal ? "left" : "top", size = horizontal ? "width" : "height";
       items.sort(function (a, b) { return a[pos] - b[pos]; });
@@ -102,7 +111,7 @@
     });
   }
   function spread(horizontal) {
-    ST.withSelection(["left", "top", "width", "height"], function (context, items) {
+    withBoxes(function (context, items) {
       if (items.length < 3) { ST.toast("Select at least three shapes to spread evenly.", true); return; }
       var pos = horizontal ? "left" : "top", size = horizontal ? "width" : "height";
       items.sort(function (a, b) { return a[pos] - b[pos]; });
@@ -149,7 +158,7 @@
     });
   }
   function swap() {
-    ST.withSelection(["left", "top"], function (context, items) {
+    withBoxes(function (context, items) {
       if (items.length !== 2) { ST.toast("Select exactly two shapes to swap.", true); return; }
       var a = items[0], b = items[1], l = a.left, t = a.top;
       a.left = b.left; a.top = b.top; b.left = l; b.top = t;
@@ -166,7 +175,7 @@
       : "Nothing copied yet";
   }
   function copy() {
-    ST.withSelection(["left", "top", "width", "height"], function (context, items) {
+    withBoxes(function (context, items) {
       var s = items[0];
       copied = { left: s.left, top: s.top, width: s.width, height: s.height };
       showCopied();
@@ -185,11 +194,13 @@
   }
   function paste() {
     if (!copied) { ST.toast("Copy a shape first.", true); return; }
-    ST.withSelection(["left", "top", "width", "height"], function (context, items) {
+    withBoxes(function (context, items) {
       var what = ST.state.pasteWhat || "both", anchor = ST.state.pasteAnchor || 0;
       items.forEach(function (s) {
         var p = placement(s, copied, what, anchor);
-        if (what !== "position") { s.width = p.width; s.height = p.height; }
+        // Only a side that changes is written, so a line keeps its zero side
+        if (s.width !== p.width) s.width = p.width;
+        if (s.height !== p.height) s.height = p.height;
         s.left = p.left; s.top = p.top;
       });
       return context.sync().then(function () {

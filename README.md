@@ -75,7 +75,7 @@ Click a button to open that tool. The other tools close, so there is little scro
 2. The panel follows the selection. Selecting a picture opens Images, a table opens Tables, a chart opens Charts, and clicking into text opens Typography. Selecting shapes never changes what is open. The matching button, or its group, gets a dashed outline either way, and Open tools with the selection in the settings menu turns the opening off.
 3. Show all tools in one list, in the settings menu, brings back the stacked view, where each tool folds and unfolds on its own.
 4. Plain numbers are steps of g, in the settings menu, makes a plain number in Size, Position and Copies mean steps of g instead of inches, so `1.5` is `1.5g` and `w+1` is the width plus one step. Numbers that multiply stay plain (`w*2` doubles), typed units such as `1in` or `12pt` always win, and the readouts and ruler show g first with inches in their tooltips.
-5. Measure to the outline, in the settings menu, makes Size, Snap and Grid Fit work with the box you see. PowerPoint centres an outline on the edge, so a 1 pt outline shows 0.5 pt outside each side. With this on, a typed size and a snapped edge include the outline. Grid's Draw on slide makes shapes without outlines unless Draw without outlines is turned off.
+5. Measure to the outline, in the settings menu, makes Size, Snap, Position and Grid Fit work with the box you see. PowerPoint centres an outline on the edge, so a 1 pt outline shows 0.5 pt outside each side. With this on, a typed size and a snapped edge include the outline. Grid's Draw on slide makes shapes without outlines unless Draw without outlines is turned off.
 
 Every tool header has the same controls:
 
