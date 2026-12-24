@@ -71,7 +71,7 @@ module.exports = [
       await select(p, [small[1].id]);
       await answer(p, (await edit(p)).st, '14');
       const b = await parts(p);
-t.ok(near([b[0].w, b[0].h], [small[0].w, small[0].h], 0.1) && near(middle(b[0]), middle(small[0]), 0.1), 'as small as it was made, in its place: ' + JSON.stringify([small[0], b[0]]));
+      t.ok(near([b[0].w, b[0].h], [small[0].w, small[0].h], 0.1) && near(middle(b[0]), middle(small[0]), 0.1), 'as small as it was made, in its place: ' + JSON.stringify([small[0], b[0]]));
 
       // To numbers in plan and back, then too many callouts and back
       const again = async o => { const st = (await edit(p)).st; await answer(p, Object.assign({}, st, o), o.pt || '14'); return (await parts(p))[0]; };
@@ -124,8 +124,22 @@ t.ok(near([b[0].w, b[0].h], [small[0].w, small[0].h], 0.1) && near(middle(b[0]),
       const st3 = (await edit(p)).st;
       await p.evaluate(async () => { (await __m.shapesOn()).filter(s => /^Assembly/.test(s.name)).forEach(s => s.delete()); });
       const n = await p.evaluate(() => __m.inserted.length);
-      await answer(p, st3, '14');
+      await answer(p, st3, '18');
+      t.eq(await p.evaluate(() => ST.state.asPt), '18', 'the last assembly keeps its text size');
       t.eq([await p.evaluate(() => __m.inserted.length) - n, /isn't on its slide any more/.test(await toast(p)), await p.evaluate(() => document.getElementById('asPlace').disabled)], [0, true, false], 'nothing placed, still there to place again');
+    }
+  },
+  {
+    name: 'Edit works after Undo brought the replaced slide back',
+    async run(t) {
+      const p = await open(t), wall = await WALL(p);
+      await place(p, wall);
+      const old = await p.evaluate(() => { window.__old = __m.slides.filter(s => s.id === __m.cur)[0]; return window.__old.id; });
+      await place(p, wall);
+      await p.evaluate(() => { __m.slides.unshift(window.__old); __m.cur = window.__old.id; });
+      const a = await parts(p);
+      await select(p, [a[0].id]);
+      t.eq([(await edit(p)).pt, await p.evaluate(() => __m.cur)], [14, old], 'opens the one on the slide that came back');
     }
   },
   {

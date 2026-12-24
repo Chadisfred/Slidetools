@@ -100,6 +100,8 @@
   }
 
   function askSwap() { return ST.confirmSwap("place an assembly with native callouts"); }
+  // An edit that couldn't be placed is offered as the last assembly, at the text size it was made in
+  function sizeForLast(pt) { ST.state.asPt = String(pt); ST.save(); renderControls(); }
   // target: the placed assembly to replace, from edit(). Without one the assembly is added.
   function place(st, target, size) {
     if (!ST.needOffice() || !ST.require(R.supported(), "place an assembly", "1.8")) return;
@@ -109,7 +111,7 @@
       var sel = context.presentation.getSelectedShapes();
       sel.load(BOX);
       return context.sync().then(function () { return target ? find(context, target) : null; }).then(function (was) {
-        if (target && !was) { ST.toast("The assembly you opened isn't on its slide any more. Click Place last assembly to add this one.", true); return null; }
+        if (target && !was) { sizeForLast(pt); ST.toast("The assembly you opened isn't on its slide any more. Click Place last assembly to add this one.", true); return null; }
         if (fromSel && sel.items.length !== 1) { ST.toast("Select one shape to place the assembly in, or choose Grid area.", true); return null; }
         // An edit asked before the builder opened
         return (target ? Promise.resolve(true) : askSwap()).then(function (ok) {
@@ -164,7 +166,7 @@
           });
         }).then(function (res) {
           if (res === null || res === undefined) return;
-          if (problem) { ST.toast(problem, true); return; }
+          if (problem) { if (target) sizeForLast(pt); ST.toast(problem, true); return; }
           if (!res.count) { ST.toast("Couldn't place the assembly.", true); return; }
           if (was && !fits(fit, target.size)) ST.toast("Updated the assembly, but its callouts don't fit the slide. Edit it again with a smaller text size or Numbers.", true);
           else if (was && fit.k < fit.scale * 0.99) ST.toast("Updated the assembly. The drawing is smaller, so its callouts fit the slide.");
@@ -255,13 +257,13 @@
   // apart: the callouts were moved away from the drawing.
   function find(context, target) {
     var deck = context.presentation.slides, shown = context.presentation.getSelectedSlides(), swap = R.lastSwap(), shapes = null;
-    // Another tool may have replaced the slide since, which gives it a new id. Never guess: a duplicate slide holds the same assembly.
-    var home = swap && swap.from === target.slide ? swap.to : target.slide;
     deck.load("items/id"); shown.load("items/id");
     return context.sync().then(function () {
-      var slide = deck.items.filter(function (s) { return s.id === home; })[0];
+      var byId = function (id) { return deck.items.filter(function (s) { return s.id === id; })[0]; };
+      // Another tool may have replaced the slide since, which gives it a new id. Never guess: a duplicate slide holds the same assembly.
+      var slide = byId(target.slide) || (swap && swap.from === target.slide && byId(swap.to));
       if (!slide) return [];
-      if (!shown.items[0] || shown.items[0].id !== home) context.presentation.setSelectedSlides([home]);
+      if (!shown.items[0] || shown.items[0].id !== slide.id) context.presentation.setSelectedSlides([slide.id]);
       shapes = slide.shapes; shapes.load(BOX);
       return context.sync().then(function () { return tagged(context, shapes.items); });
     }).then(function (all) {
@@ -270,7 +272,7 @@
       var known = function (x) { return target.shapes.indexOf(x.shape.id) >= 0; };
       var gap = function (x, by) { var m = moved(x); return Math.abs(m[0] - by[0]) + Math.abs(m[1] - by[1]); };
       var nearest = function (list, by) { return list.sort(function (x, y) { return known(y) - known(x) || gap(x, by) - gap(y, by); })[0]; };
-      var x = nearest(all.slice(), target.by);
+      var x = nearest(all, target.by);
       if (!x) return null;
       // The other part, unless it belongs to a copy that is closer to it
       var mate = nearest(all.filter(function (o) {
