@@ -106,7 +106,7 @@ module.exports = [
         sp(3, 'Plain', [300, 200, 200, 100], '<a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>From the deck</a:t></a:r></a:p>') +
         sp(4, 'Own list', [300, 300, 200, 100], '<a:bodyPr/><a:lstStyle><a:lvl1pPr><a:defRPr sz="3000"/></a:lvl1pPr></a:lstStyle><a:p><a:r><a:t>Thirty</a:t></a:r></a:p>') +
         sp(5, 'Title 1', [100, 420, 200, 40], '<a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>Title</a:t></a:r></a:p>', '<p:ph type="title"/>') +
-        sp(6, 'Body', [100, 480, 200, 40], '<a:bodyPr/><a:lstStyle><a:lvl1pPr marL="342900" indent="-342900"><a:spcBef><a:spcPts val="1000"/></a:spcBef></a:lvl1pPr></a:lstStyle><a:p><a:pPr><a:spcAft><a:spcPts val="600"/></a:spcAft></a:pPr><a:fld id="{0}" type="slidenum"><a:t>1</a:t></a:fld></a:p>', '<p:ph type="body" idx="99"/>'));
+        sp(6, 'Body', [100, 480, 200, 40], '<a:bodyPr/><a:lstStyle><a:lvl1pPr marL="342900" indent="-342900"><a:spcBef><a:spcPts val="1000"/></a:spcBef></a:lvl1pPr></a:lstStyle><a:p><a:pPr><a:spcAft><a:spcPts val="600"/></a:spcAft></a:pPr><a:fld id="{00000000-0000-4000-8000-000000000000}" type="slidenum"><a:t>1</a:t></a:fld></a:p>', '<p:ph type="body" idx="99"/>'));
       const master = await p.evaluate(async () => {
         const f = await ST.zip.readZip(ST.zip.b64ToBytes(__fx.slide), n => /slideMaster1\.xml$/.test(n));
         return +new DOMParser().parseFromString(f.filter(x => x.text)[0].text, 'application/xml').getElementsByTagName('p:titleStyle')[0].getElementsByTagName('a:defRPr')[0].getAttribute('sz');
