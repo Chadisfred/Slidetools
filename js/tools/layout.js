@@ -578,7 +578,7 @@
     $("gridUse").addEventListener("click", useDeckGrid);
     $("gridBack").addEventListener("click", backToMine);
     $("draw").addEventListener("click", drawGrid);
-    $("fit").addEventListener("click", fitSelection);
+    $("fit").addEventListener("click", function () { ST.setRepeat("Fit selection", fitSelection); fitSelection(); });
 
     ST.on("change", render, "layout");
     ST.on("selection", drawStage, "layout");

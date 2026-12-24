@@ -94,8 +94,9 @@
     ST.run = function (task) { var job = was(task); jobs.push(job); return job; };
     try { jobs.push(r.run()); } catch (e) { ST.toast(ST.errorText(e), true); } finally { ST.run = was; }
     // PowerPoint may never answer, and that must not hold up every later step
-    return Promise.race([Promise.all(jobs), new Promise(function (done) { setTimeout(done, WAIT_MS); })]).then(function () {
-      if (toast.classList.contains("bad")) stops++;
+    return Promise.race([Promise.all(jobs), new Promise(function (done) { setTimeout(done, WAIT_MS, true); })]).then(function (late) {
+      // Late: a question may still be open, and later steps must not run behind it
+      if (late === true || toast.classList.contains("bad")) stops++;
     });
   }
   function recentButton(label) {
@@ -115,8 +116,8 @@
     });
     while (row.children.length > recent.length) row.lastElementChild.remove();
   }
-  // Clear keeps the last action for the Repeat button
-  $("recentClear").addEventListener("click", function () { recent = byUse().slice(0, 1); renderRecent(); $("repeatBtn").focus(); });
+  // Clear drops the steps still waiting, and keeps the last action for the Repeat button
+  $("recentClear").addEventListener("click", function () { stops++; recent = byUse().slice(0, 1); renderRecent(); $("repeatBtn").focus(); });
   // Messages, the page's end and sticky tool footers stay clear of the bar
   new ResizeObserver(function () { document.documentElement.style.setProperty("--dock", $("recentActions").offsetHeight + "px"); }).observe($("recentActions"));
 

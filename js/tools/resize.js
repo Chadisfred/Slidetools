@@ -74,10 +74,11 @@
     return v;
   }
   // A place to put in the X or Y box. Rounded only when that moves nothing, so the same numbers
-  // on the next slide put a drawing on exactly the same spot.
+  // on the next slide put a drawing on exactly the same spot. In inches also when plain numbers are
+  // steps of g, so the place stays put when the grid changes.
   function placeValue(inches) {
-    var short = ST.lenValue(inches);
-    return Math.abs(ST.evalLength(short, ST.formulaVars()) - inches) < 0.0001 ? short : ST.exact(inches) + (ST.lengthOpts() ? "in" : "");
+    var short = ST.nice(inches);
+    return (Math.abs(short - inches) < 0.0001 ? short : ST.exact(inches)) + (ST.lengthOpts() ? "in" : "");
   }
   function updateMoveCalc() {
     var parts = [], tips = [], bad = false;

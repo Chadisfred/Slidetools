@@ -23,6 +23,20 @@ const detail = (dx, dy) => [
 
 module.exports = [
   {
+    name: 'a place read with Use selection stays put when the grid changes',
+    async run(t) {
+      const p = await open(t, { unitG: true });
+      const g = await p.evaluate(() => ST.calculate().spacing * 72);
+      await put(p, [{ left: 2 * g, top: 3 * g, width: 100, height: 40 }]);
+      await click(p, '#useSel');
+      await p.evaluate(() => { ST.state.spacing = '0.25'; ST.calculate(); ST.changed(); });
+      const i = await put(p, [{ left: 300, top: 200, width: 100, height: 40 }]);
+      await click(p, '#resMove');
+      const [[left, top]] = await frames(p, i);
+      t.ok(Math.abs(left - 2 * g) < 0.01 && Math.abs(top - 3 * g) < 0.01, 'the same spot: ' + [left, top, g]);
+    }
+  },
+  {
     name: 'the same detail lands on the same spot on three slides',
     async run(t) {
       for (const state of [{}, { edgeOutline: true, anchor: 8 }, { unitG: true, anchor: 4 }]) {

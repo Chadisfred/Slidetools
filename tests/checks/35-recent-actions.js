@@ -67,6 +67,14 @@ module.exports = [
         await chip(p, 'D').click(); await settle(p);
         t.eq(await p.evaluate(() => __ran), ['A', 'D'], 'a new click runs again');
       }
+      // A step with an open question: the ones behind it don't run while it waits. Clear drops waiting steps too
+      await p.evaluate(() => { const real = setTimeout; window.setTimeout = (f, ms, a) => real(f, ms === 30000 ? 50 : ms, a); __ran = []; ST.setRepeat('C', () => new Promise(() => {})); document.querySelectorAll('#recentRow button').forEach(b => b.click()); });
+      await settle(p);
+      t.eq(await p.evaluate(() => __ran), ['A'], 'nothing runs behind a step that never ends');
+      await p.evaluate(() => { __ran = []; ST.setRepeat('C', () => new Promise(r => setTimeout(r, 100))); document.querySelectorAll('#recentRow button').forEach(b => b.click()); setTimeout(() => document.querySelector('#recentClear').click(), 50); });
+      await settle(p);
+      t.eq([await p.evaluate(() => __ran), await labels(p)], [['A'], ['C']], 'Clear drops the steps still waiting');
+      await p.evaluate(() => ST.setRepeat('A', () => {}));
       t.eq(await p.evaluate(() => { ST.setRepeat('<b>x</b>', () => {}); return document.querySelectorAll('#recentRow b').length; }), 0, 'names are shown as text');
       await p.click('#recentClear');
       t.eq([await p.isVisible('#recentActions'), await labels(p)], [false, ['<b>x</b>']], 'Clear leaves only the last action, for the Repeat button');

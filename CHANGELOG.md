@@ -11,12 +11,12 @@ All notable changes to Slide Tools are listed here, newest first. Version number
 3. Grid: Save in deck keeps your grid in the presentation. A colleague who opens the deck with a different grid is offered it at the top of the panel, and nothing changes until they click Use deck grid. Replacing a grid that is already in the deck asks first.
 4. Grid: Back to my grid returns the grid you had before you used a deck's.
 5. Position: Tidy rows and columns turns a rough layout into rows and columns with the gap in Gap between shapes, without resizing. Photos of different sizes get equal gaps along each row, and text on a card moves with it. Lines stay where they are, and the message says when shapes run off the slide or a divider now crosses one. When Tidy can't tell which shapes belong together, it moves nothing.
-6. Recent actions: the last five actions are buttons at the bottom of the panel, so a run of steps can be repeated on the next slide. Clear empties the list.
+6. Recent actions: the last five actions are buttons at the bottom of the panel, so a run of steps can be repeated on the next slide. Clear empties the list. Nudge, Swap and Paste in Position aren't recorded.
 
 ### Changed
 
 1. Size: Use selection also reads the place. With several shapes selected it leaves Width and Height empty, so Resize can't give a whole drawing the first shape's size.
-2. Repeated steps run one after another, and a step that can't be done stops the ones waiting.
+2. Repeated steps run one after another, and a step that can't be done, or waits for an answer for 30 seconds, stops the ones waiting.
 
 ### Fixed
 
