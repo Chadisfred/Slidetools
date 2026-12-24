@@ -45,7 +45,7 @@ function outline([x, y, , w, h], cut) {
 function boxes(list, cut, vary = 0, along = false, warm = false) {
   const at = [], n = [], uv = [], tone = [], r = dice(list.length * 37 + 5);
   for (const box of list) {
-    const [x, y, z, w, h, d, tilt = 0] = box, bent = cut?.curve, edge = bent ? [] : outline(box, cut), Z = z - d, cy = y + h / 2, cz = z - d / 2, C = Math.cos(tilt), S = Math.sin(tilt), shade = 1 - r() * vary, lies = along && w > h;
+    const [x, y, z, w, h, d, tilt = 0] = box, bent = cut?.curve, edge = bent ? [] : outline(box, cut), Z = z - d, cy = y + h / 2, cz = z - d / 2, C = Math.cos(tilt), S = Math.sin(tilt), shade = 1 - r() * vary, lies = along === "always" || along && w > h;
     if (!bent && edge.length < 3) continue;
     const turn = (v, w) => [v * C - w * S, v * S + w * C];
     const put = (nx, ny, nz, ...pts) => pts.forEach(([X, Y, D]) => {
@@ -74,6 +74,8 @@ function boxes(list, cut, vary = 0, along = false, warm = false) {
   }
   return at.length ? new BufferGeometry().setAttribute("position", new Float32BufferAttribute(at, 3)).setAttribute("normal", new Float32BufferAttribute(n, 3)).setAttribute("uv", new Float32BufferAttribute(uv, 2)).setAttribute("color", new Float32BufferAttribute(tone, 3)) : null;
 }
+// Where a cut of either kind crosses the height y
+const edgeAt = (cut, y) => cut.curve ? curveAt(cut, y) : cut.c - cut.slope * y;
 const every = (step, end, start = 0) => Array.from({ length: Math.max(0, Math.ceil((end - start) / step)) }, (_, i) => start + i * step);
 
 // near = where along the wall one member should stand, so it shows where the layer is cut back
@@ -157,21 +159,21 @@ export function partsOf(l, w, h, flat, before, near, cut) {
 }
 function shapes(l, w, h, flat, before, near, cut) {
   const m = L.M[l.m], k = m.k, d = depthOf(l), solid = look => [{ look, list: [[0, 0, 0, w, h, d]] }], one = (look, list) => [{ look, list }];
-  const wool = depth => ({ look: "batt", list: [[0.02, 0.4, -0.08, w - 0.4, h - 0.8, Math.max(0.2, depth - 0.16)]] });
+  const wool = (depth, down = 0) => ({ look: "batt", list: [[0.02, 0.4, -0.08 - down, w - 0.4, h - 0.8, Math.max(0.2, depth - 0.16)]] });
   const fx = l.fx || A.parseFrame(l.frame);
   if (k === "joist") {
     const f = { sp: +(l.sp || m.sp || 16), mat: /i-?joist/i.test(l.text || "") ? "ijoist" : "wood" };
-    return [{ look: "wood", list: members(f, w, h, d, near) }, ...(/batt/i.test(l.m) ? [wool(d)] : [])];
+    return [{ look: "wood", list: members(f, w, h, d, near) }, ...(/batt/i.test(l.m) ? [wool(d)] : l.fill === "sns" ? [wool(6, d - 6)] : [])]; // Safe'n'Sound lies low between the joists
   }
   if (fx) {
     const D = Math.max(fx.d || l.t, l.t), list = members(fx, w, h, D, near).map(([x, y, z, ...r]) => [x, y, z + before, ...r]);
     return [{ look: fx.mat === "steel" ? "metal" : "wood", list }, ...(k === "batt" ? [wool(d)] : [])];
   }
-  if (l.m === "strap") return one("wood", flat ? every(16, h - 2.9).map(y => [0, y, 0, w, 3, d]) : every(16, w - (near ? 1 : 2.2), near ? near % 16 - 16 : -0.75).filter(x => x > -2).map(x => [Math.max(0, x), 0, 0, x < 0 ? 3 + x : Math.min(3, w - x), h, d]));
+  if (l.m === "strap") return one("wood", flat ? every(16, h - 2.4).map(y => [0, y, 0, w, 2.5, d]) : every(16, w - (near ? 1 : 2.2), near ? near % 16 - 16 : -0.5).filter(x => x > -2).map(x => [Math.max(0, x), 0, 0, x < 0 ? 2.5 + x : Math.min(2.5, w - x), h, d]));
   if (k === "gap") return [];
   if (k === "rc") return one("metal", every(+(l.sp || m.sp || 24), h - 2, 3).flatMap(y => [[0, y, 0, w, 1.2, 0.06], [0, y + 1.1, 0, w, 0.06, d], [0, y + 1.1, 0.06 - d, w, 1.3, 0.06]]));
   if (k === "lap") return one("siding", every(6, h - 0.5).map(y => [0, y, 0, w, Math.min(6.6, h - y), Math.max(0.3, d * 0.6), -0.06]));
-  if (k === "shingle") return one("shingle", every(5.6, h - 0.5).flatMap((y, r) => every(12, w, r % 2 ? -6 : 0).map(x => { const x0 = Math.max(0, x); return [x0, y, 0, Math.min(x + 11.8, w) - x0, Math.min(6, h - y), 0.2 + (x * 7 + r * 13) % 3 * 0.05, -0.02]; }).filter(q => q[3] > 0.2)));
+  if (k === "shingle") return one("shingle", every(5.6, h - 0.5).flatMap((y, r) => every(13.1, w, r % 2 ? -6.55 : 0).map(x => { const x0 = Math.max(0, x); return [x0, y, 0, Math.min(x + 12.9, w) - x0, Math.min(6, h - y), 0.2 + (x * 7 + r * 13) % 3 * 0.05, -0.02]; }).filter(q => q[3] > 0.2)));
   if (k === "brick") return [{ look: "mortar", list: [[0, 0, -0.3, w - 0.1, h - 0.1, d - 0.4]] }, { look: "brick", list: every(8 / 3, h - 1).flatMap((y, r) => every(8, w, r % 2 ? -4 : 0).map(x => { const x0 = Math.max(0, x); return [x0, y, 0, Math.min(x + 7.6, w) - x0, Math.min(2.27, h - y), d]; }).filter(q => q[3] > 0.4)) }];
   if (k === "profile" || k === "rpanel") return one("metal", [[0, 0, 0.1 - d, w, h, 0.1], ...every(k === "rpanel" ? 12 : 4, w - 1.5, 1).map(x => [x, 0, 0, 1.5, h, d])]);
   if (k === "gravel") return solid("stone");
@@ -180,16 +182,18 @@ function shapes(l, w, h, flat, before, near, cut) {
 }
 
 // ---------- Material colours ----------
-// What each layer is painted as, where it differs from its part. behind = on the room side of the cavity, so its back shows
-const PAINT = { ply: "ply", subfl: "plywood", egyp: "glassmat", xsheath: "sheath", ncdeck: "deck", wrb: "wrb", bpaper: "bpaper", abi: "abi", under: "under", vcl: "vcl", poly: "poly", cmp: "panel", steel: "cladding", metal: "roofing" };
-const VARY = { brick: 0.2, shingle: 0.3, wood: 0.07, siding: 0.05 }, SHEET = { batt: 24, board: 24, ply: 48, plywood: 48 }; // inches between joints
+// What each layer is painted as, where it differs from its part
+const PAINT = { ply: "ply", subfl: "plywood", zip: "zip", egyp: "glassmat", xsheath: "sheath", ncdeck: "deck", wrb: "wrb", bpaper: "bpaper", abi: "abi", under: "under", vcl: "vcl", poly: "poly", cmp: "panel", steel: "cladding", metal: "roofing" };
+const VARY = { brick: 0.2, shingle: 0.3, wood: 0.07, siding: 0.05 }, 
+  // How tall a sheet is, how long, and where its first end falls. Sheathing ends on a stud, in the lower row of a wall
+  SHEET = { batt: [48], board: [24, 48, 12.75], roofboard: [48, 48, 12.75], ply: [48, 96, 32.75], plywood: [48, 96, 32.75], glassmat: [48, 96, 32.75], sheath: [48, 96, 32.75], deck: [48, 96, 32.75], bpaper: [40] };
 // The soft shade a layer drops on the one behind it, along its cut: a wash that fades out, as a strip w by h stopping at the cut end when given. far = how wide it is,
 // dark = how strong at the cut, core = the darker line in the corner where there is a gap behind the layer, back = how far under it that starts
 export function shade(cut, w, h, far, dark, core = 0, back = 0, end) {
-  const at = [], tone = [], n = Math.ceil(h), on = (cut, y) => cut.curve ? curveAt(cut, y) : cut.c - cut.slope * y, edge = y => on(cut, y), steps = [back ? -0.5 : 0, 0, 0.02, 0.05, 0.1, 0.18, 0.3, 0.45, 0.65, 0.82, 1];
+  const at = [], tone = [], n = Math.ceil(h), edge = y => edgeAt(cut, y), steps = [back ? -0.5 : 0, 0, 0.02, 0.05, 0.1, 0.18, 0.3, 0.45, 0.65, 0.82, 1];
   const point = (y, k) => { // measured square to the cut, not along the wall
     const lean = (edge(y + 0.1) - edge(y - 0.1)) / 0.2, x = edge(y) - back + k * far * Math.hypot(1, lean), q = Math.max(0, k), t = (1 - dark * (1 - q) ** 2) * (1 - core * Math.exp(-q * far / 0.3));
-    at.push(Math.max(0, Math.min(w, end ? on(end, y) : w, x)), y, 0.03); tone.push(1, 1, 1, 1 - t);
+    at.push(Math.max(0, Math.min(w, end ? edgeAt(end, y) : w, x)), y, 0.03); tone.push(1, 1, 1, 1 - t);
   };
   for (let i = 0; i < n; i++) for (let j = 1; j < steps.length; j++) {
     const y = h * i / n, Y = h * (i + 1) / n, k = steps[j - 1], K = steps[j];
@@ -197,27 +201,49 @@ export function shade(cut, w, h, far, dark, core = 0, back = 0, end) {
   }
   return new BufferGeometry().setAttribute("position", new Float32BufferAttribute(at, 3)).setAttribute("color", new Float32BufferAttribute(tone, 4));
 }
-// The round washers that hold insulation boards, two rows to a board and between the straps
-function washers(w, h, cut, over) {
-  const at = every(24, h, 0).flatMap(y => [y + 6, y + 18]).filter(y => y < h - 2).flatMap(y => every(16, w - 2, 8.75).filter(x => x + 2.2 < (!cut ? w : cut.curve ? Math.min(curveAt(cut, y - 1.4), curveAt(cut, y + 1.4)) : cut.c - cut.slope * (y + 1.4)))
-    .filter(x => !over || Math.abs(x + 0.3 - (over.curve ? curveAt(over, y) : over.c - over.slope * y)) > 2.6).map(x => [x, y])); // not half under a sheet lying on them
+// The round washers that hold insulation boards, two rows to a board: between the straps, or on the studs where there are none
+function washers(w, h, cut, over, first) {
+  const at = every(24, h, 0).flatMap(y => [y + 6, y + 18]).filter(y => y < h - 2).flatMap(y => every(16, w - 2, first).filter(x => x + 2.2 < (!cut ? w : Math.min(edgeAt(cut, y - 1.4), edgeAt(cut, y + 1.4))))
+    .filter(x => !over || x + 0.3 - edgeAt(over, y) > 2.6).map(x => [x, y])); // not under a sheet lying on them
   if (!at.length) return [];
   const geo = mergeGeometries(at.map(([x, y]) => new CylinderGeometry(1.25, 1.25, 0.06, 28).rotateX(Math.PI / 2).translate(x, y, 0.03)));
   geo.setAttribute("color", new Float32BufferAttribute(Array(geo.attributes.position.count * 3).fill(1), 3));
   return [{ look: "washer", geo, joints: [] }];
 }
-// The parts of layer l for Material colours. held = show the washers of an insulation board. short = how far the batt stops before its framing does
-export function paintedParts(l, w, h, flat, before, cut, behind, short = 0, held = false) {
-  const parts = shapes(l, w, h, flat, before, undefined, cut).map(p => {
-    const framing = /wood|metal/.test(p.look) && (l.fx || l.frame || L.M[l.m].k === "joist"), look = framing || p.look === "mortar" ? p.look : p.look === "gypsum" && behind ? "kraft" : p.look === "batt" || l.m === "strap" ? p.look : PAINT[l.m] || p.look;
+// The lines between the sheets of a layer, on its face and its cut side. over = the cut of a layer lying on it, second = that one has the same boards
+function jointLines([x, , z, w, , d], look, h, cut, over, second) {
+  const [tall, long, first] = SHEET[look] || [], out = [], front = z + 0.01, edge = y => Math.min(x + w, cut ? edgeAt(cut, y) : x + w), start = y => over ? Math.max(x, edgeAt(over, y)) : x;
+  if (!tall) return out;
+  const from = second ? tall / 2 : tall, one = long === 96 && h < 50.5, tops = every(tall, h - 2, from);
+  for (const y of tops) { const from = start(y), end = edge(y); if (end > from) out.push(from, y, front, end + 0.03, y, front, end + 0.03, y, front, end + 0.03, y, z - d); }
+  // Ends of the sheets, moved half a sheet along in every other row. A floor or roof shows one row of sheathing, whose ends are out of view
+  if (long && !one) [0, ...tops].forEach((y, r, rows) => every(long, x + w - 1, (first + (r % 2 ? long / 2 : 0) + (second ? long / 4 : 0)) % long).forEach(X => {
+    let Y = rows[r + 1] ?? h;
+    while (Y > y && edge(Y) < X) Y -= 0.25;
+    while (Y > y && start(y) > X) y += 0.25;
+    if (Y > y) out.push(X, y, front, X, Y, front);
+  }));
+  return out;
+}
+// The parts of layer l for Material colours. held = show the washers of an insulation board. short = how far the batt stops before its framing does. over = the cut of a layer lying on it
+// Where the layer is: behind = on the room side of the framing, out = outside it, where no membrane is clear, second = under another layer of the same boards,
+// straps = under strapping, rails = an air space with metal cladding on it
+export function paintedParts(l, w, h, flat, before, cut, short, held, over, { behind, out, second, straps, rails }) {
+  const list = rails ? [{ look: "metal", list: every(24, h - 2, 12).map(y => [0, y, 0, w, 1.5, l.t]) }] : shapes(l, w, h, flat, before, undefined, cut);
+  const parts = list.map(p => {
+    const framing = /wood|metal/.test(p.look) && (l.fx || l.frame || rails || L.M[l.m].k === "joist"), look = framing || p.look === "mortar" ? p.look : p.look === "gypsum" && behind ? "kraft" : p.look === "batt" || l.m === "strap" ? p.look : out && /^(vcl|poly)$/.test(l.m) ? "wrb" : PAINT[l.m] || p.look;
     const own = cut && p.look === "batt" ? { ...cut, c: cut.c - short } : cut && p.look === "mortar" ? { ...cut, c: cut.c - 0.03 } : cut;
     if (p.look === "batt" && p.list[0][2] < 0) p.list = p.list.map(([x, y, z, W, H, D]) => [x, y, z - 0.15, W, H, D - 0.15]); // clear of the framing, whose lines would show through
-    const geo = boxes(p.list, own, VARY[look], look === "wood", /batt|board|wood|ply/.test(look)), step = SHEET[look], joints = [];
-    if (step && geo) for (let y = step * (look === "batt" ? 1.6 : 1) % h || step; y < h - 2; y += step) {
-      const [x, , z, W, , D] = p.list[0], end = Math.min(x + W, !own ? w : own.curve ? curveAt(own, y) : own.c - own.slope * y);
-      if (end > x) joints.push(x, y, z + 0.03, end + 0.03, y, z + 0.03, end + 0.03, y, z + 0.03, end + 0.03, y, z - D);
+    const geo = boxes(p.list, own, VARY[look], look === "plywood" ? "always" : look === "wood", /batt|board|wood|ply/.test(look)), joints = geo ? jointLines(p.list[0], l.m === "toprock" ? "roofboard" : look, h, own, over, second) : [];
+    // Between two rows of studs the insulation is three batts deep
+    if (geo && look === "batt" && l.fx?.ft === "dbl") {
+      const side = y => Math.min(p.list[0][0] + p.list[0][3], own ? edgeAt(own, y) : w) + 0.03;
+      for (const z of [-3.5, 3.5 - l.t]) for (let y = 1; y < h - 1; y++) joints.push(side(y), y, z, side(y + 1), y + 1, z);
     }
     return { look, geo, joints };
   }).filter(p => p.geo);
-  return held && /^(board|cavity)$/.test(L.M[l.m].k) ? [...parts, ...washers(w, h, cut, held.c && held)] : parts;
+  // Tape over the seams of sheathing with a membrane, 3 3/4 inches wide
+  const seam = SHEET.ply[2], tape = l.m === "zip" && h > 50 && boxes([[0, 46.1, 0.05, w, 3.8, 0.04], ...(w > seam + 1.9 ? [[seam - 1.9, 0, 0.05, 3.8, 46.1, 0.04]] : [])], cut);
+  if (tape) parts.unshift({ look: "tape", geo: tape, joints: [] });
+  return held && /^(board|cavity)$/.test(L.M[l.m].k) ? [...parts, ...washers(w, h, cut, over, straps ? 8.75 : 16.75)] : parts;
 }
