@@ -128,6 +128,7 @@ Tips:
 5. After drawing, the new shapes are selected. With Group shapes after drawing on, they're grouped first. Both need a recent version of PowerPoint.
 6. Choose None for a gap to put cells edge to edge.
 7. Column ratio and Row ratio make unequal columns and rows. Type `2:1:1` for a first column twice as wide as the other two. The number of parts sets Columns or Rows, and changing the count by hand clears the ratio.
+8. Fit crops pictures to fill their cells and never stretches them. It trims from Crop position in Images, the centre unless you change it, and never brings back what you cropped out by hand. Trying another grid starts again from what showed before, until the panel closes. To keep a head or a tower in view, select the picture and click a Crop position. The next grid keeps that choice, and pictures fitted for the first time start from the last one clicked. This replaces the slide with an edited copy, as Size does when it crops. With Crop pictures to fit off, or if you cancel that message, each picture stays whole and in proportion inside its cell. A group takes its cell's size as a whole, so ungroup a photo and its caption first.
 
 ### Position
 
@@ -159,7 +160,7 @@ Moves each selected shape's top left corner to the nearest line.
 
 1. Guides: the guides you see on the slide. That covers presentation guides (the ones you can drag on any slide, which a template usually brings with it) and guides in the current slide's layout and master. "Snap all four edges" also moves the right and bottom edges to the nearest guide.
 2. Columns: the column and row corners of the grid. "Resize to the cells it covers" also sizes the shape to span whole cells.
-3. Steps: every `g` from the grid area's top left. Can snap all four edges.
+3. Steps: every `g` from the grid area's top left. Can snap all four edges. When Snap changes a picture's frame shape, the picture is cropped the way Fit selection does it.
 4. With Guides chosen, the More level reports the guides: how many there are, their spacing, any that sit slightly off the pattern, for example "8.34722 in (1 pt right)", and where they were found. Use for grid sets the grid spacing and the grid area's left and top from the guides at full precision. Read again refreshes them after you move, add or remove guides.
 
 Guides from, at the More level, picks Presentation, Template or Both (the default). Presentation guides are read from a read only copy of the open file, so they're never changed, and only the parts of the copy that hold them are fetched. The guides found, presentation and template, are saved with the presentation, so the report shows them when you reopen the panel or the file, and snapping doesn't read the file again. Click Read again after moving guides. Template guides come from the same read, or from a copy of the slide when only Template is chosen, and are saved for each layout. If PowerPoint won't hand over the file, presentation guides can't be checked, and the report says so.
@@ -213,7 +214,7 @@ Puts pictures into shapes like a picture placeholder, and moves or resets their 
 | Level | Shows |
 | --- | --- |
 | Basic | Paste into shape, Crop position, Reset crop |
-| More | Crop pictures to fit (used by Size), Resolution |
+| More | Crop pictures to fit (used by Size, Fit selection and Snap), Resolution |
 
 Tips:
 
@@ -614,7 +615,7 @@ js/tools/animate.js      Animation tool (custom effects, stagger, presets, captu
 js/tools/images.js       Images tool (paste into shape, crop position, reset crop)
 js/tools/typography.js   Typography tool (spacing, kerning, baseline, margins, autofit)
 js/rebuild.js            In-memory slide rebuild used to crop pictures and make copies, plus zip reading and the shared theme cache
-js/crop.js               Picture cropping for Size
+js/crop.js               Picture cropping for Size, Grid Fit and Snap
 js/picture.js            Reading, resizing and crop maths for pictures, shared by Images and Elements
 js/review.js             Update all: scan the slides, review linked items and lookalikes, apply, shared by Text styles and Shape styles
 js/styleeditor.js        Style list rows and the style editor frame (name, Cancel, Save, Duplicate, Delete), shared by Text styles, Shape styles, Tables and Charts

@@ -15,6 +15,8 @@
     else { var y = 1 - ia / fa; c.t = y * f.y; c.b = y - c.t; }
     return c;
   }
+  // Crop position i, 0 to 8 in reading order, as { x, y } from 0 to 1
+  function factors(i) { return { x: (i % 3) / 2, y: Math.floor(i / 3) / 2 }; }
   // Moves an existing crop to position f, keeping how much is cropped each way
   function movedCrop(c, f) {
     var x = c.l + c.r, y = c.t + c.b;
@@ -111,5 +113,5 @@
   }
 
   ST.picture = { imageOf: imageOf, isCmyk: isCmyk, capped: capped, capFactor: capFactor, shrunkText: shrunkText, allowCompress: allowCompress,
-                 coverCrop: coverCrop, movedCrop: movedCrop, uncroppedBox: uncroppedBox };
+                 coverCrop: coverCrop, movedCrop: movedCrop, factors: factors, uncroppedBox: uncroppedBox };
 })();
