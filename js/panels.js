@@ -391,6 +391,7 @@
     items.push({ label: "Share settings", action: function () { ST.openShare(); } });
     items.push({ label: "Keyboard shortcuts", action: function () { ST.shortcuts.show(); } });
     if (ST.chartCore) items.push({ label: "Test charts on this slide", action: function () { ST.chartCore.testRebuild(); } });
+    items.push({ label: "Check this PowerPoint", action: function () { ST.selfcheck.show(); } });
     items.push({ label: "Ask before replacing a slide again", action: function () { ST.resetSwapConfirm(); ST.toast("Slide Tools will ask before cropping pictures or making copies."); } });
     items.push({ label: "Reset panel arrangement", action: function () {
       layout = { order: defaultOrder(), levels: {}, folded: {}, hidden: {}, pinned: {}, open: "layout", stacked: false, noAutoOpen: false, v: LAYOUT_VERSION };

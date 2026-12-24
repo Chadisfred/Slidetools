@@ -76,6 +76,7 @@ Click a button to open that tool. The other tools close, so there is little scro
 3. Show all tools in one list, in the settings menu, brings back the stacked view, where each tool folds and unfolds on its own.
 4. Plain numbers are steps of g, in the settings menu, makes a plain number in Size, Position and Copies mean steps of g instead of inches, so `1.5` is `1.5g` and `w+1` is the width plus one step. Numbers that multiply stay plain (`w*2` doubles), typed units such as `1in` or `12pt` always win, and the readouts and ruler show g first with inches in their tooltips.
 5. Measure to the outline, in the settings menu, makes Size, Snap and Grid Fit work with the box you see. PowerPoint centres an outline on the edge, so a 1 pt outline shows 0.5 pt outside each side. With this on, a typed size and a snapped edge include the outline. Grid's Draw on slide makes shapes without outlines unless Draw without outlines is turned off.
+6. Check this PowerPoint, in the settings menu, tries turning, outlines, snapping, placing a picture and cropping on a scratch slide, removes the slide and lists what passed, with the versions, to copy. Scripts get the same results from `ST.selfcheck.run()`.
 
 Every tool header has the same controls:
 
@@ -619,6 +620,7 @@ js/styleeditor.js        Style list rows and the style editor frame (name, Cance
 js/clone.js              Copy maths and slide edits for Copies
 js/shortcuts.js          Keyboard shortcuts: names each action and connects it to the tools
 js/update.js             Versions and updates in the settings menu
+js/selfcheck.js          Check this PowerPoint in the settings menu: tries the real PowerPoint on a scratch slide
 js/tools/corners.js      Corners tool
 js/tools/arrange.js      Position tool (id arrange: align, distribute, nudge, swap, copy and paste position)
 js/tools/match.js        Select similar tool (id match)

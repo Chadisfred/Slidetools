@@ -1,10 +1,11 @@
 /* A simulated PowerPoint for the test suite. Loaded in place of office.js by tests/run.js.
 
-   Two decks:
+   Three decks:
      text     (default) two slides of text boxes, a card shape and two tables, with tags
      picture  window.__deck = "picture": one slide exported from tests/fixtures/slide.b64,
               with a rectangle, lines and pictures, for the tools that rebuild a slide.
               With window.__fixture set to the charts export, it also has the two charts.
+     live     two slides that keep what they are given, described where it is made
 
    window.__count counts PowerPoint runs, syncs, slide exports, inserts and deletes, so
    checks can hold each action to a budget. window.__m is the deck, for checks to read. */
@@ -201,6 +202,111 @@ if (window.__deck === "picture") (function(){
   window.__m.slides.forEach(function(sl){ sl.themeColorScheme={getThemeColor:function(k){ return {value:map[k]}; }}; sl.slideMaster={id:'m1',load:function(){}}; sl.exportAsBase64=function(){ window.__count.exports++; return {value:window.__fixture}; }; });
 })();
 
+})();
+(function(){
+  // A third deck, window.__deck = "live", for checks that need PowerPoint to keep what it is given.
+  // Its slides hold plain rectangles and pictures, exports are written from them and inserts read
+  // back into them. Like Office, reading a property that wasn't loaded throws, and an inserted slide
+  // gets a new id. window.__live sets faults: api (highest version), swapTurned (a
+  // turned shape's frame is reported as you see it), refuse (a method name that fails), onSync (runs at each sync, which waits for what it returns).
+  if (window.__deck !== "live") return;
+  var L = window.__live = window.__live || {}, n = 0, EMU = 12700, R = function () { return ST.rebuild; };
+  var M = window.__m = { slides: [], sel: { slides: [], shapes: [] }, add: function (shapes) { var s = { id: "live" + (++n), shapes: [] }; (shapes || []).forEach(function (x) { s.shapes.push(rect(x, s.shapes)); }); M.slides.push(s); return s; } };
+  // A shape id is only unique on its slide, as in PowerPoint
+  function rect(o, on) { return Object.assign({ id: String(on.length + 2), type: "GeometricShape", name: "", left: 0, top: 0, width: 72, height: 72, rotation: 0, line: null, text: "", crop: null, media: null }, o); }
+  function fail(code) { var e = new Error(code); e.code = code; return e; }
+  function refuse(name) { if (L.refuse === name) throw fail("GeneralException"); }
+  function xml(s) {
+    var S = R().shapes;
+    return '<p:sld xmlns:p="' + R().NS_P + '" xmlns:a="' + R().NS_A + '" xmlns:r="' + R().NS_R_DOC + '"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' + s.shapes.map(function (x, i) {
+      var b = { x: x.left, y: x.top, w: x.width, h: x.height };
+      if (x.type === "Image") {
+        var c = x.crop, src = c ? '<a:srcRect l="' + Math.round(c.l * 1e5) + '" t="' + Math.round(c.t * 1e5) + '" r="' + Math.round(c.r * 1e5) + '" b="' + Math.round(c.b * 1e5) + '"/>' : "";
+        return S.picture(i + 2, x.name, b, "rIdP" + i).replace("<a:stretch>", src + "<a:stretch>");
+      }
+      return S.sp(i + 2, x.name, b, { rot: x.rotation ? x.rotation * 60000 : 0, line: x.line ? { w: x.line.weight, c: R().colourXml(x.line.color) } : null });
+    }).join("") + "</p:spTree></p:cSld></p:sld>";
+  }
+  function write(s) {
+    var enc = new TextEncoder(), files = [{ name: "[Content_Types].xml", bytes: enc.encode('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>') }, { name: "ppt/slides/slide1.xml", bytes: enc.encode(xml(s)) }];
+    var rels = s.shapes.map(function (x, i) {
+      if (x.type !== "Image") return "";
+      files.push({ name: "ppt/media/image" + i + ".png", bytes: x.media });
+      return '<Relationship Id="rIdP' + i + '" Type="' + R().NS_R_DOC + '/image" Target="../media/image' + i + '.png"/>';
+    }).join("");
+    files.push({ name: "ppt/slides/_rels/slide1.xml.rels", bytes: enc.encode('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + rels + "</Relationships>") });
+    return R().bytesToB64(R().writeZip(files));
+  }
+  function readBack(b64) {
+    return ST.zip.readZip(ST.zip.b64ToBytes(b64), function () { return true; }).then(function (files) {
+      var get = function (name) { return files.filter(function (f) { return f.name === name; })[0]; };
+      var doc = new DOMParser().parseFromString(get("ppt/slides/slide1.xml").text, "application/xml"), rels = R().relations(get("ppt/slides/_rels/slide1.xml.rels").text);
+      if (doc.getElementsByTagName("parsererror").length) throw fail("InvalidArgument");
+      var tree = doc.getElementsByTagNameNS(R().NS_P, "spTree")[0];
+      return Array.prototype.filter.call(tree.childNodes, function (el) { return el.localName === "sp" || el.localName === "pic"; }).map(function (el) {
+        var b = R().readBox(el), pic = el.localName === "pic", ln = R().kid(R().kid(el, R().NS_P, "spPr"), R().NS_A, "ln"), rid = pic && el.getElementsByTagNameNS(R().NS_A, "blip")[0].getAttributeNS(R().NS_R_DOC, "embed");
+        return rect({ id: R().cNvPr(el).getAttribute("id"), type: pic ? "Image" : "GeometricShape", name: R().cNvPr(el).getAttribute("name"), left: b.left, top: b.top, width: b.width, height: b.height, rotation: b.rot,
+          line: ln && ln.getAttribute("w") > 0 ? { weight: ln.getAttribute("w") / EMU, color: "#000000" } : null, crop: pic ? R().readCrop(el) : null,
+          media: pic ? get(R().resolvePath("ppt/slides/slide1.xml", rels.filter(function (r) { return r.id === rid; })[0].target)).bytes : null }, []);
+      });
+    });
+  }
+  function context() {
+    var jobs = [];
+    // An object whose props can only be read once loaded and synced
+    function proxy(props, get, set, more) {
+      var have = {}, o = Object.assign({ load: function (what) {
+        String(what).split(",").forEach(function (p) { p = p.trim(); if (props.indexOf(p) < 0) throw fail("InvalidArgument"); jobs.push(function () { have[p] = get(p); }); });
+      } }, more);
+      props.forEach(function (p) { Object.defineProperty(o, p, { get: function () { if (!(p in have)) throw fail("PropertyNotLoaded"); return have[p]; }, set: function (v) { have[p] = v; jobs.push(function () { set(p, v); }); } }); });
+      return o;
+    }
+    function shape(find) {
+      var line = proxy(["visible", "weight", "color"], function (p) { var l = find().line; return p === "visible" ? !!l : l ? l[p] : p === "weight" ? 0 : ""; }, function (p, v) { var s = find(); s.line = s.line || { weight: 1, color: "#000000" }; s.line[p] = v; });
+      return proxy(["id", "type", "name", "left", "top", "width", "height", "rotation"], function (p) {
+        var s = find(), d = (s.width - s.height) / 2;
+        if (L.swapTurned && s.rotation === 90) { if (p === "width") return s.height; if (p === "height") return s.width; if (p === "left") return s.left + d; if (p === "top") return s.top - d; }
+        return s[p];
+      }, function (p, v) { refuse(p); find()[p] = v; }, { lineFormat: line, textFrame: { textRange: { set text(v) { jobs.push(function () { find().text = v; }); } } } });
+    }
+    function list(all, make, more) {
+      var items = null;
+      var o = Object.assign({ load: function (what) {
+        var props = what.split(",").map(function (p) { return p.trim().replace(/^items\//, ""); }).join(",");
+        jobs.push(function () { items = all().map(function (x) { return make(function () { return x; }); }); var later = jobs; jobs = []; items.forEach(function (i) { i.load(props); }); jobs.forEach(function (j) { j(); }); jobs = later; });
+      } }, more);
+      Object.defineProperty(o, "items", { get: function () { if (!items) throw fail("PropertyNotLoaded"); return items; } });
+      return o;
+    }
+    function slide(find) {
+      var shapes = list(function () { return find().shapes; }, shape, { addGeometricShape: function (kind, b) { var made = null; jobs.push(function () { refuse("addGeometricShape"); made = rect(b, find().shapes); find().shapes.push(made); }); return shape(function () { return made; }); } });
+      return proxy(["id"], function () { return find().id; }, null, { shapes: shapes,
+        setSelectedShapes: function (ids) { jobs.push(function () { M.sel.shapes = ids.slice(); }); },
+        exportAsBase64: function () { window.__count.exports++; var out = {}; jobs.push(function () { out.value = write(find()); }); return out; },
+        delete: function () { jobs.push(function () { refuse("delete"); window.__count.deletes++; var s = find(); M.slides = M.slides.filter(function (x) { return x !== s; }); if (M.sel.slides[0] === s.id) M.sel = { slides: [M.slides[0].id], shapes: [] }; }); } });
+    }
+    function byId(id) { return function () { var s = M.slides.filter(function (x) { return x.id === id; })[0]; if (!s) throw fail("ItemNotFound"); return s; }; }
+    return { presentation: {
+      tags: { add: function () {}, getItemOrNullObject: function () { return { isNullObject: true, load: function () {} }; } },
+      slides: list(function () { return M.slides; }, slide, { getItem: function (id) { return slide(byId(id)); }, add: function () { jobs.push(function () { refuse("add"); M.add(); }); } }),
+      getSelectedSlides: function () { return list(function () { return M.slides.filter(function (s) { return M.sel.slides.indexOf(s.id) >= 0; }); }, slide); },
+      getSelectedShapes: function () { return list(function () { return byId(M.sel.slides[0])().shapes.filter(function (s) { return M.sel.shapes.indexOf(s.id) >= 0; }); }, shape); },
+      setSelectedSlides: function (ids) { jobs.push(function () { byId(ids[0])(); M.sel = { slides: ids.slice(), shapes: [] }; }); },
+      insertSlidesFromBase64: function (b64, o) {
+        window.__count.inserts++;
+        jobs.push(function () { refuse("insert"); return readBack(b64).then(function (shapes) { M.slides.splice(M.slides.indexOf(byId(o.targetSlideId)()) + 1, 0, { id: "live" + (++n), shapes: shapes }); }); });
+      }
+    }, sync: function () {
+      var now = jobs; jobs = [];
+      return now.reduce(function (p, j) { return p.then(j); }, Promise.resolve()).then(function () { return L.onSync && L.onSync(M); });
+    } };
+  }
+  window.PowerPoint = { run: function (task) { return Promise.resolve().then(function () { return task(context()); }); } };
+  Office.context.requirements.isSetSupported = function (name, v) { return name !== "PowerPointApi" || +v.split(".")[1] <= (L.api || 10); };
+  Office.context.diagnostics = { host: "PowerPoint", platform: "PC", version: "16.0.19000.20000" };
+  M.add([{ name: "Title", left: 40, top: 40, width: 400, height: 60 }, { name: "Photo", type: "Image", left: 100, top: 150, width: 200, height: 100, media: new Uint8Array([1, 2, 3]) }]);
+  M.add([{ name: "Turned label", left: 60, top: 60, width: 200, height: 30, rotation: 90, line: { weight: 3, color: "#003366" } }]);
+  M.sel = { slides: [M.slides[0].id], shapes: [M.slides[0].shapes[1].id] };
 })();
 (function(){
   // Counters: every run, and every sync inside it
