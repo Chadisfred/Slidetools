@@ -58,7 +58,7 @@ Ask IT to deploy `slidetools-manifest.xml` from the Microsoft 365 admin center u
 
 ## Using the panel
 
-Under the title, a dark ruler shows the selected shape's size in inches and in steps of g, such as `2.778 × 1.389 in` and `≈6.61g × ≈3.31g`, over tick marks spaced at g. The numbers count to the new size when a shape changes. With several shapes selected it shows how many.
+Under the title, a ruler shows the selected shape's size in inches and in steps of g, such as `2.778 × 1.389 in` and `≈6.61g × ≈3.31g`, over tick marks spaced at g. The numbers count to the new size when a shape changes. With several shapes selected it shows how many.
 
 The tools sit in four groups. Pick a group, then a tool. Opening a tool any other way shows its group. The icons come from Lucide (see THIRD-PARTY-NOTICES.md):
 

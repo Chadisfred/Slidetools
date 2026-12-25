@@ -2,6 +2,12 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.33.1] 2026-12-25
+
+### Changed
+
+1. The size readout at the top of the panel is a plain card like the rest of the panel, in light and dark. The amber gradient is gone, and amber stays on the tick marks.
+
 ## [4.33.0] 2026-12-24
 
 ### Added

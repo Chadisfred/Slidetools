@@ -14,7 +14,7 @@
   --accent-soft: #F1F1EE;
   --accent-line: #BDBBB4;
   --on-accent: #FFFFFF;
-  --amber: #FFB52E;
+  --amber: #B87400;
   --toast: #171715;
   --danger: #C62828;
   --ok: #1E7F3C;
@@ -45,6 +45,7 @@
   --accent-soft: #30302C;
   --accent-line: #6B6962;
   --on-accent: #171715;
+  --amber: #FFB52E;
   --toast: #3A3A35;
   --danger: #FF6B63;
   --ok: #4CC26B;
@@ -101,23 +102,19 @@ svg { display: block; }
 }
 .topbar h1 { font-family: var(--display); font-size: 14px; font-weight: 500; flex: 1 0 auto; white-space: nowrap; }
 .topbar .pill { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; padding: 0; }
-/* The live ruler, the one rich surface: a dark amber readout when a shape is selected, with ticks at g */
+/* The live ruler: a card like the others, with ticks at g that turn amber when a shape is selected */
 .ruler {
-  flex: 1 0 100%; position: relative; isolation: isolate; overflow: hidden;
+  flex: 1 0 100%; position: relative;
   display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; justify-content: space-between; gap: 2px 12px;
   margin-top: 4px; padding: 16px 16px 24px; min-height: 80px; border-radius: 16px;
   background: var(--card); box-shadow: var(--lift); font-variant-numeric: tabular-nums;
 }
-.ruler::before { content: ""; position: absolute; z-index: -1; inset: 0; opacity: 0; transition: opacity 0.3s var(--ease);
-  background: radial-gradient(90% 170% at 100% 0, #7A4D0C, rgba(74, 48, 14, 0.75) 38%, transparent 76%), #141413; }
 .ruler::after { --major: var(--off); --minor: var(--field-line); content: ""; position: absolute; left: 16px; right: 16px; bottom: 0; height: 12px;
   background: repeating-linear-gradient(90deg, var(--major) 0 1px, transparent 1px calc(var(--tick, 12px) * 4)), repeating-linear-gradient(90deg, var(--minor) 0 1px, transparent 1px var(--tick, 12px)) 0 100% / 100% 8px no-repeat; }
-.ruler:has(.ruler-in)::before { opacity: 1; }
-.ruler:has(.ruler-in)::after { --major: var(--amber); --minor: rgba(255, 255, 255, 0.4); }
-.ruler-in { font-family: var(--display); font-size: 24px; line-height: 32px; color: #FFFFFF; }
+.ruler:has(.ruler-in)::after { --major: var(--amber); }
+.ruler-in { font-family: var(--display); font-size: 24px; line-height: 32px; }
 .ruler b { font-weight: 400; }
-.ruler-g { font-size: 13px; color: var(--amber); }
-.ruler-note { font-size: 13px; color: var(--muted); }
+.ruler-g, .ruler-note { font-size: 13px; color: var(--muted); }
 .pill {
   font-size: 12px; color: var(--muted); background: var(--card);
   border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px;
