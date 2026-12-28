@@ -3,15 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- Scripts run only from this site and Microsoft's Office library. style-src allows inline styles, which the panel sets. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://appsforoffice.microsoft.com https://ajax.aspnetcdn.com/ajax/3.5/MicrosoftAjax.js; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.microsoft.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Assembly builder</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-<link rel="stylesheet" href="css/builder.css?v=4.33.1">
+<link rel="stylesheet" href="css/builder.css?v=4.33.2">
 </head>
 <body>
 <div id="root"></div>
-<script src="js/core.js?v=4.33.1"></script>
-<script src="js/assemblylib.js?v=4.33.1"></script>
-<script src="js/assembly.js?v=4.33.1"></script>
-<script type="module" src="js/builder/app.js?v=4.33.1"></script>
+<script src="js/core.js?v=4.33.2"></script>
+<script src="js/assemblylib.js?v=4.33.2"></script>
+<script src="js/assembly.js?v=4.33.2"></script>
+<script type="module" src="js/builder/app.js?v=4.33.2"></script>
 </body>
 </html>

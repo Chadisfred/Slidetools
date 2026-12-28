@@ -19,7 +19,9 @@ if not errorlevel 1 (
 )
 
 reg delete "%ST_KEY%" /v SlideTools /f >nul 2>nul
-if exist "%ST_DIR%" rmdir /s /q "%ST_DIR%"
+rem Only the install file goes, and the folder when nothing else is in it.
+if exist "%ST_DIR%\slidetools-manifest.xml" del /f /q "%ST_DIR%\slidetools-manifest.xml"
+rmdir "%ST_DIR%" 2>nul
 
 tasklist /FI "IMAGENAME eq POWERPNT.EXE" 2>nul | find /I "POWERPNT.EXE" >nul
 if errorlevel 1 (

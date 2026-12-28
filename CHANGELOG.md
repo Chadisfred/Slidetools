@@ -2,6 +2,14 @@
 
 All notable changes to Slide Tools are listed here, newest first. Version numbers follow [Semantic Versioning](https://semver.org/): a major number for changes to how the panel is organised, a minor number for new features and a patch number for fixes.
 
+## [4.33.2] 2026-12-28
+
+### Fixed
+
+1. Values saved in a presentation or carried by a settings code are checked before the panel and the assembly builder use them.
+2. The panel and the assembly builder run scripts only from this site and Microsoft's Office library.
+3. The uninstaller removes only the add-in's install file, and its folder when nothing else is in it. Before, it deleted everything in the folder.
+
 ## [4.33.1] 2026-12-25
 
 ### Changed

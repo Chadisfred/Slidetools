@@ -362,7 +362,7 @@
   function textStyleOptions(value) {
     var opts = textStyles().map(function (t) { return [String(t.id), t.name]; });
     return '<select id="ssText"><option value="">Leave text alone</option>' +
-      opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(value) === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select>";
+      opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(value) === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select>";
   }
 
   function fields(p) {
@@ -475,7 +475,7 @@
     } else css += "background:transparent;";
     if (p.lineVisible !== false && (p.lineColor || p.lineWeight)) {
       var dash = p.lineDash && p.lineDash !== "Solid" ? (/Dot$/.test(p.lineDash) ? "dotted" : "dashed") : (p.lineStyle && p.lineStyle !== "Single" ? "double" : "solid");
-      css += "border:" + Math.max(1, Math.min(4, p.lineWeight || 1)) + "px " + dash + " " + (p.lineColor || "#888") + ";";
+      css += "border:" + Math.max(1, Math.min(4, p.lineWeight || 1)) + "px " + dash + " " + (norm(p.lineColor) || "#888") + ";";
     } else css += "border:1px dashed var(--field-line);";
     if (has(p.radius)) css += "border-radius:" + Math.min(6, p.radius / 4) + "px;";
     return css;
