@@ -1132,11 +1132,11 @@
 
   function tile(P) {
     var L = P.lines, w = 30, y = [4, 10, 15, 20, 25];
-    function ln(spec, y1, x1, x2) { return spec.on ? '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y1 + '" stroke="' + spec.c + '" stroke-width="' + Math.max(0.5, Math.min(2, spec.w * 1.4)) + '"/>' : ""; }
-    var band = P.band.on ? '<rect x="8" y="10" width="7" height="15" fill="' + P.band.color + '"/><rect x="22" y="10" width="7" height="15" fill="' + P.band.color + '"/>' : "";
+    function ln(spec, y1, x1, x2) { return spec.on ? '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y1 + '" stroke="' + esc(spec.c) + '" stroke-width="' + Math.max(0.5, Math.min(2, spec.w * 1.4)) + '"/>' : ""; }
+    var band = P.band.on ? '<rect x="8" y="10" width="7" height="15" fill="' + esc(P.band.color) + '"/><rect x="22" y="10" width="7" height="15" fill="' + esc(P.band.color) + '"/>' : "";
     return '<svg viewBox="0 0 ' + w + ' 28" width="34" height="30">' + band +
       ln(L.header, y[1], 1, 29) + ln(L.row, y[2], 8, 29) + ln(L.group, y[3], 1, 29) + ln(L.bottom, y[4], 1, 29) +
-      (L.vertical.on ? '<line x1="22" y1="2" x2="22" y2="25" stroke="' + L.vertical.c + '" stroke-width="0.5"/>' : "") + "</svg>";
+      (L.vertical.on ? '<line x1="22" y1="2" x2="22" y2="25" stroke="' + esc(L.vertical.c) + '" stroke-width="0.5"/>' : "") + "</svg>";
   }
   function summary(P) {
     return [P.fonts.body.name || "Body font", P.band.on ? "bands " + P.band.color : "no bands", "padding " + P.pad.all + " pt"].join(", ");
@@ -1145,7 +1145,7 @@
   function render() {
     if (!editor.render()) return;
     var sel = $("tblInsertStyle"), keep = sel.value;
-    sel.innerHTML = styles.map(function (s) { return '<option value="' + s.id + '">' + esc(s.name) + "</option>"; }).join("");
+    sel.innerHTML = styles.map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.name) + "</option>"; }).join("");
     if (keep && byId(Number(keep))) sel.value = keep;
     renderRoles();
   }
@@ -1154,7 +1154,7 @@
   function textStyleSelect(id, value) {
     var list = ST.textStyles ? ST.textStyles.list() : [];
     return '<select id="' + id + '"><option value="">Set below</option>' + list.map(function (t) {
-      return '<option value="' + t.id + '"' + (String(value) === String(t.id) ? " selected" : "") + ">" + esc(t.name) + "</option>";
+      return '<option value="' + esc(t.id) + '"' + (String(value) === String(t.id) ? " selected" : "") + ">" + esc(t.name) + "</option>";
     }).join("") + "</select>";
   }
   var onOff = ST.ui.onOff, colorField = function (id, value) { return ST.ui.colourField(id, value); };

@@ -602,8 +602,8 @@
     return bits.join(", ");
   }
   function sampleStyle(f) {
-    var css = "color:" + f.color + ";";
-    if (f.name) css += "font-family:'" + String(f.name).replace(/'/g, "") + "',sans-serif;";
+    var css = "color:" + ST.color.norm(f.color) + ";";
+    if (f.name) css += "font-family:'" + String(f.name).replace(/['\\\n\r\f]/g, "") + "',sans-serif;";
     if (f.bold) css += "font-weight:700;";
     if (f.italic) css += "font-style:italic;";
     if (f.underline && f.underline !== "None") css += "text-decoration:underline;";

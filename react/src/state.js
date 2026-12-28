@@ -19,7 +19,8 @@ function answer(S) { Object.assign(S, { type: L.typeOf(S.A), layers: L.build(S.A
 // What the panel left for the window: the last assembly, the text size, the deck's body font and the grid area (js/tools/assembly.js)
 function handed() { try { return JSON.parse(localStorage.getItem("slideToolsAssembly")) || {}; } catch { return {}; } }
 // Where the panel will place it: the grid area, or the slide less half an inch
-const AREA = handed().area || { x: 36, y: 36, w: 888, h: 468 };
+// The area comes from the deck and goes into the page, so it must be four numbers
+const given = handed().area, AREA = given && ["x", "y", "w", "h"].every(k => Number.isFinite(given[k])) ? given : { x: 36, y: 36, w: 888, h: 468 };
 
 function first() {
   const { st, pt, font } = handed(), extra = { font: font || "", ...(pt && { pt: String(pt) }) };

@@ -342,7 +342,7 @@
 
   // ---------- Image fade helpers ----------
   var fadeFile = null; // the picture chosen in the panel, kept until another is chosen
-  function hexOf(slot) { return /^#/.test(slot) ? slot : themeHex[slot] || null; }
+  function hexOf(slot) { return /^#[0-9a-f]{6}$/i.test(slot) ? slot : themeHex[slot] || null; }
   // Dark headline on a light colour, white on a dark one. Unknown colours get dark text.
   function titleDark(S) {
     if (S.elFdText === "dark") return true;
@@ -538,7 +538,7 @@
     return '<svg viewBox="0 0 60 72"><rect x="10" y="16" width="3" height="40" fill="' + c + '"/><text x="18" y="38" font-family="Segoe UI, Arial, sans-serif" font-weight="700" font-size="20" fill="' + c + '">75%</text><rect x="18" y="44" width="26" height="3" fill="#333"/><rect x="18" y="50" width="32" height="2" fill="' + t + '"/></svg>';
   }
   function renderKinds() {
-    var box = $("elKinds"), hex = /^#/.test(ST.state.elColor) ? ST.state.elColor : themeHex[ST.state.elColor];
+    var box = $("elKinds"), hex = hexOf(ST.state.elColor);
     box.innerHTML = "";
     KINDS.forEach(function (k) {
       var b = document.createElement("button");

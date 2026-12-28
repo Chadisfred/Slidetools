@@ -84,6 +84,8 @@
   }
 
   // ---------- Saving and loading ----------
+  // Colours from a deck or a settings code go into the page, so anything but a #RRGGBB hex is left out
+  function cleaned(list) { return (Array.isArray(list) ? list : []).filter(function (c) { return c && /^#[0-9a-f]{6}$/i.test(c.hex); }); }
   // Read the first time anything needs them: this tool, Elements, or a style editor's colour
   // picker. Text styles come along, since colouring styled text keeps its link.
   var loading = null;
@@ -115,7 +117,7 @@
         });
       });
     }).catch(function () { /* theme colours stay empty */ });
-    var listStep = ST.tagStore.get(STORE_KEY).then(function (v) { palette = v || []; }, function () {
+    var listStep = ST.tagStore.get(STORE_KEY).then(function (v) { palette = cleaned(v); }, function () {
       ST.toast("Couldn't read the colours saved in this presentation.", true);
     });
     loading = Promise.all([themeStep, listStep]).then(function () { loaded = true; render(); return palette; });
@@ -487,5 +489,5 @@
   });
 
   // Exposed for testing only
-  ST._colours = { swap: swap, noFill: noFill, noOutline: noOutline, setWeight: setWeight, get: function () { return palette; }, theme: function () { return theme; }, template: function () { return template; }, put: function (list) { palette = list; loaded = true; loading = Promise.resolve(list); return save(); }, ensure: function () { return ensure(); } };
+  ST._colours = { swap: swap, noFill: noFill, noOutline: noOutline, setWeight: setWeight, get: function () { return palette; }, theme: function () { return theme; }, template: function () { return template; }, put: function (list) { palette = cleaned(list); loaded = true; loading = Promise.resolve(list); return save(); }, ensure: function () { return ensure(); } };
 })();
