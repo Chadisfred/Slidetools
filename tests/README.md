@@ -21,8 +21,20 @@ Add part of a check's name to run only matching checks, for example `node tests/
 - `mock-office.js` stands in for PowerPoint. It has three decks: text boxes, shapes and tables (the default), a picture deck for the tools that rebuild a slide, and `live`, which keeps the shapes it is given, writes them into its exports, and throws when a property is read without being loaded, as PowerPoint does. It counts PowerPoint runs, syncs, slide exports, inserts and deletes.
 - `fixtures/` holds the small decks the simulated PowerPoint exports, as base64. `text-style-font.json` is a plain text style font that checks share (`t.FX.font` in a check, `__fx.font` in the page).
 - `checks/` holds the checks, one file per area.
-- `validate/` is described below.
+- `fuzz/` and `validate/` are described below.
 - `checks/16-release.js` fails when a file in `taskpane.html` lacks the `?v=` of `version.json`, when a script in `js/` is never loaded, or when the newest changelog entry is another version.
+
+To run the checks side by side, start one run for each file, such as `ls tests/checks | sed 's/\.js$//' | xargs -P4 -I{} node tests/run.js {}`.
+
+## Looking for crashes
+
+`fuzz/random-use.js` uses each tool with random selections, odd values and random clicks, and fails when the panel's code crashes or shows `NaN` or `undefined`. It is not part of `npm test`. Each check is one seed, and a seed always gives the same steps, so a failure can be run again on its own.
+
+```bash
+CHECKS=fuzz SEED=1 RUNS=40 node tests/run.js
+```
+
+A crash that is fixed gets its own check in `checks/`.
 
 ## Checking the slide files
 
