@@ -2,3 +2,4 @@ node_modules/
 tests/validate/bin/
 tests/validate/obj/
 slides/
+/look/

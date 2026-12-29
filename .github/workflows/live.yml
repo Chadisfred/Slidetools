@@ -1,0 +1,31 @@
+name: Published site
+
+# After each publish, and when the check itself changes
+on:
+  workflow_run:
+    workflows: [pages build and deployment]
+    types: [completed]
+  pull_request:
+    paths: [tests/live.js, .github/workflows/live.yml]
+  workflow_dispatch:
+
+concurrency:
+  group: live-${{ github.event_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/live.js
