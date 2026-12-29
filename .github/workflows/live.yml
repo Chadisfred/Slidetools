@@ -1,10 +1,9 @@
 name: Published site
 
-# After each publish, and when the check itself changes
+# On each push to main, which also starts the publish (live.js waits for it), and when the check itself changes
 on:
-  workflow_run:
-    workflows: [pages build and deployment]
-    types: [completed]
+  push:
+    branches: [main]
   pull_request:
     paths: [tests/live.js, .github/workflows/live.yml]
   workflow_dispatch:

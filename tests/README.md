@@ -44,7 +44,7 @@ The simulated PowerPoint accepts what we wrote it to accept. `office-api.js` com
 
 ## Checking the published site
 
-`live.js` compares every published file with this folder, then opens the panel and the assembly builder from the site with Microsoft's real Office library. GitHub runs it after each publish, as "Published site".
+`live.js` compares every published file with this folder, then opens the panel and the assembly builder from the site with Microsoft's real Office library. GitHub runs it on each push to main, as "Published site", and it waits up to five minutes for the publish to finish.
 
 ## Looking for crashes
 

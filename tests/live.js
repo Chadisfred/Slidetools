@@ -1,6 +1,6 @@
 // Checks the published add-in: every file is the one in this folder, and the panel and the assembly builder open
 // with Microsoft's real Office library. Outside PowerPoint the panel runs in preview mode, so nothing touches a deck.
-// Usage: node tests/live.js [address]. GitHub runs it after each publish (.github/workflows/live.yml).
+// Usage: node tests/live.js [address]. GitHub runs it on each push to main (.github/workflows/live.yml).
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
