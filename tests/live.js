@@ -10,7 +10,7 @@ const ROOT = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(ROOT, f));
 const site = process.argv[2] || String(read('slidetools-manifest.xml')).match(/SourceLocation DefaultValue="([^"]+\/)taskpane\.html/)[1];
 const files = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).trim().split('\n')
-  .filter(f => !/^(tests|react)\/|(^|\/)\.|\.md$/.test(f)); // Pages turns .md into pages and leaves out names that start with a dot
+  .filter(f => !/^(tests|react)\/|(^|\/)\.|\.md$|^(package|eslint)/.test(f)); // what the add-in and its users never open
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 async function wrong(list) {
