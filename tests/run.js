@@ -17,6 +17,8 @@ const FX = {
 };
 const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.xml': 'application/xml' };
 const IDS = ['resize', 'snap', 'arrange', 'layout', 'copies', 'typography', 'colours', 'styles', 'shapestyles', 'corners', 'elements', 'images', 'tables', 'charts', 'assembly', 'animate', 'match', 'deckcheck'];
+// CHECKS=fuzz runs tests/fuzz in place of tests/checks
+const DIR = process.env.CHECKS || 'checks';
 
 function serve() {
   const server = http.createServer((req, res) => {
@@ -45,11 +47,11 @@ const budgets = [];
   const server = await serve();
   const base = 'http://127.0.0.1:' + server.address().port + '/';
   const browser = await chromium.launch();
-  const files = fs.readdirSync(path.join(__dirname, 'checks')).filter(f => f.endsWith('.js')).sort();
+  const files = fs.readdirSync(path.join(__dirname, DIR)).filter(f => f.endsWith('.js')).sort();
   let passed = 0, failed = 0;
 
   for (const f of files) {
-    const checks = require(path.join(__dirname, 'checks', f));
+    const checks = require(path.join(__dirname, DIR, f));
     for (const c of checks) {
       const name = f.replace(/\.js$/, '') + ': ' + c.name;
       if (filter && name.indexOf(filter) < 0) continue;
