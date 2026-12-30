@@ -1,11 +1,10 @@
 // Uses each tool the way nobody would: random selections, odd values and random clicks, looking for code that crashes.
 // Not part of npm test. SEED is the first seed and RUNS how many, and a seed always gives the same steps:
 //   CHECKS=fuzz SEED=100 RUNS=20 node tests/run.js
-// Some errors come from what the simulated PowerPoint leaves out, so look at the code before calling one a bug. Those
-// known so far are in GAPS. Add one only when real PowerPoint always has the part that is missing.
+// Some errors come from what the simulated PowerPoint leaves out, so look at the code before calling one a bug. When
+// real PowerPoint always has the missing part, add it to mock-office.js.
 const SEED = Number(process.env.SEED) || 1, RUNS = Number(process.env.RUNS) || 20, STEPS = 40;
 const ODD = ['', ' ', '0', '-1', '1e9', '0.0001', '1/0', '1 1/2', '((', 'abc', '=1+', '50%', '1,5', '12in', '#12', '#GGGGGG', '"><b>', '\u{1F600}', 'a | b | c\n|\n||', 'x'.repeat(3000)];
-const GAPS = /reading '(setSolidColor|textRange|getItemOrNullObject|displayDialogAsync|load|clear)'|setting '(visible|autoSizeSetting)'|getSelectedTextRangeOrNullObject is not a function/;
 
 function random(seed) {
   return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -37,9 +36,9 @@ module.exports = Array.from({ length: RUNS }, (_, i) => SEED + i).map(seed => ({
     const r = random(seed), tool = t.IDS[seed % t.IDS.length], deck = ['text', 'picture', 'live'][Math.floor(r() * 3)];
     const p = await t.open({ deck, panels: { v: 3, open: tool, levels: { [tool]: 3 }, noAutoOpen: true } });
     const found = [], steps = [];
-    p.on('pageerror', e => { if (!GAPS.test(e.message)) found.push(e.stack || e.message); });
+    p.on('pageerror', e => found.push(e.stack || e.message));
     // The panel catches its own errors and logs them, so a crash shows up here and not as a page error
-    p.on('console', m => { if (m.type() === 'error' && /(Type|Reference|Range|Syntax)Error/.test(m.text()) && !GAPS.test(m.text())) found.push(m.text()); });
+    p.on('console', m => { if (m.type() === 'error' && /(Type|Reference|Range|Syntax)Error/.test(m.text())) found.push(m.text()); });
     if (deck === 'live') await p.evaluate(() => { __m.add([[50, 50, 100, 60], [200, 50, 100, 60], [50, 200, 100, 60]]); });
     for (let n = 0; n < STEPS && !found.length; n++) {
       steps.push(await p.evaluate(step, [r(), r(), r(), ODD[Math.floor(r() * ODD.length)]]));
