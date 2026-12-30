@@ -23,10 +23,21 @@ window.__fileAsync = function (type, opts, cb) {
       done({ status: 'succeeded', value: { data: bytes.slice(i * size, (i + 1) * size) } }); }, 0); },
     closeAsync: function (f) { if (f) f({ status: 'succeeded' }); } } });
 };
+// The parts PowerPoint gives every shape, whatever its type. A shape without text says so when asked for its text frame
+window.__parts = function (type) {
+  var text = { text: '', font: { load: function () {} }, load: function () {}, getSubstring: function () { return text; } }, frame = { isNullObject: false, hasText: false, textRange: text, load: function () {} };
+  return { adjustments: { count: 0, load: function () {}, set: function () {} }, textFrame: frame, getTextFrameOrNullObject: function () { return /^(Image|Line|Table|Chart)$/.test(type) ? window.__noText() : frame; },
+    fill: { type: 'NoFill', foregroundColor: '', transparency: 0, load: function () {}, setSolidColor: function (c) { this.type = 'Solid'; this.foregroundColor = String(c).toUpperCase(); }, clear: function () { this.type = 'NoFill'; this.foregroundColor = ''; } },
+    lineFormat: { visible: false, color: '#000000', weight: 0.75, dashStyle: 'Solid', style: 'Single', transparency: 0, load: function () {} } };
+};
+window.__kinds = { rectangle: 'Rectangle', roundRectangle: 'RoundRectangle' };
+// A deck without tables refuses one the way PowerPoint refuses a call
+window.__noTable = function () { var e = new Error('GeneralException'); e.code = 'GeneralException'; throw e; };
+window.__noText = function () { return { isNullObject: true, load: function () {} }; };
 window.__fixture = window.__fixture || (window.__fx && (window.__deck === "picture" ? window.__fx.slide : window.__fx.theme));
 if (window.__deck === "picture") (function(){
   var shapes=[], M=window.__m={inserted:[],deleted:[],sel:[],slides:[]};
-  function sh(id,type,name,l,t,w,h,extra){ var s=Object.assign({id:id,type:type,name:name,left:l,top:t,width:w,height:h,load:function(){}},extra||{}); shapes.push(s); return s; }
+  function sh(id,type,name,l,t,w,h,extra){ var s=Object.assign({id:id,type:type,name:name,left:l,top:t,width:w,height:h,tags:tagsColl({}),load:function(){}},window.__parts(type),extra||{}); shapes.push(s); return s; }
   sh('rect','GeometricShape','Rectangle 1',50,50,144,72);
   sh('vline','Line','Straight Connector 2',300,50,0,144);
   sh('hline','Line','Straight Connector 3',300,250,72,0);
@@ -36,13 +47,13 @@ if (window.__deck === "picture") (function(){
   sh('ph','Placeholder','Picture Placeholder 2',500,100,150,150,{placeholderFormat:{containedType:'Image',load:function(){}}});
   if (window.__fx && window.__fixture === window.__fx.charts) { sh('chart1','Chart','Chart 1',36,108,432,324,{tags:tagsColl(M.chartTags={})}); sh('chart2','Chart','Chart 2',504,108,396,324,{tags:tagsColl({})}); }
   M.shapes=shapes; M.byId=function(id){ return shapes.filter(function(s){return s.id===id;})[0]; };
-  function slide(id){ return {id:id, slideMaster:{id:'m1',load:function(){}}, shapes:{items:[],load:function(){}}, setSelectedShapes:function(ids){ M.selectedAfter=ids; }, exportAsBase64:function(){ window.__count.exports++; return {value:window.__fixture}; }, delete:function(){ window.__count.deletes++; M.deleted.push(id); M.slides=M.slides.filter(function(x){return x.id!==id;}); }}; }
+  function slide(id){ return {id:id, slideMaster:{id:'m1',load:function(){}}, shapes:{items:[],load:function(){},addGeometricShape:function(kind,b){ return sh('new'+shapes.length,'GeometricShape','',b.left,b.top,b.width,b.height); },addTable:window.__noTable}, setSelectedShapes:function(ids){ M.selectedAfter=ids; }, exportAsBase64:function(){ window.__count.exports++; return {value:window.__fixture}; }, delete:function(){ window.__count.deletes++; M.deleted.push(id); M.slides=M.slides.filter(function(x){return x.id!==id;}); }}; }
   M.slides=[slide('s1'),slide('s2')];
   function coll(items){ return { items:items, load:function(){}, getItemAt:function(i){ return items[i]; } }; }
   var presTags=window.__tags||{}; M.presTags=presTags; function tagsColl(store){ return { add:function(k,v){store[k.toUpperCase()]=String(v);}, delete:function(k){delete store[k.toUpperCase()];}, getItemOrNullObject:function(k){ var K=k.toUpperCase(); return { isNullObject:!(K in store), value:store[K], load:function(){} }; } }; }
-  window.PowerPoint={ run:function(task){ var ctx={ presentation:{ tags:tagsColl(presTags),
+  window.PowerPoint={ GeometricShapeType:window.__kinds, run:function(task){ var ctx={ presentation:{ tags:tagsColl(presTags), pageSetup:{slideWidth:960,slideHeight:540,load:function(){}},
       slides:{ get items(){return M.slides;}, load:function(){}, getItem:function(id){ return M.slides.filter(function(s){return s.id===id;})[0]; } },
-      getSelectedShapes:function(){ return coll(M.sel.map(M.byId)); },
+      getSelectedShapes:function(){ return coll(M.sel.map(M.byId)); }, getSelectedTextRangeOrNullObject:window.__noText,
       getSelectedSlides:function(){ return coll([M.slides[0]]); },
       setSelectedSlides:function(ids){ M.selSlide=ids[0]; },
       insertSlidesFromBase64:function(b64,opt){ window.__count.inserts++; M.inserted.push({b64:b64,opt:opt}); window.__fixture=b64; var i=M.slides.map(function(s){return s.id;}).indexOf(opt.targetSlideId); M.slides.splice(i+1,0,slide('new'+M.inserted.length)); } },
@@ -72,7 +83,7 @@ if (window.__deck === "picture") (function(){
   var M=window.__m={slides:slides, slide:slide, shape:shape, sel:{shapes:[],text:null}, presTags:presTags, byId:function(id){ var f; slides.forEach(function(sl){ sl.shapesArr.forEach(function(x){ if(x.id===id) f=x; }); }); return f; },
     font:function(id,start,len){ var s=M.byId(id); return R(s,start||0,len===undefined?s.chars.length:len).font; } };
   function coll(items){ return { items:items, load:function(){} }; }
-  window.PowerPoint={ GeometricShapeType:{}, run:function(task){ var ctx={ presentation:{ tags:tagsColl(presTags),
+  window.PowerPoint={ GeometricShapeType:window.__kinds, run:function(task){ var ctx={ presentation:{ tags:tagsColl(presTags), pageSetup:{slideWidth:960,slideHeight:540,load:function(){}},
       slides:{ get items(){return slides;}, load:function(){}, getItem:function(id){ return slides.filter(function(x){return x.id===id;})[0]; }, getItemOrNullObject:function(id){ return slides.filter(function(x){return x.id===id;})[0] || { isNullObject:true, load:function(){} }; } },
       getSelectedShapes:function(){ return coll(M.sel.shapes.map(M.byId)); },
       getSelectedSlides:function(){ return coll([slides.filter(function(x){return x.id===(M.selSlide||"s1");})[0]]); },
@@ -199,7 +210,9 @@ if (window.__deck === "picture") (function(){
 (function(){
   // Theme colours as PowerPoint reports them, and exports of the Office theme with template colours
   var map={Dark1:'#000000',Light1:'#FFFFFF',Dark2:'#44546A',Light2:'#E7E6E6',Accent1:'#4472C4',Accent2:'#ED7D31',Accent3:'#A5A5A5',Accent4:'#FFC000',Accent5:'#5B9BD5',Accent6:'#70AD47'};
-  window.__m.slides.forEach(function(sl){ sl.themeColorScheme={getThemeColor:function(k){ return {value:map[k]}; }}; sl.slideMaster={id:'m1',load:function(){}}; sl.exportAsBase64=function(){ window.__count.exports++; return {value:window.__fixture}; }; });
+  window.__m.slides.forEach(function(sl){ sl.shapesArr.forEach(function(s){ var p=window.__parts(s.type); Object.keys(p).forEach(function(k){ if (!(k in s)) s[k]=p[k]; }); if (s.type==='Placeholder') s.placeholderFormat={type:'Body',containedType:null,load:function(){}}; });
+    sl.shapes.addGeometricShape=function(kind,b){ var s=Object.assign(window.__m.shape('GeometricShape',[]),window.__parts('GeometricShape'),b); sl.shapesArr.push(s); return s; };
+    sl.themeColorScheme={getThemeColor:function(k){ return {value:map[k]}; }}; sl.slideMaster={id:'m1',load:function(){}}; sl.exportAsBase64=function(){ window.__count.exports++; return {value:window.__fixture}; }; });
 })();
 
 })();
@@ -213,7 +226,7 @@ if (window.__deck === "picture") (function(){
   var L = window.__live = window.__live || {}, n = 0, EMU = 12700, R = function () { return ST.rebuild; };
   var M = window.__m = { slides: [], sel: { slides: [], shapes: [] }, add: function (shapes) { var s = { id: "live" + (++n), shapes: [] }; (shapes || []).forEach(function (x) { s.shapes.push(rect(x, s.shapes)); }); M.slides.push(s); return s; } };
   // A shape id is only unique on its slide, as in PowerPoint
-  function rect(o, on) { return Object.assign({ id: String(on.length + 2), type: "GeometricShape", name: "", left: 0, top: 0, width: 72, height: 72, rotation: 0, line: null, text: "", crop: null, media: null }, o); }
+  function rect(o, on) { return Object.assign({ id: String(on.length + 2), type: "GeometricShape", name: "", left: 0, top: 0, width: 72, height: 72, rotation: 0, line: null, text: "", crop: null, media: null, tags: {} }, o); }
   function fail(code) { var e = new Error(code); e.code = code; return e; }
   function refuse(name) { if (L.refuse === name) throw fail("GeneralException"); }
   function xml(s) {
@@ -261,14 +274,18 @@ if (window.__deck === "picture") (function(){
       props.forEach(function (p) { Object.defineProperty(o, p, { get: function () { if (!(p in have)) throw fail("PropertyNotLoaded"); return have[p]; }, set: function (v) { have[p] = v; jobs.push(function () { set(p, v); }); } }); });
       return o;
     }
+    function tags(find) {
+      return { add: function (k, v) { jobs.push(function () { find().tags[k.toUpperCase()] = String(v); }); }, delete: function (k) { jobs.push(function () { delete find().tags[k.toUpperCase()]; }); },
+        getItemOrNullObject: function (k) { var o = { load: function () { jobs.push(function () { o.value = find().tags[k.toUpperCase()]; o.isNullObject = o.value === undefined; }); } }; return o; } };
+    }
     function shape(find) {
       var line = proxy(["visible", "weight", "color"], function (p) { var l = find().line; return p === "visible" ? !!l : l ? l[p] : p === "weight" ? 0 : ""; }, function (p, v) { var s = find(); s.line = s.line || { weight: 1, color: "#000000" }; s.line[p] = v; });
       var o = proxy(["id", "type", "name", "left", "top", "width", "height", "rotation"], function (p) {
         var s = find(), d = (s.width - s.height) / 2;
         if (L.swapTurned && s.rotation === 90) { if (p === "width") return s.height; if (p === "height") return s.width; if (p === "left") return s.left + d; if (p === "top") return s.top - d; }
         return s[p];
-      }, function (p, v) { refuse(p); find()[p] = v; }, { lineFormat: line, textFrame: proxy(["hasText"], function () { return !!find().text; }, null, { textRange: { set text(v) { jobs.push(function () { find().text = v; }); } } }),
-        getTextFrameOrNullObject: function () { return { isNullObject: true, load: function () {} }; } });
+      }, function (p, v) { refuse(p); find()[p] = v; }, Object.assign(window.__parts(), { lineFormat: line, tags: tags(find), textFrame: proxy(["hasText"], function () { return !!find().text; }, null, { textRange: Object.defineProperty(window.__parts().textFrame.textRange, "text", { set: function (v) { jobs.push(function () { find().text = v; }); } }) }),
+        getTextFrameOrNullObject: window.__noText }));
       // A group (type Group) holds its shapes in shapes
       var inside = null;
       Object.defineProperty(o, "group", { get: function () { inside = inside || { shapes: shapesIn(find) }; return inside; } });
@@ -287,7 +304,8 @@ if (window.__deck === "picture") (function(){
       return o;
     }
     function slide(find) {
-      var shapes = shapesIn(find, { addGeometricShape: function (kind, b) { var made = null; jobs.push(function () { refuse("addGeometricShape"); made = rect(b, find().shapes); find().shapes.push(made); }); return shape(function () { return made; }); } });
+      var shapes = shapesIn(find, { addGeometricShape: function (kind, b) { var made = null; jobs.push(function () { refuse("addGeometricShape"); made = rect(b, find().shapes); find().shapes.push(made); }); return shape(function () { return made; }); },
+        addTable: window.__noTable });
       return proxy(["id"], function () { return find().id; }, null, { shapes: shapes,
         setSelectedShapes: function (ids) { jobs.push(function () { M.sel.shapes = ids.slice(); }); },
         exportAsBase64: function () { window.__count.exports++; var out = {}; jobs.push(function () { out.value = write(find()); }); return out; },
@@ -299,6 +317,7 @@ if (window.__deck === "picture") (function(){
       slides: list(function () { return M.slides; }, slide, { getItem: function (id) { return slide(byId(id)); }, add: function () { jobs.push(function () { refuse("add"); M.add(); }); } }),
       getSelectedSlides: function () { return list(function () { return M.slides.filter(function (s) { return M.sel.slides.indexOf(s.id) >= 0; }); }, slide); },
       getSelectedShapes: function () { return list(function () { return byId(M.sel.slides[0])().shapes.filter(function (s) { return M.sel.shapes.indexOf(s.id) >= 0; }); }, shape); },
+      getSelectedTextRangeOrNullObject: window.__noText,
       pageSetup: proxy(["slideWidth", "slideHeight"], function (p) { return p === "slideWidth" ? 960 : 540; }),
       setSelectedSlides: function (ids) { jobs.push(function () { byId(ids[0])(); M.sel = { slides: ids.slice(), shapes: [] }; }); },
       insertSlidesFromBase64: function (b64, o) {
@@ -310,13 +329,16 @@ if (window.__deck === "picture") (function(){
       return now.reduce(function (p, j) { return p.then(j); }, Promise.resolve()).then(function () { return L.onSync && L.onSync(M); });
     } };
   }
-  window.PowerPoint = { run: function (task) { return Promise.resolve().then(function () { return task(context()); }); } };
+  window.PowerPoint = { GeometricShapeType: window.__kinds, run: function (task) { return Promise.resolve().then(function () { return task(context()); }); } };
   Office.context.requirements.isSetSupported = function (name, v) { return name !== "PowerPointApi" || +v.split(".")[1] <= (L.api || 10); };
   Office.context.diagnostics = { host: "PowerPoint", platform: "PC", version: "16.0.19000.20000" };
   M.add([{ name: "Title", left: 40, top: 40, width: 400, height: 60 }, { name: "Photo", type: "Image", left: 100, top: 150, width: 200, height: 100, media: new Uint8Array([1, 2, 3]) }]);
   M.add([{ name: "Turned label", left: 60, top: 60, width: 200, height: 30, rotation: 90, line: { weight: 3, color: "#003366" } }]);
   M.sel = { slides: [M.slides[0].id], shapes: [M.slides[0].shapes[1].id] };
 })();
+// A window PowerPoint can't open. Checks that need one put their own here
+Office.AsyncResultStatus = { Succeeded: "succeeded", Failed: "failed" };
+Office.context.ui = { messageParent: function () {}, displayDialogAsync: function (url, o, done) { done({ status: "failed", error: { message: "no windows here" } }); } };
 (function(){
   // Counters: every run, and every sync inside it
   var run = PowerPoint.run;
